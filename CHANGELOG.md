@@ -1,5 +1,56 @@
 # Changelog
 
+## v1.2.0-rc.1
+
+**This is a release candidate, published as a pre-release. It is not a stable
+release.** The current stable release remains v1.1.13; installing the release
+candidate requires deliberately opting into a pre-release.
+
+Please take a full Home Assistant backup before upgrading. Home Assistant
+2026.8.0 or newer is required.
+
+Practical verification of this exact release candidate on real devices in a live
+installation has not been confirmed yet. Feedback and diagnostics exports are
+welcome via
+[GitHub Issues](https://github.com/Mikasmarthome/SmartShading/issues).
+
+### Upgrade notes
+
+- SmartShading zones are zone-only: each zone holds its own settings, and no
+  System entry is created. At start, existing zones that still take settings
+  from the old System entry get the values they run with written into their own
+  configuration; no manual migration is required in that case. A zone whose
+  stored values cannot be verified is left as it was, and the System entry stays
+  until no zone depends on it.
+- The fix for the System entry that could not be removed, and so got in the way
+  of uninstalling (GitHub issue #5), is included. It was introduced in earlier
+  pre-releases. The current stable release v1.1.13 does not contain it yet.
+- Going back to v1.1.13 or to an earlier pre-release has not been validated, and
+  an older version is not guaranteed to handle data written by this one. To go
+  back, restore the backup taken before the upgrade.
+- When upgrading from v1.1.13, also read the v1.2.0 beta sections below. They
+  describe removed settings and changed behavior that are part of this release
+  candidate.
+
+### Changes since v1.2.0-beta.3.3
+
+- **Zone option descriptions.** The Manual Override and Presence pages of a zone
+  that owns its settings no longer describe them as following a default of the
+  retired System entry. A zone that has not been converted yet still shows the
+  corresponding switch, with a help text that explains it.
+- **Advanced menu description.** It now names what the menu contains, Advanced
+  schedule and Manual Override, instead of the removed Lifecycle Profiles.
+- **Manual Override first page.** For a zone that owns its settings, the first
+  page now shows the detection tolerance, the release choice with all five
+  options and what may still run during an override. Pages for further details
+  still appear only when the choice needs them, and everything is still saved in
+  one step at the end. A zone that has not been converted yet keeps the previous
+  page sequence.
+
+Shading behavior, Safety, command dispatch, migration and learning are unchanged
+since v1.2.0-beta.3.3. Shading still uses the fixed three levels (light, normal
+and strong); Smart Dynamic is not part of this release.
+
 ## v1.2.0-beta.3.3
 
 **This is a pre-release.** It is intended for testing on suitable Home

@@ -63,6 +63,9 @@ class SmartShadingConfigEntryData:
     cloud_cover_sensor_id: str | None = None
     wind_speed_sensor_id: str | None = None
     rain_sensor_id: str | None = None
+    # Stored as entered; None = not configured (the key is then not written).
+    # Read it through resolve_wind_threshold_ms().
+    wind_threshold_ms: Any = None
     lifecycle_config: NightDayLifecycleConfig = field(
         default_factory=lambda: NightDayLifecycleConfig(id="default")
     )
@@ -240,7 +243,9 @@ def to_storage_dict(data: SmartShadingConfigEntryData) -> dict[str, Any]:
     here.
     """
     lifecycle = data.lifecycle_config
+    optional = {} if data.wind_threshold_ms is None else {"wind_threshold_ms": data.wind_threshold_ms}
     return {
+        **optional,
         "name": data.name,
         "use_home_location": data.use_home_location,
         "zones": [asdict(zone) for zone in data.zones],
@@ -592,6 +597,7 @@ def from_storage_dict(raw: dict[str, Any]) -> SmartShadingConfigEntryData:
         cloud_cover_sensor_id=raw.get("cloud_cover_sensor_id"),
         wind_speed_sensor_id=raw.get("wind_speed_sensor_id"),
         rain_sensor_id=raw.get("rain_sensor_id"),
+        wind_threshold_ms=raw.get("wind_threshold_ms"),
         lifecycle_config=_lifecycle_config_from_storage(_resolve_lifecycle_config_dict(raw)),
         presence_entity_ids=raw.get("presence_entity_ids", []),
         absence_delay_min=raw.get("absence_delay_min", 30),

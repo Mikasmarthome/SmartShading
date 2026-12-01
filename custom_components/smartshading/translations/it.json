@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Sensore di temperatura esterna",
           "cloud_cover_sensor_id": "Sensore di nuvolosità (0–100 %)",
           "wind_speed_sensor_id": "Sensore di velocità del vento (m/s) — usa le raffiche per tende da sole/screen se disponibili",
-          "rain_sensor_id": "Sensore di pioggia (binario on/off o valore numerico mm/h) – opzionale"
+          "rain_sensor_id": "Sensore di pioggia (binario on/off o valore numerico mm/h) – opzionale",
+          "wind_threshold_ms": "Soglia di protezione dal vento per tende da sole (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Velocità del vento oltre la quale le tende da sole di questa zona vengono ritirate; il valore di raffica ha la precedenza sulla velocità sostenuta. Il valore predefinito è 14 m/s e può solo essere ridotto. Sceglierlo secondo le indicazioni del produttore della tenda. Gli altri tipi di copertura e la protezione dalle tempeste (20 m/s) non sono interessati. Una tenda assegnata anche altrove usa il valore più basso. L'unità di un sensore del vento viene convertita in m/s; i valori di un'entità meteo vengono confrontati così come arrivano e possono essere in km/h."
         }
       },
       "lifecycle": {

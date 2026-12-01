@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Buitentemperatuursensor",
           "cloud_cover_sensor_id": "Bewolkingssensor (0–100 %)",
           "wind_speed_sensor_id": "Windsnelheidssensor (m/s) — gebruik windstoten voor zonneschermen/screens indien beschikbaar",
-          "rain_sensor_id": "Regensensor (binair aan/uit of numerieke mm/u-waarde) – optioneel"
+          "rain_sensor_id": "Regensensor (binair aan/uit of numerieke mm/u-waarde) – optioneel",
+          "wind_threshold_ms": "Winddrempel voor knikarmschermen en luifels (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Windsnelheid waarbij de zonneschermen van deze zone worden ingetrokken; een windstootwaarde gaat voor op de aanhoudende snelheid. De standaard is 14 m/s en de waarde kan alleen lager worden ingesteld. Kies deze volgens de opgave van de fabrikant van het zonnescherm. Andere typen zonwering en de stormbeveiliging (20 m/s) veranderen niet. Een zonnescherm dat ook elders is toegewezen, gebruikt de laagste waarde. De eenheid van een windsensor wordt naar m/s omgerekend; waarden van een weerentiteit worden vergeleken zoals geleverd en kunnen km/h zijn."
         }
       },
       "lifecycle": {

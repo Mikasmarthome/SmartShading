@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Senzor de temperatură exterioară",
           "cloud_cover_sensor_id": "Senzor de nebulozitate (0–100 %)",
           "wind_speed_sensor_id": "Senzor de viteză a vântului (m/s) — folosiți rafalele de vânt pentru copertine/screenuri dacă sunt disponibile",
-          "rain_sensor_id": "Senzor de ploaie (binar pornit/oprit sau valoare numerică mm/h) – opțional"
+          "rain_sensor_id": "Senzor de ploaie (binar pornit/oprit sau valoare numerică mm/h) – opțional",
+          "wind_threshold_ms": "Prag de protecție la vânt pentru copertine (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Viteza vântului de la care copertinele din această zonă sunt retrase; valoarea rafalei are prioritate față de viteza susținută. Valoarea implicită este 14 m/s și poate fi doar redusă. Alegeți-o conform indicațiilor producătorului copertinei. Celelalte tipuri de umbrire și protecția la furtună (20 m/s) nu sunt afectate. O copertină atribuită și în altă parte folosește cea mai mică valoare. Unitatea unui senzor de vânt este convertită în m/s; valorile unei entități meteo sunt comparate așa cum sunt furnizate și pot fi în km/h."
         }
       },
       "lifecycle": {

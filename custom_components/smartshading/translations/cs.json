@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Senzor venkovní teploty",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
           "wind_speed_sensor_id": "Senzor rychlosti větru (m/s) — pro markýzy/screeny použijte nárazy větru, pokud jsou k dispozici",
-          "rain_sensor_id": "Snímač deště (binární zap/vyp nebo číselná hodnota mm/h) – volitelné"
+          "rain_sensor_id": "Snímač deště (binární zap/vyp nebo číselná hodnota mm/h) – volitelné",
+          "wind_threshold_ms": "Práh ochrany markýz před větrem (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Rychlost větru, při které se markýzy v této zóně zatáhnou; hodnota nárazu má přednost před stálou rychlostí. Výchozí hodnota je 14 m/s a lze ji pouze snížit. Zvolte ji podle pokynů výrobce markýzy. Ostatní typy stínění a ochrana před bouří (20 m/s) nejsou dotčeny. Markýza přiřazená i jinde používá nejnižší hodnotu. Jednotka větrného senzoru se převádí na m/s; hodnoty z entity počasí se porovnávají tak, jak přicházejí, a mohou být v km/h."
         }
       },
       "lifecycle": {

@@ -60,6 +60,12 @@ from .config_entry_data import (
     to_storage_dict,
 )
 from .zone_settings_migration import TARGET_MINOR_VERSION as ZONE_LOCAL_MINOR_VERSION
+from .models.behavior_config import (
+    DEFAULT_WIND_THRESHOLD_MS,
+    MAX_WIND_THRESHOLD_MS,
+    MIN_WIND_THRESHOLD_MS,
+    resolve_wind_threshold_ms,
+)
 from .models.comfort import ComfortConfig
 from .models.config import GlobalDefaults, ShadePositionDefaults
 from .models.manual_override import (
@@ -150,6 +156,7 @@ from .const import (
     CONF_USE_HOME_LOCATION,
     CONF_WEATHER_ENTITY_ID,
     CONF_WIND_SPEED_SENSOR_ID,
+    CONF_WIND_THRESHOLD_MS,
     CONF_RAIN_SENSOR_ID,
     DEFAULT_RAIN_RELEASE_DELAY_MIN,
     CONF_REMOVE_CONFIRMED,
@@ -1456,8 +1463,16 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
     async def async_step_weather(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
+        current = self._config_entry.data
         if user_input is not None:
+            updates: dict[str, Any] = {}
+            if CONF_WIND_THRESHOLD_MS in user_input:
+                threshold = resolve_wind_threshold_ms(user_input[CONF_WIND_THRESHOLD_MS])
+                # A zone that never set one keeps no key while the default is kept.
+                if CONF_WIND_THRESHOLD_MS in current or threshold != DEFAULT_WIND_THRESHOLD_MS:
+                    updates[CONF_WIND_THRESHOLD_MS] = threshold
             return self._save_and_reload({
+                **updates,
                 CONF_WEATHER_ENTITY_ID: user_input.get(CONF_WEATHER_ENTITY_ID),
                 CONF_SOLAR_RADIATION_SENSOR_ID: user_input.get(CONF_SOLAR_RADIATION_SENSOR_ID),
                 CONF_OUTDOOR_TEMPERATURE_SENSOR_ID: user_input.get(CONF_OUTDOOR_TEMPERATURE_SENSOR_ID),
@@ -1466,7 +1481,6 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 CONF_RAIN_SENSOR_ID: user_input.get(CONF_RAIN_SENSOR_ID),
             })
 
-        current = self._config_entry.data
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -1493,6 +1507,13 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                     CONF_RAIN_SENSOR_ID,
                     description={"suggested_value": current.get(CONF_RAIN_SENSOR_ID)},
                 ): EntitySelector(EntitySelectorConfig(domain=["sensor", "binary_sensor"])),
+                vol.Required(
+                    CONF_WIND_THRESHOLD_MS,
+                    default=resolve_wind_threshold_ms(current.get(CONF_WIND_THRESHOLD_MS)),
+                ): NumberSelector(NumberSelectorConfig(
+                    min=MIN_WIND_THRESHOLD_MS, max=MAX_WIND_THRESHOLD_MS, step=0.1,
+                    mode=NumberSelectorMode.BOX, unit_of_measurement="m/s",
+                )),
             }
         )
         return self.async_show_form(step_id="weather", data_schema=schema)

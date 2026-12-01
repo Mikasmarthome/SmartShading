@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Außentemperatursensor",
           "cloud_cover_sensor_id": "Bewölkungsgrad (0–100 %)",
           "wind_speed_sensor_id": "Windgeschwindigkeit (m/s) – bei Markisen/Screens möglichst Böengeschwindigkeit verwenden",
-          "rain_sensor_id": "Regensensor (binär oder mm/h) – optional"
+          "rain_sensor_id": "Regensensor (binär oder mm/h) – optional",
+          "wind_threshold_ms": "Windschutz-Schwelle für Markisen (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Windgeschwindigkeit, ab der Markisen dieser Zone eingefahren werden; ein Böenwert hat Vorrang vor dem Dauerwind. Standard ist 14 m/s, der Wert kann nur niedriger eingestellt werden. Wähle ihn nach den Angaben des Markisenherstellers. Andere Behangarten und der Sturmschutz (20 m/s) bleiben unberührt. Eine Markise, die auch an anderer Stelle zugeordnet ist, verwendet den niedrigsten Wert. Die Einheit eines Windsensors wird in m/s umgerechnet; Werte einer Wetter-Entität werden unverändert verglichen und können km/h sein."
         }
       },
       "lifecycle": {

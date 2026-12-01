@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nuvolositat (0–100 %)",
           "wind_speed_sensor_id": "Sensor de velocitat del vent (m/s) — fes servir la ratxa de vent per a tendals/screens si està disponible",
-          "rain_sensor_id": "Sensor de pluja (binari encès/apagat o valor numèric mm/h) – opcional"
+          "rain_sensor_id": "Sensor de pluja (binari encès/apagat o valor numèric mm/h) – opcional",
+          "wind_threshold_ms": "Llindar de protecció contra el vent per a tendals (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Velocitat del vent a partir de la qual es recullen els tendals d'aquesta zona; el valor de ratxa té prioritat sobre la velocitat sostinguda. El valor per defecte és 14 m/s i només es pot reduir. Trieu-lo segons les indicacions del fabricant del tendal. Els altres tipus de tancament i la protecció contra tempestes (20 m/s) no es veuen afectats. Un tendal assignat també en un altre lloc fa servir el valor més baix. La unitat d'un sensor de vent es converteix a m/s; els valors d'una entitat meteorològica es comparen tal com arriben i poden ser en km/h."
         }
       },
       "lifecycle": {

@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Ulkolämpötila-anturi",
           "cloud_cover_sensor_id": "Pilvisyysanturi (0–100 %)",
           "wind_speed_sensor_id": "Tuulennopeusanturi (m/s) — käytä tuulenpuuskia markiiseille/screeneille, jos saatavilla",
-          "rain_sensor_id": "Sadetunnistin (binäärinen päällä/pois tai numeerinen mm/h-arvo) – valinnainen"
+          "rain_sensor_id": "Sadetunnistin (binäärinen päällä/pois tai numeerinen mm/h-arvo) – valinnainen",
+          "wind_threshold_ms": "Markiisien tuulisuojan raja-arvo (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Tuulen nopeus, jolla tämän vyöhykkeen markiisit vedetään sisään; puuska-arvo ohittaa keskituulen. Oletus on 14 m/s, ja arvoa voi vain pienentää. Valitse se markiisin valmistajan ohjeiden mukaan. Muihin peitetyyppeihin ja myrskysuojaan (20 m/s) ei ole vaikutusta. Myös muualle määritetty markiisi käyttää pienintä arvoa. Tuulianturin yksikkö muunnetaan muotoon m/s; sääentiteetin arvoja verrataan sellaisinaan, ja ne voivat olla km/h."
         }
       },
       "lifecycle": {

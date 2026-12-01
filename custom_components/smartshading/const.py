@@ -169,6 +169,8 @@ CONF_OUTDOOR_TEMPERATURE_SENSOR_ID = "outdoor_temperature_sensor_id"
 CONF_CLOUD_COVER_SENSOR_ID = "cloud_cover_sensor_id"
 CONF_WIND_SPEED_SENSOR_ID = "wind_speed_sensor_id"
 CONF_RAIN_SENSOR_ID = "rain_sensor_id"
+# Optional per-zone Wind Protection threshold in m/s (see models/behavior_config.py).
+CONF_WIND_THRESHOLD_MS = "wind_threshold_ms"
 
 # Rain protection per-window config keys (stored in ConfigEntry.data per window).
 CONF_RAIN_PROTECTION_ENABLED = "rain_protection_enabled"

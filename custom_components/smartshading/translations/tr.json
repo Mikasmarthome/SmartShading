@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Dış mekân sıcaklık sensörü",
           "cloud_cover_sensor_id": "Bulutluluk sensörü (0–100 %)",
           "wind_speed_sensor_id": "Rüzgâr hızı sensörü (m/s) — tente/screenler için varsa rüzgâr hamlesini kullanın",
-          "rain_sensor_id": "Yağmur sensörü (ikili açık/kapalı veya sayısal mm/sa değeri) – isteğe bağlı"
+          "rain_sensor_id": "Yağmur sensörü (ikili açık/kapalı veya sayısal mm/sa değeri) – isteğe bağlı",
+          "wind_threshold_ms": "Tenteler için rüzgâr koruma eşiği (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Bu bölgedeki tentelerin toplandığı rüzgâr hızı; ani rüzgâr (hamle) değeri sürekli hızdan önce kullanılır. Varsayılan 14 m/s'dir ve yalnızca daha düşük ayarlanabilir. Tente üreticisinin yönlendirmesine göre seçin. Diğer örtü türleri ve fırtına koruması (20 m/s) etkilenmez. Başka bir yere de atanmış bir tente en düşük değeri kullanır. Rüzgâr sensörünün birimi m/s'ye çevrilir; hava durumu varlığından gelen değerler olduğu gibi karşılaştırılır ve km/h olabilir."
         }
       },
       "lifecycle": {

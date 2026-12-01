@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Czujnik temperatury zewnętrznej",
           "cloud_cover_sensor_id": "Czujnik zachmurzenia (0–100 %)",
           "wind_speed_sensor_id": "Czujnik prędkości wiatru (m/s) — w przypadku markiz/rolet zewnętrznych użyj porywów wiatru, jeśli są dostępne",
-          "rain_sensor_id": "Czujnik deszczu (binarny wł./wył. lub wartość liczbowa mm/h) – opcjonalnie"
+          "rain_sensor_id": "Czujnik deszczu (binarny wł./wył. lub wartość liczbowa mm/h) – opcjonalnie",
+          "wind_threshold_ms": "Próg ochrony markiz przed wiatrem (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Prędkość wiatru, przy której markizy w tej strefie są zwijane; wartość porywu ma pierwszeństwo przed prędkością stałą. Domyślnie 14 m/s i można ustawić tylko niższą wartość. Dobierz ją zgodnie z zaleceniami producenta markizy. Inne typy osłon i ochrona przed burzą (20 m/s) pozostają bez zmian. Markiza przypisana także gdzie indziej używa najniższej wartości. Jednostka czujnika wiatru jest przeliczana na m/s; wartości z encji pogodowej są porównywane w dostarczonej postaci i mogą być w km/h."
         }
       },
       "lifecycle": {

@@ -15,10 +15,33 @@ should perform this conversion.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 from ..const import GLARE_MIN_EXPOSURE_WM2, HEAT_RELEASE_HYSTERESIS_C
 from .manual_override import OverrideReleaseStrategy
+
+# Wind Protection threshold of a zone (m/s).  The default is also the maximum: a
+# zone may only make wind protection more sensitive.  The minimum is an input
+# plausibility bound, not a manufacturer or certified safety limit.
+DEFAULT_WIND_THRESHOLD_MS = 14.0
+MIN_WIND_THRESHOLD_MS = 3.0
+MAX_WIND_THRESHOLD_MS = DEFAULT_WIND_THRESHOLD_MS
+
+
+def resolve_wind_threshold_ms(value: object) -> float:
+    """The threshold a stored zone value stands for.  Never raises and never
+    returns more than the default: missing, negative or non-numeric values read
+    as the default; other numbers are limited to the supported range."""
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        return DEFAULT_WIND_THRESHOLD_MS
+    try:
+        parsed = float(value)
+    except (ValueError, OverflowError):
+        return DEFAULT_WIND_THRESHOLD_MS
+    if not math.isfinite(parsed) or parsed < 0:
+        return DEFAULT_WIND_THRESHOLD_MS
+    return min(max(parsed, MIN_WIND_THRESHOLD_MS), MAX_WIND_THRESHOLD_MS)
 
 
 @dataclass(frozen=True)

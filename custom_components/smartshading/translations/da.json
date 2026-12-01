@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Udendørstemperatursensor",
           "cloud_cover_sensor_id": "Skydækkesensor (0–100 %)",
           "wind_speed_sensor_id": "Vindhastighedssensor (m/s) — brug vindstød til markiser/screens, hvis tilgængeligt",
-          "rain_sensor_id": "Regnsensor (binær til/fra eller numerisk mm/t-værdi) – valgfri"
+          "rain_sensor_id": "Regnsensor (binær til/fra eller numerisk mm/t-værdi) – valgfri",
+          "wind_threshold_ms": "Vindgrænse for markiser (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Vindhastighed, hvor markiserne i denne zone køres ind; en vindstødsværdi går forud for den vedvarende hastighed. Standard er 14 m/s, og værdien kan kun sættes lavere. Vælg den efter markiseproducentens anvisninger. Andre afskærmningstyper og stormbeskyttelsen (20 m/s) påvirkes ikke. En markise, der også er tildelt et andet sted, bruger den laveste værdi. En vindsensors enhed omregnes til m/s; værdier fra en vejrentitet sammenlignes, som de leveres, og kan være km/h."
         }
       },
       "lifecycle": {

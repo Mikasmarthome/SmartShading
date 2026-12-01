@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Senzor zunanje temperature",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
           "wind_speed_sensor_id": "Senzor hitrosti vetra (m/s) — za tende/screene uporabite sunke vetra, če so na voljo",
-          "rain_sensor_id": "Senzor dežja (binarno vklop/izklop ali številčna vrednost mm/h) – neobvezno"
+          "rain_sensor_id": "Senzor dežja (binarno vklop/izklop ali številčna vrednost mm/h) – neobvezno",
+          "wind_threshold_ms": "Prag zaščite markiz pred vetrom (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Hitrost vetra, pri kateri se markize v tej coni uvlečejo; vrednost sunka ima prednost pred stalno hitrostjo. Privzeto je 14 m/s, vrednost pa je mogoče samo znižati. Izberite jo po navodilih proizvajalca markize. Druge vrste senčil in zaščita pred nevihto (20 m/s) niso prizadete. Markiza, dodeljena tudi drugje, uporablja najnižjo vrednost. Enota senzorja vetra se pretvori v m/s; vrednosti vremenske entitete se primerjajo, kot so podane, in so lahko v km/h."
         }
       },
       "lifecycle": {

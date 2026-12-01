@@ -26,6 +26,8 @@ Classification of a cover that is claimed by more than one party (a party is one
               smallest key) keeps sending Safety, with rain protection enabled
               if ANY party enabled it.  When the hardware semantics disagree the
               safe position would have to be guessed, so nobody sends.
+              Where wind protection applies, differing wind thresholds are a
+              safety difference and the LOWEST of them applies to the cover.
 
 All of this is a pure function of the claims; the registry only adds change
 detection so coordinators can invalidate plans when roles change.
@@ -36,6 +38,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Iterable, Mapping
 
+from ..models.behavior_config import resolve_wind_threshold_ms
 from ..models.cover_group import CoverHardwareType, default_hardware_settings
 
 ROLE_ACTIVE = "active"
@@ -86,6 +89,7 @@ class CoverClaim:
     target_sig: str = ""
     rain_safe_ha: int | None = None
     rain_enabled: bool = False
+    wind_threshold_ms: float | None = None       # None = no wind protection
 
     @property
     def key(self) -> tuple[str, str]:
@@ -109,6 +113,7 @@ class CoverOwnership:
     aspects: tuple[str, ...] = ()
     safety_ok: bool = False
     rain_union: bool = False
+    wind_floor_ms: float | None = None
 
     @property
     def owner(self) -> tuple[str, str] | None:
@@ -137,6 +142,13 @@ class OwnershipResult:
     def rain_union(self, entry_id: str, window_id: str, cover_id: str) -> bool:
         own = self.covers.get(normalize_cover_id(cover_id))
         return bool(own is not None and own.kind == KIND_CONFLICT and own.rain_union)
+
+    def wind_floor(self, entry_id: str, window_id: str, cover_id: str) -> float | None:
+        """Lowest wind threshold of all assignments of a conflicting cover."""
+        own = self.covers.get(normalize_cover_id(cover_id))
+        if own is None or own.kind != KIND_CONFLICT or (entry_id, window_id) not in own.parties:
+            return None
+        return own.wind_floor_ms
 
     def conflicts(self) -> list[CoverOwnership]:
         return [c for c in self.covers.values() if c.kind == KIND_CONFLICT]
@@ -178,6 +190,9 @@ def classify(claims: Iterable[CoverClaim]) -> OwnershipResult:
         covers[cover_id] = CoverOwnership(
             cover_id, KIND_CONFLICT, parties, ordered, tuple(aspects),
             safety_ok=safety_ok, rain_union=any(c.rain_enabled for c in reps),
+            wind_floor_ms=min(
+                (c.wind_threshold_ms for c in reps if c.wind_threshold_ms is not None),
+                default=None),
         )
     return OwnershipResult(covers)
 
@@ -220,9 +235,14 @@ def _claims_of_entry(entry_id: str, title: str, data: Mapping[str, Any]) -> list
             rain_override if rain_override is not None
             else hw_defaults.get("rain_protection_enabled", False)
         )
+        wind_threshold = (
+            resolve_wind_threshold_ms(data.get("wind_threshold_ms"))
+            if hw_defaults.get("wind_protection_enabled", False) else None
+        )
         safety_sig = _canon([
             {k: window.get(k) for k in sorted(_WINDOW_SAFETY_KEYS)},
             entry_safety, (zone.get("execution") or {}).get("active_control_enabled"),
+            wind_threshold,
         ])
         contact_sig = _canon([
             {k: v for k, v in sorted(window.items())
@@ -243,6 +263,7 @@ def _claims_of_entry(entry_id: str, title: str, data: Mapping[str, Any]) -> list
                 window_name=str(window.get("name") or ""), hardware=hardware,
                 safety_sig=safety_sig, contact_sig=contact_sig, target_sig=target_sig,
                 rain_safe_ha=window.get("rain_safe_position_ha"), rain_enabled=rain_enabled,
+                wind_threshold_ms=wind_threshold,
             ))
     return out
 
@@ -288,6 +309,9 @@ class CoverOwnershipRegistry:
     def rain_union(self, entry_id: str, window_id: str, cover_id: str) -> bool:
         return self._result.rain_union(entry_id, window_id, cover_id)
 
+    def wind_floor(self, entry_id: str, window_id: str, cover_id: str) -> float | None:
+        return self._result.wind_floor(entry_id, window_id, cover_id)
+
     def add_listener(self, entry_id: str, callback: Callable[[], None]) -> Callable[[], None]:
         self._listeners.setdefault(entry_id, []).append(callback)
 
@@ -304,8 +328,8 @@ class CoverOwnershipRegistry:
         return sum(len(v) for v in self._listeners.values())
 
     @staticmethod
-    def _role_map(result: OwnershipResult) -> dict[tuple[str, str, str], tuple[str, bool]]:
-        out: dict[tuple[str, str, str], tuple[str, bool]] = {}
+    def _role_map(result: OwnershipResult) -> dict[tuple[str, str, str], tuple]:
+        out: dict[tuple[str, str, str], tuple] = {}
         for cover_id, own in result.covers.items():
             if own.kind == KIND_UNIQUE:
                 continue
@@ -313,6 +337,7 @@ class CoverOwnershipRegistry:
                 out[(party[0], party[1], cover_id)] = (
                     result.role(party[0], party[1], cover_id),
                     result.rain_union(party[0], party[1], cover_id),
+                    result.wind_floor(party[0], party[1], cover_id),
                 )
         return out
 
@@ -321,7 +346,7 @@ class CoverOwnershipRegistry:
         old_map, new_map = self._role_map(self._result), self._role_map(new)
         changed_entries = {
             key[0] for key in set(old_map) | set(new_map)
-            if old_map.get(key, (ROLE_ACTIVE, False)) != new_map.get(key, (ROLE_ACTIVE, False))
+            if old_map.get(key, (ROLE_ACTIVE, False, None)) != new_map.get(key, (ROLE_ACTIVE, False, None))
         }
         resolved = len(self._result.conflicts()) > len(new.conflicts())
         self._result = new

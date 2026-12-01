@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Outdoor temperature sensor",
           "cloud_cover_sensor_id": "Cloud cover sensor (0–100 %)",
           "wind_speed_sensor_id": "Wind speed sensor (m/s) — use wind gust for awnings/screens if available",
-          "rain_sensor_id": "Rain sensor (binary on/off or numeric mm/h rate) — optional"
+          "rain_sensor_id": "Rain sensor (binary on/off or numeric mm/h rate) — optional",
+          "wind_threshold_ms": "Awning wind protection threshold (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Wind speed at which awnings of this zone are retracted; a gust reading is used before the sustained speed. The default is 14 m/s and it can only be set lower. Choose it according to the awning manufacturer's guidance. Other cover types and storm protection (20 m/s) are not affected. An awning that is also assigned elsewhere uses the lowest value. A wind sensor's unit is converted to m/s; values from a weather entity are compared as delivered, which may be km/h."
         }
       },
       "lifecycle": {

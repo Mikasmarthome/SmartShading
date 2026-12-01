@@ -68,6 +68,7 @@ from .engines.learning_persistence import (
     LEARNING_STORAGE_KEY,
     LEARNING_STORE_VERSION,
 )
+from .models.behavior_config import resolve_wind_threshold_ms
 from .models.forecast_store import ForecastLearningStore
 from .services import (
     async_setup_services,
@@ -582,6 +583,7 @@ async def _async_setup_zone_entry(
         cloud_cover_sensor_id=entry_data.cloud_cover_sensor_id,
         wind_speed_sensor_id=entry_data.wind_speed_sensor_id,
         rain_sensor_id=entry_data.rain_sensor_id,
+        wind_threshold_ms=resolve_wind_threshold_ms(entry_data.wind_threshold_ms),
         lifecycle_config=entry_data.lifecycle_config,
         presence_entity_ids=entry_data.presence_entity_ids,
         absence_delay_min=_effective_absence_delay_min,

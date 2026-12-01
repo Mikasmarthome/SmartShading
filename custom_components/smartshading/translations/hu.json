@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Kültéri hőmérséklet-érzékelő",
           "cloud_cover_sensor_id": "Felhőzet-érzékelő (0–100 %)",
           "wind_speed_sensor_id": "Szélsebesség-érzékelő (m/s) — napellenzőkhöz/screenekhez használjon széllökést, ha elérhető",
-          "rain_sensor_id": "Esőérzékelő (bináris be/ki vagy numerikus mm/h érték) – opcionális"
+          "rain_sensor_id": "Esőérzékelő (bináris be/ki vagy numerikus mm/h érték) – opcionális",
+          "wind_threshold_ms": "Napellenzők szélvédelmi küszöbe (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Az a szélsebesség, amelynél a zóna napellenzői behúzódnak; a széllökés értéke elsőbbséget élvez a tartós sebességgel szemben. Az alapérték 14 m/s, és csak ennél alacsonyabbra állítható. A napellenző gyártójának útmutatása szerint válassza meg. Más árnyékolótípusokat és a viharvédelmet (20 m/s) nem érinti. A máshol is hozzárendelt napellenző a legalacsonyabb értéket használja. A szélérzékelő mértékegysége m/s-ra van átszámítva; az időjárás-entitás értékei változtatás nélkül kerülnek összehasonlításra, és km/h-ban is lehetnek."
         }
       },
       "lifecycle": {

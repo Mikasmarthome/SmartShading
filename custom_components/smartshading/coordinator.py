@@ -125,6 +125,7 @@ from .engines.weather_engine import (
     WindBand,
     classify_wind_band,
 )
+from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
 from .models.comfort import ComfortConfig
 from .models.config import ConfigResolver, GlobalDefaults, ShadePositionDefaults
 from .models.cover_group import CoverGroup, CoverHardwareType, default_hardware_settings
@@ -1370,7 +1371,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         rain_sensor_id: str | None = None,
         storm_protection_enabled: bool = True,
         wind_protection_enabled: bool | None = None,
-        wind_threshold_ms: float = 14.0,
+        wind_threshold_ms: float = DEFAULT_WIND_THRESHOLD_MS,
         override_duration_min: int = 120,
         override_night_duration_min: int = 720,
         override_detection_tolerance: int = 10,
@@ -1732,6 +1733,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             "plan_invalidations": 0, "last_generation": None, "commands_blocked": 0,
         }
         self._last_wind_band: WindBand | None = None
+        self._last_wind_crossed = 0  # distinct window thresholds the wind is at or above
         self._last_wind_effective_ms: float | None = None
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
@@ -3153,6 +3155,45 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         )
         return bool(default_hardware_settings(hardware_type).get("wind_protection_enabled", False))
 
+    def _window_wind_threshold_ms(self, window: WindowConfig) -> float:
+        """Effective Wind Protection threshold for one window: the zone's own,
+        or lower when one of its covers is also assigned elsewhere with a lower
+        one (the single Safety sender must not drop the stricter assignment)."""
+        threshold = self._wind_threshold_ms
+        cover_group = self.cover_groups.get(window.cover_group_id)
+        if self._cover_ownership is None or cover_group is None:
+            return threshold
+        for cover in cover_group.cover_ids:
+            floor = self._cover_ownership.wind_floor(
+                self.config_entry.entry_id, window.id, cover)
+            if floor is not None:
+                threshold = min(threshold, floor)
+        return threshold
+
+    def _wind_band_threshold_ms(self) -> float:
+        """Threshold of the zone-wide wind band: the lowest one of the windows
+        that have wind protection.  A zone without any such window keeps the
+        default, so its band (and the refreshes it triggers) does not depend on
+        a configured threshold."""
+        return min(
+            (self._window_wind_threshold_ms(window) for window in self.windows.values()
+             if self._window_wind_enabled(window)),
+            default=DEFAULT_WIND_THRESHOLD_MS,
+        )
+
+    def _wind_thresholds_crossed(self, effective_ms: float | None) -> int:
+        """How many distinct window thresholds the wind is at or above.  Normally
+        a zone has one; a shared cover can give some windows a lower one, and
+        then reaching the higher one changes no band although it must still act."""
+        if effective_ms is None:
+            return 0
+        return len({
+            threshold for threshold in (
+                self._window_wind_threshold_ms(window) for window in self.windows.values()
+                if self._window_wind_enabled(window))
+            if effective_ms >= threshold
+        })
+
     def _sunless_tier1_relevant(
         self,
         window: WindowConfig,
@@ -3198,7 +3239,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             weather_condition=weather_inputs.weather_condition_enum,
             storm_protection_enabled=self._storm_protection_enabled,
             wind_protection_enabled=self._window_wind_enabled(window),
-            wind_threshold_ms=self._wind_threshold_ms,
+            wind_threshold_ms=self._window_wind_threshold_ms(window),
             rain_status=rain_status,
             rain_protection_enabled=rain_enabled,
             rain_safe_position=rain_safe_internal,
@@ -3266,7 +3307,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             wind_speed_ms=weather_inputs.wind_speed,
             wind_gust_ms=weather_inputs.wind_gust,
             condition=weather_inputs.weather_condition_enum,
-            wind_threshold_ms=self._wind_threshold_ms,
+            wind_threshold_ms=self._wind_band_threshold_ms(),
             storm_wind_threshold_ms=DEFAULT_STORM_WIND_THRESHOLD_MS,
         )
 
@@ -3334,7 +3375,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             old_band = self._last_wind_band
             self._last_wind_effective_ms = effective
             stats["last_band"] = new_band.value
+            crossed = self._wind_thresholds_crossed(effective)
+            previously_crossed, self._last_wind_crossed = self._last_wind_crossed, crossed
             if new_band is old_band:
+                if new_band is WindBand.WIND and crossed > previously_crossed:
+                    _request_wind_refresh(trigger, raised=True)
                 return
             self._last_wind_band = new_band
             stats["band_changes"] += 1
@@ -4721,6 +4766,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         weather_inputs = self._read_weather_inputs()
         self._last_wind_band, self._last_wind_effective_ms = self._wind_band_of_inputs(
             weather_inputs)
+        self._last_wind_crossed = self._wind_thresholds_crossed(self._last_wind_effective_ms)
 
         # Comfort Engine round (2026-06-17): read indoor temperature once per
         # cycle (house-wide, not per-window). is_in_solar_sector is per-window
@@ -5580,7 +5626,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 weather_condition=weather_inputs.weather_condition_enum,
                 storm_protection_enabled=self._storm_protection_enabled,
                 wind_protection_enabled=_wind_enabled,
-                wind_threshold_ms=self._wind_threshold_ms,
+                wind_threshold_ms=self._window_wind_threshold_ms(window),
                 rain_status=_rain_status_global,
                 rain_protection_enabled=_rain_prot_enabled,
                 rain_safe_position=_rain_safe_internal,
@@ -7971,6 +8017,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 _lt_final_ha - _lt_baseline_ha
                 if _lt_baseline_ha is not None and _lt_final_ha is not None else None
             )
+            # This window's own latches (the per-window locals of the evaluation
+            # loop above still hold the last window's values here).
+            _diag_wind_hold = self._wind_holds.get(window_id)
+            _diag_storm_hold = self._storm_holds.get(window_id)
+            _diag_wind_held = _diag_wind_hold is not None and _diag_wind_hold.is_held
+            _diag_storm_held = _diag_storm_hold is not None and _diag_storm_hold.is_held
             execution_diagnostics[window_id] = WindowExecutionDiagnostics(
                 learning_enabled=s.obs_enabled,
                 active_control_enabled=s.active_control_enabled,
@@ -8096,13 +8148,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     self._last_wind_band.value if self._last_wind_band is not None else None
                 ),
                 wind_effective_ms=self._last_wind_effective_ms,
-                wind_threshold_ms=self._wind_threshold_ms,
+                wind_threshold_ms=self._window_wind_threshold_ms(s.window),
                 storm_threshold_ms=DEFAULT_STORM_WIND_THRESHOLD_MS,
-                wind_hold_active=_wind_held,
-                storm_hold_active=_storm_held,
+                wind_hold_active=_diag_wind_held,
+                storm_hold_active=_diag_storm_held,
                 wind_hold_data_missing=(
-                    (_wind_held and _wind_sensor_unavailable)
-                    or (_storm_held and _storm_sensor_unavailable)
+                    (_diag_wind_held and _wind_sensor_unavailable)
+                    or (_diag_storm_held and _storm_sensor_unavailable)
                 ),
                 heat_hysteresis_active=s.heat_hysteresis_active,
                 heat_hysteresis_reason=s.heat_hysteresis_reason,

@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nebulosidade (0–100 %)",
           "wind_speed_sensor_id": "Sensor de velocidade do vento (m/s) — use a rajada para toldos/telas se disponível",
-          "rain_sensor_id": "Sensor de chuva (binário ligado/desligado ou taxa numérica mm/h) – opcional"
+          "rain_sensor_id": "Sensor de chuva (binário ligado/desligado ou taxa numérica mm/h) – opcional",
+          "wind_threshold_ms": "Limite de proteção contra vento para toldos (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Velocidade do vento a partir da qual os toldos desta zona são recolhidos; o valor de rajada tem prioridade sobre a velocidade sustentada. O padrão é 14 m/s e só pode ser reduzido. Escolha-o de acordo com as indicações do fabricante do toldo. Os outros tipos de cobertura e a proteção contra tempestades (20 m/s) não são afetados. Um toldo também atribuído noutro local usa o valor mais baixo. A unidade de um sensor de vento é convertida para m/s; os valores de uma entidade meteorológica são comparados tal como são fornecidos e podem estar em km/h."
         }
       },
       "lifecycle": {

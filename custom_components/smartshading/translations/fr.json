@@ -23,7 +23,11 @@
           "outdoor_temperature_sensor_id": "Capteur de température extérieure",
           "cloud_cover_sensor_id": "Capteur de nébulosité (0–100 %)",
           "wind_speed_sensor_id": "Capteur de vitesse du vent (m/s) — utilisez les rafales pour les stores bannes/screens si disponible",
-          "rain_sensor_id": "Capteur de pluie (binaire marche/arrêt ou taux numérique mm/h) – facultatif"
+          "rain_sensor_id": "Capteur de pluie (binaire marche/arrêt ou taux numérique mm/h) – facultatif",
+          "wind_threshold_ms": "Seuil de protection contre le vent des stores bannes (m/s)"
+        },
+        "data_description": {
+          "wind_threshold_ms": "Vitesse du vent à partir de laquelle les stores bannes de cette zone sont rentrés ; la valeur de rafale est utilisée avant la vitesse moyenne. La valeur par défaut est 14 m/s et elle ne peut être qu'abaissée. Choisissez-la selon les indications du fabricant du store. Les autres types de protection et la protection contre la tempête (20 m/s) ne sont pas concernés. Un store également attribué ailleurs utilise la valeur la plus basse. L'unité d'un capteur de vent est convertie en m/s ; les valeurs d'une entité météo sont comparées telles quelles et peuvent être en km/h."
         }
       },
       "lifecycle": {

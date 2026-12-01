@@ -1080,9 +1080,10 @@ class TestTierOrchestratorMorningVsProtectionArbitration:
 
 class TestTierOrchestratorMorningPresenceUncertain:
     """An uncertain presence alone does not hold the scheduled morning action.
-    It is held only while a restored absence closure still waits for its first
-    definitive reading (absence_resume_pending) -- and even then only for an
-    opening-equivalent move."""
+    It is held only while an absence that was in force (confirmed at runtime or
+    restored as a closed window) still waits for a definitive reading
+    (absence_resume_pending) -- and even then only for an opening-equivalent
+    move."""
 
     def test_pending_absence_resume_holds_instead_of_morning_position(
         self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig

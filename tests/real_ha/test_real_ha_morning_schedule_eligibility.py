@@ -581,3 +581,142 @@ async def test_contact_closed_before_the_scheduled_time_keeps_the_night_catch_up
     await h.cycle(_at(6, 1), -16.9)
     assert h.commands(mark) == [("cover.z1a", 0)]
     _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+# ---------------------------------------------------------------------------
+# C. a confirmed absence is not undone by trackers that drop out
+# ---------------------------------------------------------------------------
+
+async def _confirmed_absence(h: MorningMixin, when: str) -> None:
+    """Everybody leaves and the activation delay passes: ``afternoon`` while the windows
+    are in the daytime absence state, ``evening`` while they already stand in the night."""
+    if when == "afternoon":
+        h.move_to(_at(15, 0, add=0))
+        h.persons("not_home", "not_home")
+        await h.idle()
+        await h.cycle(_at(15, 1, add=0), 4.0)
+        await h.cycle(_at(15, 20, add=0), 4.0)
+        assert {h.sim.pos[c] for c in h.covers()} == {ABSENCE_POSITION}
+        await h.cycle(_at(22, 5, add=0), -45.0)
+    else:
+        await _into_the_night(h)
+        h.persons("not_home", "not_home")
+        await h.idle()
+        await h.cycle(_at(22, 10, add=0), -46.0)
+        await h.cycle(_at(22, 40, add=0), -48.0)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+@pytest.mark.parametrize("states", [("unknown", "unavailable"), ("unavailable", "unavailable"),
+                                    ("unknown", "unknown")])
+async def test_confirmed_absence_then_unknown_does_not_open_in_the_morning(morning, when, states):
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    h.move_to(_at(3, 0))
+    h.sun(-60.0)
+    h.persons(*states)
+    await h.idle()
+    mark, winners = len(h.clock.calls()), len(h.winners)
+    for at in (_at(6, 34, 59), _at(6, 35), _at(6, 40), _at(7, 30), _at(10, 0)):
+        assert await h.cycle(at, -13.0 if at.hour < 7 else 2.0) == [], at
+    assert 100 not in {t for _, t in h.commands(mark)}
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+    assert "MorningEvaluator" not in h.winners_since(winners)
+    assert "PresenceUncertain:hold" in h.winners_since(winners)
+
+
+async def test_the_window_state_alone_cannot_remember_an_absence_overnight(morning):
+    """Why the memory is not read from the per-window state: by the morning the night
+    has replaced the absence closure, whether the absence began before or after it."""
+    from custom_components.smartshading.state_machine.states import ShadingState
+
+    h = await _boot(morning, zones=2)
+    await _confirmed_absence(h, "afternoon")
+    states = {s for i in h.entries for s in h.coord(i)._current_states.values()}
+    assert states == {ShadingState.NIGHT_CLOSED}
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+async def test_confirmed_absence_unknown_then_home_releases_the_hold_once(morning, when):
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    assert await h.cycle(_at(6, 35), -13.0) == []
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 50))
+    h.sun(-11.0)
+    h.persons("home", "unavailable")
+    await h.idle()
+    await h.cycle(_at(6, 51), -10.9)
+    await h.cycle(_at(6, 56), -10.3)
+    _once_each(h.commands(mark), h.covers(), 100)
+    assert await h.cycle(_at(7, 30), -4.0) == []
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+async def test_confirmed_absence_unknown_then_away_again_never_opens(morning, when):
+    """The trackers come back reporting the same absence: it simply continues."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    assert await h.cycle(_at(6, 35), -13.0) == []
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 50))
+    h.sun(-11.0)
+    h.persons("not_home", "not_home")
+    await h.idle()
+    for at in (_at(6, 51), _at(6, 56), _at(7, 10), _at(7, 30)):
+        await h.cycle(at, -10.0)
+    assert 100 not in {t for _, t in h.commands(mark)}
+    _once_each(h.commands(mark), h.covers(), ABSENCE_POSITION)
+
+
+async def test_unknown_without_a_confirmed_absence_still_opens_the_morning(morning):
+    """An absence that never completed its activation delay is not a confirmed absence."""
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(22, 10, add=0), -46.0)          # away for five minutes only
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.cycle(_at(22, 30, add=0), -48.0)
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+async def test_a_definitive_home_reading_ends_the_remembered_absence(morning):
+    """Back home, away again for a short time, then the trackers drop out: the earlier
+    absence is over, so the morning opens."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(23, 0, add=0))
+    h.persons("home", "home")
+    await h.idle()
+    await h.cycle(_at(23, 5, add=0), -50.0)
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+async def test_remembered_absence_does_not_stop_a_protective_closing(morning):
+    """Unknown presence after a confirmed absence holds the opening, never a closing:
+    a storm still drives the awning in."""
+    morning.hardware = {"z1": CoverHardwareType.AWNING}
+    morning.data_extra = {"z1": {"wind_speed_sensor_id": WIND}}
+    morning.hass.states.async_set(WIND, "3", {"unit_of_measurement": "m/s"})
+    h = await _boot(morning, zones=2)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    h.hass.states.async_set(WIND, "25", {"unit_of_measurement": "m/s"})
+    await h.idle()
+    mark = len(h.winners)
+    await h.cycle(_at(6, 35), -13.3)
+    assert {d for w, d in h.winners[mark:] if w.startswith("z1_")} == {"StormEvaluator"}
+    assert {d for w, d in h.winners[mark:] if w.startswith("z2_")} == {"PresenceUncertain:hold"}

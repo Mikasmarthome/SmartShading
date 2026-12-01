@@ -112,9 +112,10 @@ class WindowDecisionInput:
     # fully open — it never affects safety/manual/night/absence/heat/glare/solar.
     presence_uncertain: bool = False
 
-    # True from a restore that brought back a window closed for absence until
-    # presence is next read definitively.  Together with presence_uncertain it
-    # also holds an opening-equivalent morning action.
+    # True while an absence that was in force (a window restored as closed for
+    # absence, or an absence confirmed at runtime) has not been settled by a
+    # definitive presence reading.  Together with presence_uncertain it also
+    # holds an opening-equivalent morning action.
     absence_resume_pending: bool = False
 
     # True when HeatEvaluator's hysteresis-resolved decision was active on the

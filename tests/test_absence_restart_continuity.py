@@ -311,11 +311,18 @@ _SRC = (Path(__file__).resolve().parent.parent / "custom_components" / "smartsha
 
 
 class TestCoordinatorWiring:
-    def test_the_flag_is_armed_only_by_a_restored_absence_closed_state(self):
+    def test_the_flag_is_armed_only_by_a_restored_closure_or_a_confirmed_absence(self):
         arm = re.findall(r"_current_states\[_wid\] is ShadingState\.ABSENCE_CLOSED:\s*\n\s*"
                          r"self\._absence_resume_pending = True", _SRC)
         assert len(arm) == 1
-        assert _SRC.count("self._absence_resume_pending = True") == 1
+        confirmed = re.findall(r"if absence_active:\s*\n\s*self\._absence_resume_pending = True", _SRC)
+        assert len(confirmed) == 1
+        assert _SRC.count("self._absence_resume_pending = True") == 2
+
+    def test_a_confirmed_absence_is_armed_after_the_debouncer_was_asked(self):
+        ask = _SRC.index("self._presence_debouncer.is_absence_active(")
+        arm = _SRC.index("if absence_active:\n            self._absence_resume_pending = True")
+        assert ask < arm
 
     def test_the_resume_happens_before_the_debouncer_is_asked(self):
         resume = _SRC.index("self._presence_debouncer.resume_absence(")

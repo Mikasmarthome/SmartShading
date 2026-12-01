@@ -1660,12 +1660,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # by _read_presence()'s return value and the debouncer's own state.
         self._cycle_presence_reading: PresenceReading | None = None
         self._cycle_absence_active: bool | None = None
-        # True from a restore that brought back at least one window in
-        # ABSENCE_CLOSED until presence is next read definitively (AWAY: the
-        # runtime-only debouncer continues the absence instead of starting its
-        # activation delay over; HOME: the absence ended while we were down).
-        # Runtime-only and one-shot: never persisted, never re-armed except by
-        # a new restore, so it cannot outlive the first definitive reading.
+        # True while an absence that was in force has not been settled by a
+        # definitive presence reading.  Armed by a restore that brought back at
+        # least one window in ABSENCE_CLOSED, and by every cycle in which the
+        # absence is confirmed (the debouncer delay has passed).  A definitive
+        # reading settles it (AWAY: the runtime-only debouncer continues the
+        # absence instead of starting its activation delay over, and a still
+        # confirmed absence arms it again; HOME: the absence is over).
+        # Runtime-only: never persisted, so it cannot outlive the first
+        # definitive HOME reading.
         self._absence_resume_pending: bool = False
         # Unsubscribe callbacks for presence state change listeners.
         # Populated by async_setup_presence_listeners(); cleared by teardown.
@@ -4868,9 +4871,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # debouncer is runtime-only, so while the household is still definitively
         # away it continues the absence the restored ABSENCE_CLOSED state stands
         # for, instead of starting its activation delay again (during which the
-        # daytime fallback would open the cover).  A definitive reading - either
-        # way - ends the pending resume; an undeterminable one keeps it pending
-        # (the uncertain-presence hold covers that time).
+        # daytime fallback would open the cover).  The same applies to a
+        # confirmed absence whose trackers dropped out in the meantime (armed
+        # below).  A definitive reading - either way - ends the pending resume;
+        # an undeterminable one keeps it pending (the uncertain-presence hold
+        # covers that time).
         if self._absence_resume_pending:
             if self._cycle_presence_reading is PresenceReading.ABSENT:
                 self._presence_debouncer.resume_absence(now, self._absence_delay_min)
@@ -4880,6 +4885,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         absence_active = self._presence_debouncer.is_absence_active(
             presence_present, now, self._absence_delay_min
         )
+        # A confirmed absence stays unresolved until presence is next read
+        # definitively present.  Trackers that drop out (unknown/unavailable)
+        # reset the runtime-only debouncer, so without this the absence would
+        # look over and the scheduled morning opening would run for a household
+        # nobody has seen come back.  When they report away again the same flag
+        # lets the resume above continue the absence at once.  The per-window
+        # ABSENCE_CLOSED state cannot carry this: the night replaces it with
+        # NIGHT_CLOSED, and a window without an absence position never has it.
+        if absence_active:
+            self._absence_resume_pending = True
         self._sync_absence_deadline_timer(absence_active)
         # Diagnostics-only (v1.2.0-beta.1, T5) — see diagnostics_builder.py
         # presence_summary. Never read by any decision logic.

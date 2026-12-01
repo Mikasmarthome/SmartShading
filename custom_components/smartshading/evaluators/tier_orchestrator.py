@@ -29,9 +29,9 @@ second arbitration mechanism, no early return, no separate dispatch path.
 An uncertain presence alone does not hold the scheduled morning opening: it is
 an explicitly configured action, and a presence state that never becomes
 determinable must not suppress it. Only while wdi.presence_uncertain AND
-wdi.absence_resume_pending are both True (a restart/reload restored a window
-as closed for absence and no definitive reading has arrived since) is it
-excluded from that pool (treated as if it hadn't fired), and then ONLY when it
+wdi.absence_resume_pending are both True (an absence was in force - confirmed
+at runtime or restored as a closed window after a restart/reload - and no
+definitive presence reading has arrived since) is it excluded from that pool (treated as if it hadn't fired), and then ONLY when it
 would represent an opening-equivalent move.
 A Morning target that would instead numerically CLOSE the window further
 than wdi.current_position_internal (the Coordinator-resolved best-known
@@ -189,8 +189,9 @@ class TierOrchestrator:
             #
             # Uncertain presence alone does not hold the scheduled morning
             # action (see the module docstring). The exclusion applies only
-            # while a restored absence closure is still waiting for its
-            # first definitive presence reading.
+            # while an absence that was in force (confirmed, or restored as a
+            # closed window) is still waiting for a definitive presence
+            # reading.
             #
             # Direction-aware (B3-010 correction, numeric): even then, only an
             # OPENING-equivalent Morning move is excluded — a Morning target

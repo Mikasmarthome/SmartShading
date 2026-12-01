@@ -191,9 +191,10 @@ position, and it returns to normal comfort behavior when presence is detected ag
 without it, SmartShading assumes someone is present.
 
 A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
-opening; confirmed absence still applies. The general daytime opening still waits until presence is known. If
-a restart or reload happens while a window is closed for absence, the morning opening also waits for the
-first definite presence state.
+opening on its own; confirmed absence still applies. Once an absence has been confirmed, though, the morning
+opening waits for the next definite presence state: an absence is not ended by trackers that drop out, and the
+same applies if a restart or reload happens while a window is closed for absence. The general daytime opening
+still waits until presence is known.
 
 ## Learning Engine
 

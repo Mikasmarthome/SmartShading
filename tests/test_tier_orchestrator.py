@@ -121,6 +121,7 @@ def _wdi(
     strong_shade_ha: int = 10,            # HA 10 → internal 90
     comfort_config: ComfortConfig | None = None,
     presence_uncertain: bool = False,
+    absence_resume_pending: bool = False,
     current_shading_state: ShadingState = ShadingState.OPEN,
     current_position_internal: int | None = None,
 ):
@@ -153,6 +154,7 @@ def _wdi(
         is_in_solar_sector=is_in_solar_sector,
         comfort_config=comfort_config,
         presence_uncertain=presence_uncertain,
+        absence_resume_pending=absence_resume_pending,
         current_position_internal=current_position_internal,
     )
 
@@ -1077,17 +1079,18 @@ class TestTierOrchestratorMorningVsProtectionArbitration:
 
 
 class TestTierOrchestratorMorningPresenceUncertain:
-    """B3-010: presence-uncertain must take priority over Morning, exactly
-    like it already takes priority over the plain daytime fallback OPEN --
-    morning_position typically opens the cover, and an unconfirmed presence
-    reading is precisely when guessing "not absent" is riskiest."""
+    """An uncertain presence alone does not hold the scheduled morning action.
+    It is held only while a restored absence closure still waits for its first
+    definitive reading (absence_resume_pending) -- and even then only for an
+    opening-equivalent move."""
 
-    def test_presence_uncertain_holds_instead_of_morning_position(
+    def test_pending_absence_resume_holds_instead_of_morning_position(
         self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig
     ) -> None:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             comfort_config=_NO_COMFORT, presence_uncertain=True,
+            absence_resume_pending=True,
         )
         result = orchestrator.evaluate_window(wdi)
         assert result.decided_by == "PresenceUncertain:hold"
@@ -1101,6 +1104,7 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             outdoor_temp_c=30.0, comfort_config=_HEAT_ONLY, presence_uncertain=True,
+            absence_resume_pending=True,
             is_in_solar_sector=True,
         )
         result = orchestrator.evaluate_window(wdi)
@@ -1133,6 +1137,7 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             comfort_config=_NO_COMFORT, presence_uncertain=True,
+            absence_resume_pending=True,
             morning_position_ha=70, current_position_internal=50,  # HA 50 -> internal 50
         )
         result = orchestrator.evaluate_window(wdi)
@@ -1152,6 +1157,7 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             comfort_config=_NO_COMFORT, presence_uncertain=True,
+            absence_resume_pending=True,
             morning_position_ha=70, current_position_internal=30,
         )
         result = orchestrator.evaluate_window(wdi)
@@ -1171,6 +1177,7 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             comfort_config=_NO_COMFORT, presence_uncertain=True,
+            absence_resume_pending=True,
             morning_position_ha=70, current_position_internal=0,  # HA 100 -> internal 0
         )
         result = orchestrator.evaluate_window(wdi)
@@ -1190,6 +1197,7 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             comfort_config=_NO_COMFORT, presence_uncertain=True,
+            absence_resume_pending=True,
             morning_position_ha=70, current_position_internal=None,
         )
         result = orchestrator.evaluate_window(wdi)
@@ -1205,11 +1213,72 @@ class TestTierOrchestratorMorningPresenceUncertain:
         wdi = _wdi(
             window, zone, lifecycle_state=LifecycleState.MORNING,
             outdoor_temp_c=30.0, comfort_config=_HEAT_ONLY, presence_uncertain=True,
+            absence_resume_pending=True,
             is_in_solar_sector=True, morning_position_ha=70,
             current_position_internal=0,
         )
         result = orchestrator.evaluate_window(wdi)
         assert result.decided_by == "HeatEvaluator"
+
+    def test_uncertain_presence_alone_applies_morning_position(
+        self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig
+    ) -> None:
+        wdi = _wdi(
+            window, zone, lifecycle_state=LifecycleState.MORNING,
+            comfort_config=_NO_COMFORT, presence_uncertain=True,
+        )
+        result = orchestrator.evaluate_window(wdi)
+        assert result.decided_by == "MorningEvaluator"
+        assert result.target_position == 0
+
+    @pytest.mark.parametrize("current_position_internal", [None, 0, 30, 100])
+    def test_uncertain_presence_alone_never_depends_on_direction(
+        self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig,
+        current_position_internal,
+    ) -> None:
+        wdi = _wdi(
+            window, zone, lifecycle_state=LifecycleState.MORNING,
+            comfort_config=_NO_COMFORT, presence_uncertain=True,
+            morning_position_ha=70,
+            current_position_internal=current_position_internal,
+        )
+        result = orchestrator.evaluate_window(wdi)
+        assert result.decided_by == "MorningEvaluator"
+        assert result.target_position == 30
+
+    def test_uncertain_presence_still_holds_the_daytime_fallback_open(
+        self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig
+    ) -> None:
+        """The exception is limited to the morning action."""
+        wdi = _wdi(
+            window, zone, lifecycle_state=LifecycleState.DAY,
+            comfort_config=_NO_COMFORT, presence_uncertain=True,
+        )
+        result = orchestrator.evaluate_window(wdi)
+        assert result.decided_by == "PresenceUncertain:hold"
+        assert result.target_position is None
+
+    def test_pending_resume_flag_alone_does_not_hold(
+        self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig
+    ) -> None:
+        wdi = _wdi(
+            window, zone, lifecycle_state=LifecycleState.MORNING,
+            comfort_config=_NO_COMFORT, presence_uncertain=False,
+            absence_resume_pending=True,
+        )
+        result = orchestrator.evaluate_window(wdi)
+        assert result.decided_by == "MorningEvaluator"
+
+    def test_confirmed_absence_still_beats_morning(
+        self, orchestrator: TierOrchestrator, window: WindowConfig, zone: ZoneConfig
+    ) -> None:
+        wdi = _wdi(
+            window, zone, lifecycle_state=LifecycleState.MORNING,
+            comfort_config=_NO_COMFORT, absence_active=True, presence_uncertain=True,
+        )
+        result = orchestrator.evaluate_window(wdi)
+        assert result.decided_by == "AbsenceEvaluator"
+        assert result.target_position == 70
 
 
 class TestTierOrchestratorMorningVsSafetyAndOverride:

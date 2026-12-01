@@ -112,6 +112,11 @@ class WindowDecisionInput:
     # fully open — it never affects safety/manual/night/absence/heat/glare/solar.
     presence_uncertain: bool = False
 
+    # True from a restore that brought back a window closed for absence until
+    # presence is next read definitively.  Together with presence_uncertain it
+    # also holds an opening-equivalent morning action.
+    absence_resume_pending: bool = False
+
     # True when HeatEvaluator's hysteresis-resolved decision was active on the
     # PRIOR evaluation cycle for this window (v1.2.0-beta.1, T9). Populated by
     # the Coordinator (engines/heat_hysteresis.py owns the state-transition
@@ -192,6 +197,7 @@ def build_window_decision_input(
     window_open_night_position: int = 0,
     contact_status: ContactStatus | None = None,
     presence_uncertain: bool = False,
+    absence_resume_pending: bool = False,
     # Heat protection hysteresis (v1.2.0-beta.1, T9) — see WindowDecisionInput
     # .heat_previously_active docstring.
     heat_previously_active: bool = False,
@@ -350,6 +356,7 @@ def build_window_decision_input(
         rain_status=rain_status,
         contact_status=contact_status,
         presence_uncertain=presence_uncertain,
+        absence_resume_pending=absence_resume_pending,
         heat_previously_active=heat_previously_active,
         current_position_internal=current_position_internal,
         morning_reconciliation_pending_target_internal=morning_reconciliation_pending_target_internal,

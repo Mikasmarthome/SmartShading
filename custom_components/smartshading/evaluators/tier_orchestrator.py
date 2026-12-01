@@ -26,17 +26,21 @@ It is folded into the SAME PositionResolver.resolve() call as Tier 4/5 below,
 so the existing max(target_position) rule picks a Heat/Glare/Absence floor or
 an already-required Solar shade over morning_position automatically — no
 second arbitration mechanism, no early return, no separate dispatch path.
-While wdi.presence_uncertain is True, it is excluded from that pool (treated
-as if it hadn't fired) ONLY when it would represent an opening-equivalent
-move — for the same reason the daytime fallback OPEN already refuses to
-actively open in that case (see the presence-uncertain branch below):
-guessing "not absent" is riskiest exactly when presence cannot be confirmed.
+An uncertain presence alone does not hold the scheduled morning opening: it is
+an explicitly configured action, and a presence state that never becomes
+determinable must not suppress it. Only while wdi.presence_uncertain AND
+wdi.absence_resume_pending are both True (a restart/reload restored a window
+as closed for absence and no definitive reading has arrived since) is it
+excluded from that pool (treated as if it hadn't fired), and then ONLY when it
+would represent an opening-equivalent move.
 A Morning target that would instead numerically CLOSE the window further
 than wdi.current_position_internal (the Coordinator-resolved best-known
 current position — reliable feedback, or an assumed position only when
 trustworthy; None when genuinely unknown, the conservative fallback) is a
 genuinely protective move and is NOT excluded — suppressing it too would
 deny a legitimate protective improvement precisely when it is most needed.
+The daytime fallback OPEN keeps holding whenever presence is uncertain (see
+the presence-uncertain branch below).
 
 Tier 2 — Manual Override Policy (v1.2.0-beta.1, T7 restructure):
   Tier 1 still runs FIRST and early-exits exactly as before — Safety always
@@ -183,14 +187,17 @@ class TierOrchestrator:
             # See module docstring "MorningEvaluator" note above: folded into
             # the same PositionResolver pool as Tier 4/5 below.
             #
-            # Direction-aware presence-uncertain exclusion (B3-010
-            # correction, numeric): only an OPENING-equivalent Morning move
-            # is excluded while presence is uncertain, matching the
-            # daytime-fallback OPEN's own presence-uncertain caution — a
-            # Morning target is NOT structurally guaranteed to be less
-            # protective than the current position. A CLOSING move (target
-            # more shaded than the window's actual current position) is a
-            # genuine protective improvement and must not be suppressed.
+            # Uncertain presence alone does not hold the scheduled morning
+            # action (see the module docstring). The exclusion applies only
+            # while a restored absence closure is still waiting for its
+            # first definitive presence reading.
+            #
+            # Direction-aware (B3-010 correction, numeric): even then, only an
+            # OPENING-equivalent Morning move is excluded — a Morning target
+            # is NOT structurally guaranteed to be less protective than the
+            # current position. A CLOSING move (target more shaded than the
+            # window's actual current position) is a genuine protective
+            # improvement and must not be suppressed.
             #
             # wdi.current_position_internal is the Coordinator-resolved,
             # already-internal-convention best-known current position
@@ -209,7 +216,11 @@ class TierOrchestrator:
             # candidate is suppressed exactly like the opening case —
             # never a numeric guess from missing data.
             morning_result = self._morning.evaluate(wdi)
-            if morning_result is not None and wdi.presence_uncertain:
+            if (
+                morning_result is not None
+                and wdi.presence_uncertain
+                and wdi.absence_resume_pending
+            ):
                 is_closing_move = (
                     wdi.current_position_internal is not None
                     and morning_result.target_position is not None

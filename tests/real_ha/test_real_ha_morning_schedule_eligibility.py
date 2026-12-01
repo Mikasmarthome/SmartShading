@@ -1,0 +1,583 @@
+"""A scheduled morning opening happens at its configured time.
+
+Two situations delayed it: a winter morning on which the sun is still below the
+night elevation threshold at the scheduled time, and a presence state that
+cannot be determined.  Real config entries and coordinators, the real presence
+listener and the real shared dispatch; simulated covers and virtual time (see
+conftest.py).  Eight zones with sixteen covers unless a test needs fewer.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections import Counter
+from datetime import datetime, time as dt_time, timedelta, timezone
+
+import pytest
+from freezegun import freeze_time
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.smartshading.config_entry_data import SmartShadingConfigEntryData, to_storage_dict
+from custom_components.smartshading.const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
+from custom_components.smartshading.evaluators.tier_orchestrator import TierOrchestrator
+from custom_components.smartshading.models.comfort import ComfortConfig
+from custom_components.smartshading.models.cover_group import CoverGroup, CoverHardwareType
+from custom_components.smartshading.models.lifecycle import (
+    LifecycleScheduleMode,
+    LifecycleState,
+    MorningTrigger,
+    NightDayLifecycleConfig,
+    NightTrigger,
+)
+from custom_components.smartshading.models.manual_override import OverrideReleaseStrategy
+from custom_components.smartshading.models.override_policy import OverridePolicyConfig
+from custom_components.smartshading.models.window import WindowConfig
+from custom_components.smartshading.models.zone import ZoneConfig
+from custom_components.smartshading.models.zone_execution_config import ZoneExecutionConfig
+
+P1, P2 = "person.one", "person.two"
+WIND = "sensor.test_wind"
+CONTACT = "binary_sensor.test_contact"
+ABSENCE_POSITION = 30
+DELAY_MIN = 15
+MONDAY = datetime(2026, 11, 30, tzinfo=timezone.utc)
+FRIDAY = datetime(2026, 12, 4, tzinfo=timezone.utc)
+
+
+def _at(hour: int, minute: int = 0, second: int = 0, *, day: datetime = MONDAY, add: int = 1) -> datetime:
+    """``add`` days after ``day``: by default the morning following the first evening."""
+    return day.replace(hour=hour, minute=minute, second=second) + timedelta(days=add)
+
+
+def _lifecycle(**overrides) -> NightDayLifecycleConfig:
+    values = {
+        "id": "default",
+        "schedule_mode": LifecycleScheduleMode.WEEKDAY_WEEKEND,
+        "night_enabled": True,
+        "night_trigger": NightTrigger.BOTH,
+        "night_sun_elevation_deg": -12.0,
+        "night_fixed_time": dt_time(22, 0),
+        "weekday_night_fixed_time": dt_time(22, 0),
+        "weekend_night_fixed_time": dt_time(22, 0),
+        "morning_enabled": True,
+        "morning_trigger": MorningTrigger.FIXED_TIME,
+        "morning_fixed_time": dt_time(6, 35),
+        "weekday_morning_fixed_time": dt_time(6, 35),
+        "weekend_morning_fixed_time": dt_time(8, 0),
+    }
+    values.update(overrides)
+    return NightDayLifecycleConfig(**values)
+
+
+def _zones(count: int = 8) -> dict[str, list[str]]:
+    return {f"z{i}": [f"cover.z{i}a", f"cover.z{i}b"] for i in range(1, count + 1)}
+
+
+class MorningMixin:
+    """Mixed into the shared ZoneHarness (see the ``morning`` fixture)."""
+
+    def __init__(self, hass, monkeypatch, frozen) -> None:
+        super().__init__(hass, monkeypatch, frozen)
+        self.layout: dict[str, list[str]] = {}
+        self.lifecycle = _lifecycle()
+        self.delay_min = DELAY_MIN
+        self.override_policy: OverridePolicyConfig | None = None
+        self.data_extra: dict[str, dict] = {}
+        self.window_extra: dict[str, dict] = {}
+        self.hardware: dict[str, CoverHardwareType] = {}
+        self.winners: list[tuple[str, str]] = []
+
+    async def add_zone(self, entry_id, windows, shade, rain=None, learning=False):
+        zone = ZoneConfig(
+            id=entry_id, name=entry_id, absence_position=ABSENCE_POSITION,
+            execution=ZoneExecutionConfig(learning_enabled=False, active_control_enabled=True))
+        wins, groups = [], []
+        for window_id, covers in windows.items():
+            wins.append(WindowConfig(
+                # West window: the simulated sun never enters its solar sector.
+                id=window_id, name=window_id, zone_id=entry_id, azimuth=270.0, floor_level=0,
+                cover_group_id=f"cg_{window_id}", **self.window_extra.get(window_id, {})))
+            groups.append(CoverGroup(
+                id=f"cg_{window_id}", window_id=window_id, cover_ids=list(covers),
+                hardware_type=self.hardware.get(entry_id, CoverHardwareType.GENERIC)))
+        extra = dict(self.data_extra.get(entry_id, {}))
+        if self.override_policy is not None:
+            extra["override_policy"] = self.override_policy
+        data = SmartShadingConfigEntryData(
+            name=entry_id, use_home_location=False, zones=[zone], windows=wins, cover_groups=groups,
+            lifecycle_config=self.lifecycle, presence_entity_ids=[P1, P2],
+            absence_delay_min=self.delay_min,
+            comfort_config=ComfortConfig(heat_protection_enabled=False, glare_protection_enabled=False,
+                                         solar_gain_enabled=False),
+            **extra)
+        entry = MockConfigEntry(
+            domain=DOMAIN, data={**to_storage_dict(data), CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE},
+            entry_id=entry_id)
+        entry.add_to_hass(self.hass)
+        assert await self.hass.config_entries.async_setup(entry.entry_id)
+        await self.hass.async_block_till_done()
+        self.entries[entry_id] = entry
+        return entry
+
+    # -- inputs -----------------------------------------------------------------
+    def sun(self, elevation: float) -> None:
+        self.hass.states.async_set(
+            "sun.sun", "above_horizon" if elevation > 0 else "below_horizon",
+            {"azimuth": 100.0, "elevation": elevation,
+             "next_rising": "2026-12-09T07:00:00+00:00", "next_setting": "2026-12-09T16:00:00+00:00"})
+
+    def persons(self, one: str, two: str) -> None:
+        self.hass.states.async_set(P1, one)
+        self.hass.states.async_set(P2, two)
+
+    async def idle(self) -> None:
+        """Finish whatever a listener started."""
+        await self.settle()
+        await self.drive()
+        await self.settle()
+
+    def move_to(self, when: datetime) -> None:
+        self.clock.t += max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+        self.frozen.move_to(when)
+        self.sim.tick()
+
+    # -- evaluation -------------------------------------------------------------
+    def _stop_boundary_timers(self) -> None:
+        for entry_id in self.entries:
+            self.coord(entry_id).async_teardown_lifecycle_boundary_timer()
+
+    async def cycle(self, when: datetime, elevation: float) -> list[tuple[str, int]]:
+        """One evaluation of every zone at ``when``; returns the commands it caused."""
+        mark = len(self.clock.calls())
+        self.move_to(when)
+        self.sun(elevation)
+        await self.idle()
+        self._stop_boundary_timers()
+        await self.drive(self.refresh())
+        await self.idle()
+        self.finish_travel()
+        return self.commands(mark)
+
+    def move_by_hand(self, cover: str, position: int) -> None:
+        self.sim.motion.pop(cover, None)
+        self.sim.pos[cover] = position
+        self.sim.publish(cover)
+
+    def finish_travel(self) -> None:
+        """Let every commanded cover arrive."""
+        self.clock.t += 60.0
+        self.sim.tick()
+
+    def commands(self, mark: int = 0) -> list[tuple[str, int]]:
+        return [(cover, target) for _, cover, target in self.clock.calls()[mark:]]
+
+    async def restart(self) -> None:
+        for entry_id in tuple(self.entries):
+            task = asyncio.ensure_future(
+                self.hass.config_entries.async_reload(self.entries[entry_id].entry_id))
+            await self.drive([task])
+            assert task.result()
+        await self.idle()
+        self._stop_boundary_timers()
+
+    # -- observation ------------------------------------------------------------
+    def covers(self) -> list[str]:
+        return [c for covers in self.layout.values() for c in covers]
+
+    def lifecycle_states(self) -> set[LifecycleState]:
+        return {self.coord(i)._lifecycle_state for i in self.entries}
+
+    def winners_since(self, mark: int) -> set[str]:
+        return {decided_by for _, decided_by in self.winners[mark:]}
+
+
+def _once_each(commands, covers, target) -> None:
+    assert Counter(commands) == Counter((c, target) for c in covers), commands
+
+
+@pytest.fixture
+async def morning(hass, monkeypatch, zone_harness_class):
+    with freeze_time(MONDAY.replace(hour=12), real_asyncio=True) as frozen:
+        harness_class = type("MorningHarness", (MorningMixin, zone_harness_class), {})
+        harness = harness_class(hass, monkeypatch, frozen)
+        real_evaluate = TierOrchestrator.evaluate_window
+
+        def recording(self, wdi):
+            decision = real_evaluate(self, wdi)
+            harness.winners.append((wdi.window_config.id, decision.decided_by))
+            return decision
+
+        monkeypatch.setattr(TierOrchestrator, "evaluate_window", recording)
+        try:
+            yield harness
+        finally:
+            await harness.cleanup()
+
+
+async def _boot(h: MorningMixin, *, zones: int = 8, day: datetime = MONDAY) -> MorningMixin:
+    """Daytime start with everybody home and every cover open: nothing to do."""
+    h.layout = _zones(zones)
+    h.persons("home", "home")
+    h.frozen.move_to(day.replace(hour=12))
+    specs = [(entry_id, {f"{entry_id}_{c[-1]}": [c] for c in covers}, 50, None)
+             for entry_id, covers in h.layout.items()]
+    await h.drive([asyncio.ensure_future(h.boot(specs))])
+    assert await h.cycle(day.replace(hour=12, minute=1), 15.0) == []
+    return h
+
+
+async def _into_the_night(h: MorningMixin, *, day: datetime = MONDAY) -> None:
+    commands = await h.cycle(day.replace(hour=22, minute=5), -45.0)
+    _once_each(commands, h.covers(), 0)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+
+
+# ---------------------------------------------------------------------------
+# A. the scheduled time ends the elevation-based night
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("night_trigger", [NightTrigger.BOTH, NightTrigger.SUN_ELEVATION])
+async def test_winter_morning_opens_sixteen_covers_once_at_the_scheduled_time(morning, night_trigger):
+    morning.lifecycle = _lifecycle(night_trigger=night_trigger)
+    h = await _boot(morning)
+    assert len(h.covers()) == 16
+    await _into_the_night(h)
+
+    assert await h.cycle(_at(0, 30), -55.0) == []
+    assert await h.cycle(_at(6, 34, 59), -13.3) == []
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert h.lifecycle_states() == {LifecycleState.MORNING}
+    assert set(h.sim.pos.values()) == {100}
+
+    for when, elevation in ((_at(6, 36), -13.2), (_at(6, 45), -12.1), (_at(6, 49, 25), -11.5),
+                            (_at(7, 30), -4.0), (_at(11, 59), 14.0)):
+        assert await h.cycle(when, elevation) == [], when
+        assert h.lifecycle_states() == {LifecycleState.DAY}
+
+
+async def test_the_evening_night_starts_again_on_the_same_day(morning):
+    h = await _boot(morning, zones=2)
+    await _into_the_night(h)
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await h.cycle(_at(12, 30), 14.0) == []
+    _once_each(await h.cycle(_at(17, 49), -12.2), h.covers(), 0)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+
+
+async def test_weekend_uses_the_weekend_time(morning):
+    h = await _boot(morning, zones=2, day=FRIDAY)
+    await _into_the_night(h, day=FRIDAY)
+    for when in (_at(6, 35, day=FRIDAY), _at(7, 59, 59, day=FRIDAY)):
+        assert await h.cycle(when, -13.0) == [], when
+        assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    _once_each(await h.cycle(_at(8, 0, day=FRIDAY), -13.0), h.covers(), 100)
+
+
+async def test_fixed_time_night_still_lasts_until_the_morning_time(morning):
+    morning.lifecycle = _lifecycle(night_trigger=NightTrigger.FIXED_TIME)
+    h = await _boot(morning, zones=2)
+    await _into_the_night(h)
+    assert await h.cycle(_at(6, 34, 59), 3.0) == []
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    _once_each(await h.cycle(_at(6, 35), 3.0), h.covers(), 100)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"morning_enabled": False},
+    {"morning_trigger": MorningTrigger.SUN_ELEVATION},
+], ids=["morning_disabled", "elevation_only_morning"])
+async def test_without_a_scheduled_time_the_elevation_night_holds(morning, overrides):
+    morning.lifecycle = _lifecycle(**overrides)
+    h = await _boot(morning, zones=2)
+    await _into_the_night(h)
+    for when in (_at(6, 35), _at(6, 40)):
+        assert await h.cycle(when, -12.9) == [], when
+        assert h.lifecycle_states() == {LifecycleState.NIGHT}
+
+
+async def test_a_fixed_night_time_that_is_itself_due_keeps_the_night(morning):
+    """Unchanged precedence: only the elevation part of the night is ended.  With a
+    night time of 06:00 the fixed part is due from then until midnight."""
+    morning.lifecycle = _lifecycle(weekday_night_fixed_time=dt_time(6, 0))
+    h = await _boot(morning, zones=2)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    await h.cycle(_at(5, 0), -20.0)
+    mark = len(h.clock.calls())
+    for when in (_at(6, 35), _at(6, 40)):
+        await h.cycle(when, -13.0)
+        assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    assert 100 not in {t for _, t in h.commands(mark)}
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+
+
+async def test_inactive_month_has_neither_night_nor_morning(morning):
+    morning.lifecycle = _lifecycle(active_months=[1])
+    h = await _boot(morning, zones=2)
+    for when, elevation in ((_at(22, 5, add=0), -45.0), (_at(6, 35), -13.3), (_at(6, 40), -12.9)):
+        assert await h.cycle(when, elevation) == []
+        assert h.lifecycle_states() == {LifecycleState.DAY}
+    assert "MorningEvaluator" not in h.winners_since(0)
+    assert "NightEvaluator" not in h.winners_since(0)
+
+
+# ---------------------------------------------------------------------------
+# Restart around the scheduled time
+# ---------------------------------------------------------------------------
+
+async def test_restart_one_minute_before_the_scheduled_time(morning):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.move_to(_at(6, 34))
+    h.sun(-13.4)
+    await h.restart()
+    assert await h.cycle(_at(6, 34, 30), -13.35) == []
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await h.cycle(_at(6, 45), -12.1) == []
+
+
+async def test_restart_after_a_missed_scheduled_time(morning):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.move_to(_at(6, 40))
+    h.sun(-12.9)
+    mark = len(h.clock.calls())
+    await h.restart()
+    commands = h.commands(mark) + await h.cycle(_at(6, 40, 30), -12.85)
+    _once_each(commands, h.covers(), 100)
+    for when, elevation in ((_at(6, 45), -12.1), (_at(6, 55), -10.8)):
+        assert await h.cycle(when, elevation) == []
+
+
+# ---------------------------------------------------------------------------
+# B. presence: uncertain, confirmed away, confirmed home
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("one,two", [
+    ("home", "home"),
+    ("home", "unavailable"),
+    ("unknown", "unavailable"),
+    ("unknown", "unknown"),
+    ("unavailable", "unavailable"),
+    ("not_home", "unknown"),   # nobody confirmed home, absence delay still running
+], ids=["home", "one_home", "unknown_unavailable", "unknown", "unavailable", "away_unknown_in_delay"])
+async def test_presence_not_confirmed_away_does_not_delay_the_opening(morning, one, two):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.move_to(_at(6, 30))
+    h.sun(-13.8)
+    h.persons(one, two)
+    await h.idle()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await h.cycle(_at(6, 36), -13.2) == []
+
+
+@pytest.mark.parametrize("one,two", [("not_home", "not_home"), ("not_home", "unknown")])
+async def test_confirmed_absence_still_wins_over_the_morning(morning, one, two):
+    h = await _boot(morning)
+    h.persons(one, two)
+    await h.idle()
+    # Away since the evening: the activation delay is long over by the morning.
+    mark = len(h.clock.calls())
+    await h.cycle(_at(22, 5, add=0), -45.0)
+    await h.cycle(_at(22, 30, add=0), -48.0)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    assert {t for _, t in h.commands(mark)} <= {0, ABSENCE_POSITION}
+
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), ABSENCE_POSITION)
+    for when in (_at(6, 45), _at(7, 30)):
+        assert await h.cycle(when, -10.0) == [], when
+    assert 100 not in {t for _, t in h.commands(mark)}
+
+
+async def test_presence_recovery_after_the_opening_causes_no_further_commands(morning):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    mark = len(h.clock.calls())
+    for minute, states in ((38, ("home", "unavailable")), (41, ("unknown", "unknown")),
+                           (44, ("home", "home"))):
+        h.move_to(_at(6, minute))
+        h.persons(*states)
+        await h.idle()
+        assert await h.cycle(_at(6, minute, 30), -12.0) == []
+    assert h.commands(mark) == []
+
+
+async def test_absence_confirmed_after_the_opening_applies_once_after_its_delay(morning):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 40))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    assert await h.cycle(_at(6, 54), -11.0) == []
+    assert h.commands(mark) == [], "the activation delay is respected"
+    _once_each(await h.cycle(_at(6, 56), -10.5), h.covers(), ABSENCE_POSITION)
+    assert await h.cycle(_at(7, 5), -8.0) == []
+
+
+@pytest.mark.parametrize("states", [("home", "home"), ("unavailable", "unknown")],
+                         ids=["arrives_home", "tracker_flap"])
+async def test_presence_change_while_the_sixteen_covers_are_opening(morning, states):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 35))
+    h.sun(-13.3)
+    h._stop_boundary_timers()
+    tasks = h.refresh()
+    await h.drive(tasks, until=lambda: len(h.clock.calls()) >= mark + 3)
+    assert len(h.clock.calls()) < mark + 16, "the change has to hit a running batch"
+    h.persons(*states)
+    await h.settle()
+    await h.drive(tasks)
+    await h.idle()
+    for second in (20, 40):
+        await h.cycle(_at(6, 36, second), -13.1)
+    _once_each(h.commands(mark), h.covers(), 100)
+
+
+@pytest.mark.parametrize("returns_home", [True, False], ids=["home_again", "still_away"])
+async def test_absence_confirmed_before_a_restart_still_protects(morning, returns_home):
+    """Away in the afternoon, restart with trackers that never come back: the
+    morning stays held until a definitive reading arrives."""
+    h = await _boot(morning)
+    h.move_to(_at(15, 0, add=0))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(15, 1, add=0), 4.0)
+    await h.cycle(_at(15, 20, add=0), 4.0)
+    assert {h.sim.pos[c] for c in h.covers()} == {ABSENCE_POSITION}
+
+    h.persons("unavailable", "unavailable")
+    await h.idle()
+    await h.restart()
+    await h.cycle(_at(22, 5, add=0), -45.0)
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+
+    mark, winners = len(h.clock.calls()), len(h.winners)
+    for when in (_at(6, 35), _at(6, 40)):
+        assert await h.cycle(when, -13.0) == [], when
+    assert "PresenceUncertain:hold" in h.winners_since(winners)
+
+    h.move_to(_at(6, 50))
+    h.sun(-11.0)
+    h.persons("home", "home") if returns_home else h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(6, 51), -10.9)
+    await h.cycle(_at(6, 55), -10.5)
+    _once_each(h.commands(mark), h.covers(), 100 if returns_home else ABSENCE_POSITION)
+
+
+@pytest.mark.parametrize("states,expected", [
+    (("unknown", "unavailable"), []),
+    (("home", "home"), None),
+], ids=["uncertain_holds", "home_control"])
+async def test_uncertain_presence_still_holds_the_daytime_fallback(morning, states, expected):
+    h = await _boot(morning, zones=2)
+    h.persons(*states)
+    await h.idle()
+    for entry_id in tuple(h.entries):
+        assert await h.hass.config_entries.async_unload(entry_id)
+    for cover in h.covers():
+        h.move_by_hand(cover, 40)
+    mark, winners = len(h.clock.calls()), len(h.winners)
+    for entry_id in tuple(h.entries):
+        assert await h.hass.config_entries.async_setup(entry_id)
+    await h.idle()
+    for minute in (10, 20, 30, 40):
+        await h.cycle(MONDAY.replace(hour=13, minute=minute), 12.0)
+    if expected is None:
+        _once_each(h.commands(mark), h.covers(), 100)
+    else:
+        assert h.commands(mark) == expected
+        assert {h.sim.pos[c] for c in h.covers()} == {40}
+        assert h.winners_since(winners) == {"PresenceUncertain:hold"}
+
+
+# ---------------------------------------------------------------------------
+# Safety, contacts and Manual Override keep priority
+# ---------------------------------------------------------------------------
+
+async def test_storm_at_the_scheduled_time_beats_the_morning(morning):
+    morning.hardware = {"z1": CoverHardwareType.AWNING}
+    morning.data_extra = {"z1": {"wind_speed_sensor_id": WIND}}
+    morning.hass.states.async_set(WIND, "3", {"unit_of_measurement": "m/s"})
+    h = await _boot(morning, zones=2)
+    await _into_the_night(h)
+    h.persons("unknown", "unavailable")
+    h.move_to(_at(6, 30))
+    h.hass.states.async_set(WIND, "25", {"unit_of_measurement": "m/s"})
+    await h.idle()
+    mark = len(h.winners)
+    commands = await h.cycle(_at(6, 35), -13.3)
+    commands += await h.cycle(_at(6, 40), -12.9)
+    _once_each([c for c in commands if c[0] in h.layout["z2"]], h.layout["z2"], 100)
+    assert {t for c, t in commands if c in h.layout["z1"]} <= {0}
+    assert {d for w, d in h.winners[mark:] if w.startswith("z1_")} == {"StormEvaluator"}
+
+
+async def test_manual_override_beats_the_morning(morning):
+    morning.override_policy = OverridePolicyConfig(
+        release_strategy=OverrideReleaseStrategy.DURATION, duration_min=720, night_duration_min=720)
+    h = await _boot(morning, zones=2)
+    await _into_the_night(h)
+    await h.pass_time(300)
+    h.move_by_hand("cover.z1a", 40)
+    await h.idle()
+    await h.cycle(_at(22, 30, add=0), -48.0)
+    assert h.coord("z1")._override_detector.get("z1_a", dt_util.utcnow()) is not None
+
+    commands = await h.cycle(_at(6, 35), -13.3)
+    _once_each(commands, [c for c in h.covers() if c != "cover.z1a"], 100)
+    assert await h.cycle(_at(6, 45), -12.1) == []
+    assert h.sim.pos["cover.z1a"] == 40
+
+
+async def test_open_contact_blocks_the_night_and_no_late_closing_follows_the_morning(morning):
+    """The window stays open all night, so the night never closes this cover.
+    Closing the window after the scheduled time must not close the cover now."""
+    morning.window_extra = {"z1_a": {"contact_sensor_entity_id": CONTACT,
+                                     "night_block_on_window_open": True}}
+    morning.hass.states.async_set(CONTACT, "off")
+    h = await _boot(morning, zones=1)
+    h.hass.states.async_set(CONTACT, "on")
+    await h.idle()
+    _once_each(await h.cycle(_at(22, 5, add=0), -45.0), ["cover.z1b"], 0)
+
+    _once_each(await h.cycle(_at(6, 35), -13.3), ["cover.z1b"], 100)
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 40))
+    h.hass.states.async_set(CONTACT, "off")
+    await h.idle()
+    for when, elevation in ((_at(6, 41), -12.8), (_at(6, 49, 25), -11.5), (_at(7, 0), -9.0)):
+        await h.cycle(when, elevation)
+    assert h.commands(mark) == []
+
+
+async def test_contact_closed_before_the_scheduled_time_keeps_the_night_catch_up(morning):
+    morning.window_extra = {"z1_a": {"contact_sensor_entity_id": CONTACT,
+                                     "night_block_on_window_open": True}}
+    morning.hass.states.async_set(CONTACT, "off")
+    h = await _boot(morning, zones=1)
+    h.hass.states.async_set(CONTACT, "on")
+    await h.idle()
+    await h.cycle(_at(22, 5, add=0), -45.0)
+    mark = len(h.clock.calls())
+    h.move_to(_at(6, 0))
+    h.sun(-17.0)
+    h.hass.states.async_set(CONTACT, "off")
+    await h.idle()
+    await h.cycle(_at(6, 1), -16.9)
+    assert h.commands(mark) == [("cover.z1a", 0)]
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)

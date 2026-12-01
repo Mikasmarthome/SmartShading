@@ -5641,6 +5641,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 window_open_night_position=_vent_pos_internal,
                 contact_status=_cs_reading.status,
                 presence_uncertain=presence_uncertain,
+                absence_resume_pending=self._absence_resume_pending,
                 heat_previously_active=_heat_was_active,
                 current_position_internal=_early_current_position_internal,
                 morning_reconciliation_pending_target_internal=_early_morning_pending_target,

@@ -168,6 +168,10 @@ the morning. Night and morning timing is configurable (fixed time, sun elevation
 weekday/weekend schedules), and the night behavior is independent of the normal daytime logic so it stays
 predictable.
 
+A scheduled morning time also ends a night that is only held by the sun elevation: from that time until noon
+the elevation condition of the night trigger no longer applies, so the morning happens on schedule even while
+the sun is still low. A configured night time that is itself due still applies.
+
 ## Heat, glare, and solar behavior
 
 SmartShading balances complementary comfort goals that can pull in opposite directions:
@@ -185,6 +189,11 @@ goals. Each goal is optional and configured under Options → Comfort settings.
 SmartShading can use optional presence input per zone. During absence it can apply a more conservative
 position, and it returns to normal comfort behavior when presence is detected again. Presence is optional;
 without it, SmartShading assumes someone is present.
+
+A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
+opening; confirmed absence still applies. The general daytime opening still waits until presence is known. If
+a restart or reload happens while a window is closed for absence, the morning opening also waits for the
+first definite presence state.
 
 ## Learning Engine
 

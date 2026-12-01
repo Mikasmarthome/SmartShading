@@ -453,6 +453,13 @@ class ZoneHarness:
 
 
 @pytest.fixture
+def zone_harness_class():
+    """The harness class itself, for a test file that extends it (test files do not
+    import this module)."""
+    return ZoneHarness
+
+
+@pytest.fixture
 async def zones(hass, monkeypatch):
     """Multi-zone harness (see zone_harness.py): real entries/coordinators and the
     real shared dispatch, simulated covers, virtual time under freezegun."""

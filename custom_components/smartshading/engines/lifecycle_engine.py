@@ -106,6 +106,16 @@ clamp_time(resolved_time, not_before, not_after) semantics:
     empty range would produce no reachable trigger time at all. "No clamp"
     is the only outcome that cannot itself introduce a new bug.
 
+Scheduled morning time
+----------------------
+In winter the sun can still be below the night elevation threshold when the
+scheduled morning time arrives. From that time until noon the elevation part
+of the night trigger (SUN_ELEVATION and BOTH) no longer counts, so the night
+ends as scheduled instead of waiting for the sun. This applies only when
+morning is enabled with a time part (FIXED_TIME or BOTH). A fixed night time
+(or night sun event) still counts, and after noon the elevation part applies
+again for the coming evening.
+
 Night carryover after restart
 -----------------------------
 When HA restarts between midnight and the morning trigger time, the previous
@@ -157,6 +167,24 @@ def _time_threshold_met(now: datetime, fixed_time: time | None) -> bool:
     if fixed_time is None:
         return False
     return now.time() >= fixed_time
+
+
+def _scheduled_morning_time_reached(
+    now: datetime, config: NightDayLifecycleConfig, profile: _ScheduleProfile
+) -> bool:
+    """True from today's scheduled morning time until noon.
+
+    Only a morning trigger with a time part (FIXED_TIME or BOTH) has a
+    scheduled time. profile.morning_fixed_time is already the resolved value
+    (weekday/weekend, sun event, clamp). See "Scheduled morning time" in the
+    module docstring.
+    """
+    return (
+        config.morning_enabled
+        and config.morning_trigger in (MorningTrigger.FIXED_TIME, MorningTrigger.BOTH)
+        and now.time() < time(12, 0)
+        and _time_threshold_met(now, profile.morning_fixed_time)
+    )
 
 
 class SunEventTimes(NamedTuple):
@@ -560,6 +588,10 @@ class LifecycleEngine:
             False if sun_elevation_deg is None
             else sun_elevation_deg <= config.night_sun_elevation_deg
         )
+        # A due scheduled morning time ends the elevation-based night. The
+        # fixed night time part is deliberately left untouched.
+        if elevation_met and _scheduled_morning_time_reached(now, config, profile):
+            elevation_met = False
         time_met = _time_threshold_met(now, profile.night_fixed_time)
         return _evaluate_trigger(config.night_trigger, elevation_met, time_met)
 

@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Soglia di protezione dal vento per tende da sole (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocità del vento oltre la quale le tende da sole di questa zona vengono ritirate; il valore di raffica ha la precedenza sulla velocità sostenuta. Il valore predefinito è 14 m/s e può solo essere ridotto. Sceglierlo secondo le indicazioni del produttore della tenda. Gli altri tipi di copertura e la protezione dalle tempeste (20 m/s) non sono interessati. Una tenda assegnata anche altrove usa il valore più basso. L'unità di un sensore del vento viene convertita in m/s; i valori di un'entità meteo vengono confrontati così come arrivano e possono essere in km/h."
+          "wind_threshold_ms": "Velocità del vento oltre la quale le tende da sole di questa zona vengono ritirate; viene usato il valore più alto tra sensore del vento, velocità del vento dell'entità meteo e relativa raffica. Il valore predefinito è 14 m/s e può solo essere ridotto. Sceglierlo secondo le indicazioni del produttore della tenda. Gli altri tipi di copertura e la protezione dalle tempeste (20 m/s) non sono interessati. Una tenda assegnata anche altrove usa il valore più basso. Le velocità vengono convertite in m/s (supportati m/s, km/h, mph, kn, ft/s e Beaufort; Beaufort conta come limite superiore del grado); un valore di un'entità meteo senza unità supportata viene ignorato."
         }
       },
       "lifecycle": {

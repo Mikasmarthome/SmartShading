@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Prah ochrany markíz pred vetrom (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Rýchlosť vetra, pri ktorej sa markízy v tejto zóne zatiahnu; hodnota nárazu má prednosť pred stálou rýchlosťou. Predvolená hodnota je 14 m/s a možno ju len znížiť. Zvoľte ju podľa pokynov výrobcu markízy. Ostatné typy tienenia a ochrana pred búrkou (20 m/s) nie sú dotknuté. Markíza priradená aj inde používa najnižšiu hodnotu. Jednotka veterného senzora sa prevádza na m/s; hodnoty z entity počasia sa porovnávajú tak, ako prichádzajú, a môžu byť v km/h."
+          "wind_threshold_ms": "Rýchlosť vetra, pri ktorej sa markízy v tejto zóne zatiahnu; použije sa najvyššia hodnota z veterného senzora, rýchlosti vetra entity počasia a jej nárazov. Predvolená hodnota je 14 m/s a možno ju len znížiť. Zvoľte ju podľa pokynov výrobcu markízy. Ostatné typy tienenia a ochrana pred búrkou (20 m/s) nie sú dotknuté. Markíza priradená aj inde používa najnižšiu hodnotu. Rýchlosti sa prevádzajú na m/s (podporované sú m/s, km/h, mph, kn, ft/s a Beaufort; Beaufort sa berie ako horná hranica stupňa); hodnota entity počasia bez podporovanej jednotky sa ignoruje."
         }
       },
       "lifecycle": {

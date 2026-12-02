@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Napellenzők szélvédelmi küszöbe (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Az a szélsebesség, amelynél a zóna napellenzői behúzódnak; a széllökés értéke elsőbbséget élvez a tartós sebességgel szemben. Az alapérték 14 m/s, és csak ennél alacsonyabbra állítható. A napellenző gyártójának útmutatása szerint válassza meg. Más árnyékolótípusokat és a viharvédelmet (20 m/s) nem érinti. A máshol is hozzárendelt napellenző a legalacsonyabb értéket használja. A szélérzékelő mértékegysége m/s-ra van átszámítva; az időjárás-entitás értékei változtatás nélkül kerülnek összehasonlításra, és km/h-ban is lehetnek."
+          "wind_threshold_ms": "Az a szélsebesség, amelynél a zóna napellenzői behúzódnak; a szélérzékelő, az időjárás-entitás szélsebessége és széllökése közül a legmagasabb értéket használja. Az alapérték 14 m/s, és csak ennél alacsonyabbra állítható. A napellenző gyártójának útmutatása szerint válassza meg. Más árnyékolótípusokat és a viharvédelmet (20 m/s) nem érinti. A máshol is hozzárendelt napellenző a legalacsonyabb értéket használja. A sebességek m/s-ra vannak átszámítva (támogatott: m/s, km/h, mph, kn, ft/s és Beaufort; a Beaufort a fokozat felső határának számít); a támogatott mértékegység nélküli időjárás-entitás-érték figyelmen kívül marad."
         }
       },
       "lifecycle": {

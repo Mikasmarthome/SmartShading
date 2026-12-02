@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Tenteler için rüzgâr koruma eşiği (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Bu bölgedeki tentelerin toplandığı rüzgâr hızı; ani rüzgâr (hamle) değeri sürekli hızdan önce kullanılır. Varsayılan 14 m/s'dir ve yalnızca daha düşük ayarlanabilir. Tente üreticisinin yönlendirmesine göre seçin. Diğer örtü türleri ve fırtına koruması (20 m/s) etkilenmez. Başka bir yere de atanmış bir tente en düşük değeri kullanır. Rüzgâr sensörünün birimi m/s'ye çevrilir; hava durumu varlığından gelen değerler olduğu gibi karşılaştırılır ve km/h olabilir."
+          "wind_threshold_ms": "Bu bölgedeki tentelerin toplandığı rüzgâr hızı; rüzgâr sensörü, hava durumu varlığının rüzgâr hızı ve hamle değeri arasından en yüksek değer kullanılır. Varsayılan 14 m/s'dir ve yalnızca daha düşük ayarlanabilir. Tente üreticisinin yönlendirmesine göre seçin. Diğer örtü türleri ve fırtına koruması (20 m/s) etkilenmez. Başka bir yere de atanmış bir tente en düşük değeri kullanır. Hızlar m/s'ye çevrilir (m/s, km/h, mph, kn, ft/s ve Beaufort desteklenir; Beaufort, kademenin üst sınırı sayılır); desteklenen birimi olmayan bir hava durumu varlığı değeri yok sayılır."
         }
       },
       "lifecycle": {

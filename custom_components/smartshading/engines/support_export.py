@@ -666,6 +666,7 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
                     "protection_effective": getattr(diag, "wind_protection_effective", None),
                     "band": getattr(diag, "wind_band", None),
                     "effective_ms": getattr(diag, "wind_effective_ms", None),
+                    "sources": getattr(diag, "wind_sources", None),
                     "wind_threshold_ms": getattr(diag, "wind_threshold_ms", None),
                     "storm_threshold_ms": getattr(diag, "storm_threshold_ms", None),
                     "wind_hold_active": getattr(diag, "wind_hold_active", None),

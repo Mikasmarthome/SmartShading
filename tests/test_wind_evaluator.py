@@ -4,7 +4,7 @@ WindEvaluator contract:
   - Fires (returns WIND_SAFE, position=0) ONLY when wind_protection_enabled
     is True AND effective_wind >= wind_threshold_ms.
   - Returns None when disabled (the default) or when wind data is unavailable.
-  - Uses wind_gust_ms preferentially; falls back to wind_speed_ms.
+  - Uses the higher of wind_gust_ms and wind_speed_ms (whichever are available).
   - Fail-safe: missing wind data → no trigger.
 """
 from __future__ import annotations
@@ -161,12 +161,19 @@ class TestWindEvaluatorGustPriority:
         assert result is not None
         assert result.shading_state is ShadingState.WIND_SAFE
 
-    def test_gust_preferred_low_gust_overrides_high_speed(
+    def test_a_low_gust_never_hides_a_higher_sustained_wind(
         self, evaluator: WindEvaluator, window: WindowConfig, zone: ZoneConfig
     ) -> None:
-        # High speed (above threshold), low gust (below threshold) → gust wins → no trigger
+        # High speed (above threshold), low gust (below threshold): the higher
+        # valid measurement decides (STABLE-WIND-3), so the wind rule fires.
         wdi = _wdi(window, zone, wind_speed_ms=20.0, wind_gust_ms=8.0)
-        assert evaluator.evaluate(wdi) is None
+        result = evaluator.evaluate(wdi)
+        assert result is not None and result.shading_state is ShadingState.WIND_SAFE
+
+    def test_both_below_the_threshold_do_not_fire(
+        self, evaluator: WindEvaluator, window: WindowConfig, zone: ZoneConfig
+    ) -> None:
+        assert evaluator.evaluate(_wdi(window, zone, wind_speed_ms=13.9, wind_gust_ms=8.0)) is None
 
     def test_speed_used_when_gust_none(
         self, evaluator: WindEvaluator, window: WindowConfig, zone: ZoneConfig

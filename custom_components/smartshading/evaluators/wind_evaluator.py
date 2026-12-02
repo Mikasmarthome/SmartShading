@@ -15,6 +15,7 @@ Fail-safe: if wind data is unavailable, no decision is produced.
 """
 from __future__ import annotations
 
+from ..engines.weather_engine import effective_wind_ms
 from ..models.window_decision import WindowDecision
 from ..models.window_decision_input import WindowDecisionInput
 from ..state_machine.states import DecisionCategory, ShadingState
@@ -27,23 +28,21 @@ class WindEvaluator:
 
     Fires when ALL of the following hold:
       - effective_behavior.wind_protection_enabled is True (opt-in), AND
-      - effective wind (gust if available, else sustained speed) >=
+      - effective wind (the higher of sustained speed and gust) >=
         effective_behavior.wind_threshold_ms (default 14 m/s, Beaufort 6).
 
     Returns None when:
       - wind_protection_enabled is False (the default), OR
       - both wdi.wind_gust_ms and wdi.wind_speed_ms are None (fail-safe).
+
+    Both inputs are already in m/s (the coordinator converts every source).
     """
 
     def evaluate(self, wdi: WindowDecisionInput) -> WindowDecision | None:
         if not wdi.effective_behavior.wind_protection_enabled:
             return None
 
-        effective_wind = (
-            wdi.wind_gust_ms
-            if wdi.wind_gust_ms is not None
-            else wdi.wind_speed_ms
-        )
+        effective_wind = effective_wind_ms(wdi.wind_speed_ms, wdi.wind_gust_ms)
 
         # Fail-safe: missing sensor data → no trigger.
         if effective_wind is None:

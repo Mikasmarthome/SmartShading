@@ -120,10 +120,14 @@ from .engines.observability_evaluator import (
 from .engines.sun_engine import SunEngine, SunPosition
 from .engines.weather_engine import (
     DEFAULT_STORM_WIND_THRESHOLD_MS,
+    WIND_MEASURED,
+    WIND_MISSING,
+    WIND_NOT_CONFIGURED,
     WeatherCondition,
     WeatherEngine,
     WindBand,
     classify_wind_band,
+    effective_wind_ms,
 )
 from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
 from .models.comfort import ComfortConfig
@@ -496,8 +500,16 @@ class _WeatherInputs:
     solar_radiation_age_s: float | None             # seconds since the solar sensor last updated
     solar_radiation_unit: str | None = None          # F20: sensor's unit_of_measurement, if any
     cloud_cover: float | None = None
+    # Wind in m/s.  wind_speed is the highest valid SUSTAINED measurement (the
+    # dedicated wind sensor and the weather entity's wind speed), wind_gust the
+    # highest valid GUST measurement; the safety rules compare the higher of
+    # the two (effective_wind_ms).  A source that has no usable value (missing,
+    # unsupported unit, invalid number) contributes nothing.
     wind_speed: float | None = None
-    wind_gust: float | None = None                   # Step 7: from optional gust sensor
+    wind_gust: float | None = None
+    # Per source: why it has a value or not (WIND_* constants).  Keys: "sensor"
+    # (dedicated wind sensor), "weather_speed", "gust_sensor", "weather_gust".
+    wind_source_status: dict[str, str] = field(default_factory=dict)
     weather_condition: str | None = None             # raw HA state string (for WindowObservation)
     weather_condition_enum: WeatherCondition | None = None  # Step 7: parsed enum for Tier 1 evaluators
 
@@ -1741,6 +1753,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_wind_band: WindBand | None = None
         self._last_wind_crossed = 0  # distinct window thresholds the wind is at or above
         self._last_wind_effective_ms: float | None = None
+        self._last_wind_sources: dict[str, str] = {}
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
             "plan_invalidations": 0, "last_band": None, "last_trigger": None,
@@ -3382,7 +3395,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 urgent=raised, trigger=trigger if raised else None)
 
         def _evaluate_band(trigger: str) -> None:
-            new_band, effective = self._wind_band_of_inputs(self._read_weather_inputs())
+            _inputs = self._read_weather_inputs()
+            new_band, effective = self._wind_band_of_inputs(_inputs)
+            self._last_wind_sources = dict(_inputs.wind_source_status)
             old_band = self._last_wind_band
             self._last_wind_effective_ms = effective
             stats["last_band"] = new_band.value
@@ -4311,29 +4326,29 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
         return None
 
-    def _read_normalized_wind_speed_ms(
-        self, sensor_entity_id: str | None, weather_attribute: str | None
-    ) -> float | None:
-        """F20: mirrors _read_normalized_temperature_c for wind speed — a
-        dedicated sensor's km/h or mph reading is converted to m/s using its
-        own unit_of_measurement; the weather-entity attribute fallback is
-        unchanged."""
-        if sensor_entity_id is not None:
-            state = self.hass.states.get(sensor_entity_id)
-            if state is not None:
-                value = WeatherEngine.parse_numeric_state(state.state)
-                if value is not None:
-                    unit = state.attributes.get("unit_of_measurement")
-                    return WeatherEngine.normalize_wind_speed_ms(value, unit)
+    def _read_wind_source(
+        self, entity_id: str | None, *, attribute: str | None, dedicated: bool
+    ) -> tuple[float | None, str]:
+        """One wind source in m/s, with the reason when it has no value.
 
-        if weather_attribute is not None and self._weather_entity_id is not None:
-            weather_state = self.hass.states.get(self._weather_entity_id)
-            if weather_state is not None:
-                value = WeatherEngine.parse_numeric_state(weather_state.attributes.get(weather_attribute))
-                if value is not None:
-                    return value
-
-        return None
+        A dedicated sensor carries its unit in ``unit_of_measurement`` and
+        keeps the compatibility rule "no unit = m/s".  A weather entity states
+        its unit in ``wind_speed_unit`` (it applies to the speed and the gust);
+        a missing or unsupported unit there is NEVER read as m/s.  Conversion
+        is the single WeatherEngine.normalize_wind_speed_ms helper."""
+        if entity_id is None:
+            return None, WIND_NOT_CONFIGURED
+        state = self.hass.states.get(entity_id)
+        if state is None:
+            return None, WIND_MISSING
+        if dedicated:
+            raw, unit = state.state, state.attributes.get("unit_of_measurement")
+        else:
+            raw, unit = state.attributes.get(attribute), state.attributes.get("wind_speed_unit")
+        value = WeatherEngine.parse_numeric_state(raw)
+        if value is None:
+            return None, WIND_MISSING
+        return WeatherEngine.normalize_wind_speed_ms(value, unit, implicit_ms=dedicated)
 
     def _read_weather_inputs(self) -> _WeatherInputs:
         weather_condition: str | None = None
@@ -4355,6 +4370,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 except Exception:
                     solar_age_s = None
 
+        sensor_ms, sensor_status = self._read_wind_source(
+            self._wind_speed_sensor_id, attribute=None, dedicated=True)
+        weather_speed_ms, weather_speed_status = self._read_wind_source(
+            self._weather_entity_id, attribute="wind_speed", dedicated=False)
+        gust_sensor_ms, gust_sensor_status = self._read_wind_source(
+            self._wind_gust_sensor_id, attribute=None, dedicated=True)
+        weather_gust_ms, weather_gust_status = self._read_wind_source(
+            self._weather_entity_id, attribute="wind_gust_speed", dedicated=False)
+
         return _WeatherInputs(
             outdoor_temperature=self._read_normalized_temperature_c(
                 self._outdoor_temperature_sensor_id, "temperature"),
@@ -4362,8 +4386,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             solar_radiation_age_s=solar_age_s,
             solar_radiation_unit=self._sensor_unit(self._solar_radiation_sensor_id),
             cloud_cover=self._read_value(self._cloud_cover_sensor_id, "cloud_coverage"),
-            wind_speed=self._read_normalized_wind_speed_ms(self._wind_speed_sensor_id, "wind_speed"),
-            wind_gust=self._read_normalized_wind_speed_ms(self._wind_gust_sensor_id, "wind_gust_speed"),
+            # Highest valid value per kind: neither a dedicated sensor nor a
+            # lower gust can hide a higher measurement from another source.
+            wind_speed=effective_wind_ms(sensor_ms, weather_speed_ms),
+            wind_gust=effective_wind_ms(gust_sensor_ms, weather_gust_ms),
+            wind_source_status={
+                "sensor": sensor_status,
+                "weather_speed": weather_speed_status,
+                "gust_sensor": gust_sensor_status,
+                "weather_gust": weather_gust_status,
+            },
             weather_condition=weather_condition,
             weather_condition_enum=WeatherEngine.parse_weather_condition(weather_condition),
         )
@@ -4789,6 +4821,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         weather_inputs = self._read_weather_inputs()
         self._last_wind_band, self._last_wind_effective_ms = self._wind_band_of_inputs(
             weather_inputs)
+        self._last_wind_sources = dict(weather_inputs.wind_source_status)
         self._last_wind_crossed = self._wind_thresholds_crossed(self._last_wind_effective_ms)
 
         # Comfort Engine round (2026-06-17): read indoor temperature once per
@@ -5982,20 +6015,27 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # storm, the weather condition source) cannot provide a reading.
             # Passed to the holds so they extend rather than release when data
             # disappears while a safety latch is active (Part 4).
-            _wind_sensor_unavailable = (
+            _wind_no_measurement = (
                 weather_inputs.wind_speed is None
                 and weather_inputs.wind_gust is None
             )
-            # A configured wind sensor without a reading keeps a latched storm
-            # hold even though the weather entity still reports a non-storm
-            # condition: that condition does not confirm the wind has dropped.
-            _storm_sensor_unavailable = (
-                weather_inputs.wind_speed is None
-                and weather_inputs.wind_gust is None
-                and (
-                    weather_inputs.weather_condition is None
-                    or self._wind_speed_sensor_id is not None
-                )
+            # A configured dedicated wind sensor that delivers no usable value
+            # (unavailable, unsupported unit, invalid number) keeps a latched
+            # hold: a lower reading from another source (the weather entity)
+            # does not confirm that the wind the sensor measured has dropped.
+            # The hold releases normally once the sensor delivers again.
+            _sensor_status = weather_inputs.wind_source_status.get("sensor")
+            _wind_sensor_lost = (
+                self._wind_speed_sensor_id is not None
+                and _sensor_status is not None
+                and _sensor_status != WIND_MEASURED
+            )
+            _wind_sensor_unavailable = _wind_no_measurement or _wind_sensor_lost
+            # Storm: without any wind value the weather condition still
+            # confirms the situation, unless the dedicated sensor is the
+            # configured source of truth and it is lost.
+            _storm_sensor_unavailable = _wind_sensor_lost or (
+                _wind_no_measurement and weather_inputs.weather_condition is None
             )
 
             _storm_h = self._storm_holds.setdefault(window_id, _SafetyHold(_hold_s=_STORM_HOLD_S))
@@ -8191,6 +8231,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     self._last_wind_band.value if self._last_wind_band is not None else None
                 ),
                 wind_effective_ms=self._last_wind_effective_ms,
+                wind_sources=dict(self._last_wind_sources),
                 wind_threshold_ms=self._window_wind_threshold_ms(s.window),
                 storm_threshold_ms=DEFAULT_STORM_WIND_THRESHOLD_MS,
                 wind_hold_active=_diag_wind_held,

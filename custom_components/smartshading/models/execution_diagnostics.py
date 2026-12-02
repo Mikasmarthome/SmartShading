@@ -364,8 +364,15 @@ class WindowExecutionDiagnostics:
     """Band of the last wind reading: "clear", "wind", "storm" or "unknown"."""
 
     wind_effective_ms: float | None = None
-    """The wind value the evaluators used (gust if available, else sustained
-    speed), in m/s; None without a usable reading."""
+    """The wind value the evaluators used (the highest valid measurement of
+    the dedicated sensor, the weather entity's speed and its gust), in m/s;
+    None without a usable reading (band "unknown", never "clear")."""
+
+    wind_sources: dict[str, str] | None = None
+    """Per wind source why it has a value or not: "measured", "not_configured",
+    "missing", "invalid_unit" or "invalid_value".  Keys: sensor, weather_speed,
+    gust_sensor, weather_gust.  A source that is not "measured" and not
+    "not_configured" is unknown, never calm."""
 
     wind_threshold_ms: float | None = None
     storm_threshold_ms: float | None = None

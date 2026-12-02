@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Prag de protecție la vânt pentru copertine (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Viteza vântului de la care copertinele din această zonă sunt retrase; valoarea rafalei are prioritate față de viteza susținută. Valoarea implicită este 14 m/s și poate fi doar redusă. Alegeți-o conform indicațiilor producătorului copertinei. Celelalte tipuri de umbrire și protecția la furtună (20 m/s) nu sunt afectate. O copertină atribuită și în altă parte folosește cea mai mică valoare. Unitatea unui senzor de vânt este convertită în m/s; valorile unei entități meteo sunt comparate așa cum sunt furnizate și pot fi în km/h."
+          "wind_threshold_ms": "Viteza vântului de la care copertinele din această zonă sunt retrase; se folosește cea mai mare valoare dintre senzorul de vânt, viteza vântului entității meteo și rafala acesteia. Valoarea implicită este 14 m/s și poate fi doar redusă. Alegeți-o conform indicațiilor producătorului copertinei. Celelalte tipuri de umbrire și protecția la furtună (20 m/s) nu sunt afectate. O copertină atribuită și în altă parte folosește cea mai mică valoare. Vitezele sunt convertite în m/s (sunt acceptate m/s, km/h, mph, kn, ft/s și Beaufort; Beaufort se consideră limita superioară a treptei); o valoare a unei entități meteo fără unitate acceptată este ignorată."
         }
       },
       "lifecycle": {

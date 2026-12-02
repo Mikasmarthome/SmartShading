@@ -19,7 +19,11 @@ across all evaluators).
 """
 from __future__ import annotations
 
-from ..engines.weather_engine import DEFAULT_STORM_WIND_THRESHOLD_MS, STORM_CONDITIONS
+from ..engines.weather_engine import (
+    DEFAULT_STORM_WIND_THRESHOLD_MS,
+    STORM_CONDITIONS,
+    effective_wind_ms,
+)
 from ..models.window_decision import WindowDecision
 from ..models.window_decision_input import WindowDecisionInput
 from ..state_machine.states import DecisionCategory, ShadingState
@@ -32,7 +36,7 @@ class StormEvaluator:
 
     Fires when storm_protection_enabled is True AND either:
       - wdi.weather_condition is in STORM_CONDITIONS (STORM, THUNDERSTORM, HAIL), OR
-      - effective wind (gust if available, else sustained speed) >=
+      - effective wind (the higher of sustained speed and gust, in m/s) >=
         DEFAULT_STORM_WIND_THRESHOLD_MS (20 m/s).
 
     Returns None when:
@@ -45,11 +49,7 @@ class StormEvaluator:
             return None
 
         condition = wdi.weather_condition
-        effective_wind = (
-            wdi.wind_gust_ms
-            if wdi.wind_gust_ms is not None
-            else wdi.wind_speed_ms
-        )
+        effective_wind = effective_wind_ms(wdi.wind_speed_ms, wdi.wind_gust_ms)
 
         # Fail-safe: missing sensor data → no trigger.
         if condition is None and effective_wind is None:

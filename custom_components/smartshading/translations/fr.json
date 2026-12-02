@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Seuil de protection contre le vent des stores bannes (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Vitesse du vent à partir de laquelle les stores bannes de cette zone sont rentrés ; la valeur de rafale est utilisée avant la vitesse moyenne. La valeur par défaut est 14 m/s et elle ne peut être qu'abaissée. Choisissez-la selon les indications du fabricant du store. Les autres types de protection et la protection contre la tempête (20 m/s) ne sont pas concernés. Un store également attribué ailleurs utilise la valeur la plus basse. L'unité d'un capteur de vent est convertie en m/s ; les valeurs d'une entité météo sont comparées telles quelles et peuvent être en km/h."
+          "wind_threshold_ms": "Vitesse du vent à partir de laquelle les stores bannes de cette zone sont rentrés ; la valeur la plus élevée entre le capteur de vent, la vitesse du vent de l'entité météo et sa rafale est utilisée. La valeur par défaut est 14 m/s et elle ne peut être qu'abaissée. Choisissez-la selon les indications du fabricant du store. Les autres types de protection et la protection contre la tempête (20 m/s) ne sont pas concernés. Un store également attribué ailleurs utilise la valeur la plus basse. Les vitesses sont converties en m/s (m/s, km/h, mph, kn, ft/s et Beaufort sont pris en charge ; Beaufort compte pour la limite haute de son degré) ; une valeur d'entité météo sans unité prise en charge est ignorée."
         }
       },
       "lifecycle": {

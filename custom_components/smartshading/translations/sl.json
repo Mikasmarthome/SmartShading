@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Prag zaščite markiz pred vetrom (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Hitrost vetra, pri kateri se markize v tej coni uvlečejo; vrednost sunka ima prednost pred stalno hitrostjo. Privzeto je 14 m/s, vrednost pa je mogoče samo znižati. Izberite jo po navodilih proizvajalca markize. Druge vrste senčil in zaščita pred nevihto (20 m/s) niso prizadete. Markiza, dodeljena tudi drugje, uporablja najnižjo vrednost. Enota senzorja vetra se pretvori v m/s; vrednosti vremenske entitete se primerjajo, kot so podane, in so lahko v km/h."
+          "wind_threshold_ms": "Hitrost vetra, pri kateri se markize v tej coni uvlečejo; uporabi se najvišja vrednost med senzorjem vetra, hitrostjo vetra vremenske entitete in njenimi sunki. Privzeto je 14 m/s, vrednost pa je mogoče samo znižati. Izberite jo po navodilih proizvajalca markize. Druge vrste senčil in zaščita pred nevihto (20 m/s) niso prizadete. Markiza, dodeljena tudi drugje, uporablja najnižjo vrednost. Hitrosti se pretvorijo v m/s (podprti so m/s, km/h, mph, kn, ft/s in Beaufort; Beaufort šteje kot zgornja meja stopnje); vrednost vremenske entitete brez podprte enote se prezre."
         }
       },
       "lifecycle": {

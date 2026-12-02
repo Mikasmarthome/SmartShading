@@ -4,7 +4,7 @@ StormEvaluator contract:
   - Fires (returns STORM_SAFE, position=0) when storm_protection_enabled
     AND (weather_condition in STORM_CONDITIONS OR effective_wind >= 20 m/s).
   - Returns None when disabled, or when all sensor data is unavailable.
-  - Uses wind_gust_ms preferentially; falls back to wind_speed_ms.
+  - Uses the higher of wind_gust_ms and wind_speed_ms (whichever are available).
   - Fail-safe: missing sensor data → no trigger (never raise).
 """
 from __future__ import annotations
@@ -153,21 +153,22 @@ class TestStormEvaluatorWindThreshold:
         wdi = _wdi(window, zone, wind_gust_ms=20.0)
         assert evaluator.evaluate(wdi) is not None
 
-    def test_gust_preferred_over_speed_high_gust(
+    def test_a_high_gust_decides_over_a_low_speed(
         self, evaluator: StormEvaluator, window: WindowConfig, zone: ZoneConfig
     ) -> None:
-        # Low speed, high gust → gust wins → fires
+        # Low speed, high gust → the higher value decides → fires
         wdi = _wdi(window, zone, wind_speed_ms=5.0, wind_gust_ms=22.0)
         result = evaluator.evaluate(wdi)
         assert result is not None
         assert result.shading_state is ShadingState.STORM_SAFE
 
-    def test_gust_preferred_over_speed_low_gust(
+    def test_a_low_gust_never_hides_a_higher_sustained_wind(
         self, evaluator: StormEvaluator, window: WindowConfig, zone: ZoneConfig
     ) -> None:
-        # High speed, low gust → gust wins → does NOT fire
+        # High speed, low gust → the higher valid measurement decides → fires
         wdi = _wdi(window, zone, wind_speed_ms=25.0, wind_gust_ms=10.0)
-        assert evaluator.evaluate(wdi) is None
+        result = evaluator.evaluate(wdi)
+        assert result is not None and result.shading_state is ShadingState.STORM_SAFE
 
     def test_speed_used_as_fallback_when_gust_none(
         self, evaluator: StormEvaluator, window: WindowConfig, zone: ZoneConfig

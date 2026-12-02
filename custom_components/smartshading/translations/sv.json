@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Vindgräns för markiser (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Vindhastighet då markiserna i denna zon körs in; ett byvärde går före den ihållande hastigheten. Standard är 14 m/s och värdet kan endast sättas lägre. Välj det enligt markistillverkarens anvisningar. Andra typer av solskydd och stormskyddet (20 m/s) påverkas inte. En markis som även är tilldelad på annat håll använder det lägsta värdet. En vindsensors enhet räknas om till m/s; värden från en väderentitet jämförs som de levereras och kan vara km/h."
+          "wind_threshold_ms": "Vindhastighet då markiserna i denna zon körs in; det högsta värdet av vindsensorn, väderentitetens vindhastighet och dess vindbyar används. Standard är 14 m/s och värdet kan endast sättas lägre. Välj det enligt markistillverkarens anvisningar. Andra typer av solskydd och stormskyddet (20 m/s) påverkas inte. En markis som även är tilldelad på annat håll använder det lägsta värdet. Hastigheter räknas om till m/s (m/s, km/h, mph, kn, ft/s och Beaufort stöds; Beaufort räknas som övre gräns för graden); ett värde från en väderentitet utan stödd enhet ignoreras."
         }
       },
       "lifecycle": {

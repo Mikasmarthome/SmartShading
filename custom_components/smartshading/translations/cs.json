@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Práh ochrany markýz před větrem (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Rychlost větru, při které se markýzy v této zóně zatáhnou; hodnota nárazu má přednost před stálou rychlostí. Výchozí hodnota je 14 m/s a lze ji pouze snížit. Zvolte ji podle pokynů výrobce markýzy. Ostatní typy stínění a ochrana před bouří (20 m/s) nejsou dotčeny. Markýza přiřazená i jinde používá nejnižší hodnotu. Jednotka větrného senzoru se převádí na m/s; hodnoty z entity počasí se porovnávají tak, jak přicházejí, a mohou být v km/h."
+          "wind_threshold_ms": "Rychlost větru, při které se markýzy v této zóně zatáhnou; použije se nejvyšší hodnota z větrného senzoru, rychlosti větru entity počasí a jejích nárazů. Výchozí hodnota je 14 m/s a lze ji pouze snížit. Zvolte ji podle pokynů výrobce markýzy. Ostatní typy stínění a ochrana před bouří (20 m/s) nejsou dotčeny. Markýza přiřazená i jinde používá nejnižší hodnotu. Rychlosti se převádějí na m/s (podporovány jsou m/s, km/h, mph, kn, ft/s a Beaufort; Beaufort se bere jako horní hranice stupně); hodnota entity počasí bez podporované jednotky se ignoruje."
         }
       },
       "lifecycle": {

@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Limite de proteção contra vento para toldos (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocidade do vento a partir da qual os toldos desta zona são recolhidos; o valor de rajada tem prioridade sobre a velocidade sustentada. O padrão é 14 m/s e só pode ser reduzido. Escolha-o de acordo com as indicações do fabricante do toldo. Os outros tipos de cobertura e a proteção contra tempestades (20 m/s) não são afetados. Um toldo também atribuído noutro local usa o valor mais baixo. A unidade de um sensor de vento é convertida para m/s; os valores de uma entidade meteorológica são comparados tal como são fornecidos e podem estar em km/h."
+          "wind_threshold_ms": "Velocidade do vento a partir da qual os toldos desta zona são recolhidos; é usado o valor mais alto entre o sensor de vento, a velocidade do vento da entidade meteorológica e a sua rajada. O padrão é 14 m/s e só pode ser reduzido. Escolha-o de acordo com as indicações do fabricante do toldo. Os outros tipos de cobertura e a proteção contra tempestades (20 m/s) não são afetados. Um toldo também atribuído noutro local usa o valor mais baixo. As velocidades são convertidas para m/s (são suportados m/s, km/h, mph, kn, ft/s e Beaufort; Beaufort conta como o limite superior do grau); um valor de uma entidade meteorológica sem unidade suportada é ignorado."
         }
       },
       "lifecycle": {

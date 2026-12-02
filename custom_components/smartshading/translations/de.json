@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Windschutz-Schwelle für Markisen (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Windgeschwindigkeit, ab der Markisen dieser Zone eingefahren werden; ein Böenwert hat Vorrang vor dem Dauerwind. Standard ist 14 m/s, der Wert kann nur niedriger eingestellt werden. Wähle ihn nach den Angaben des Markisenherstellers. Andere Behangarten und der Sturmschutz (20 m/s) bleiben unberührt. Eine Markise, die auch an anderer Stelle zugeordnet ist, verwendet den niedrigsten Wert. Die Einheit eines Windsensors wird in m/s umgerechnet; Werte einer Wetter-Entität werden unverändert verglichen und können km/h sein."
+          "wind_threshold_ms": "Windgeschwindigkeit, ab der Markisen dieser Zone eingefahren werden; verwendet wird der höchste Wert aus Windsensor, Dauerwind der Wetter-Entität und deren Böen. Standard ist 14 m/s, der Wert kann nur niedriger eingestellt werden. Wähle ihn nach den Angaben des Markisenherstellers. Andere Behangarten und der Sturmschutz (20 m/s) bleiben unberührt. Eine Markise, die auch an anderer Stelle zugeordnet ist, verwendet den niedrigsten Wert. Geschwindigkeiten werden in m/s umgerechnet (unterstützt: m/s, km/h, mph, kn, ft/s und Beaufort; Beaufort zählt als obere Grenze der Stufe); ein Wert einer Wetter-Entität ohne unterstützte Einheit wird ignoriert."
         }
       },
       "lifecycle": {

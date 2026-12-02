@@ -64,6 +64,52 @@ _HA_CONDITION_ALIASES: dict[str, WeatherCondition] = {
 DEFAULT_SOLAR_CONSTANT_WM2 = 1000.0
 DEFAULT_STORM_WIND_THRESHOLD_MS = 20.0
 
+# --- wind speed units -------------------------------------------------------
+# Factor to metres per second for every unit Home Assistant allows on a weather
+# entity (VALID_UNITS_WIND_SPEED).  Beaufort is a scale, not a factor: see
+# beaufort_to_ms().  Aliases keep what earlier versions already accepted
+# (kmh, kph, mi/h) and the common spellings of knots.
+_WIND_UNIT_FACTORS_MS: dict[str, float] = {
+    "m/s": 1.0,
+    "km/h": 1.0 / 3.6, "kmh": 1.0 / 3.6, "kph": 1.0 / 3.6,
+    "mph": 0.44704, "mi/h": 0.44704,
+    "kn": 1852.0 / 3600.0, "kt": 1852.0 / 3600.0, "kts": 1852.0 / 3600.0,
+    "knot": 1852.0 / 3600.0, "knots": 1852.0 / 3600.0,
+    "ft/s": 0.3048,
+}
+_BEAUFORT_UNITS = frozenset({"beaufort", "bft"})
+MAX_BEAUFORT = 12.0
+
+# Wind source status values (diagnostics): a source either delivered a usable
+# measurement or it did not, and WHY it did not is never "calm".
+WIND_MEASURED = "measured"
+WIND_NOT_CONFIGURED = "not_configured"
+WIND_MISSING = "missing"
+WIND_INVALID_UNIT = "invalid_unit"
+WIND_INVALID_VALUE = "invalid_value"
+
+
+def beaufort_to_ms(beaufort: float) -> float:
+    """Upper-bound wind speed of a Beaufort reading, in m/s.
+
+    A Beaufort number stands for a RANGE of speeds, and Home Assistant itself
+    produces it by rounding to the nearest force.  Using the middle of the
+    range would under-report a real wind; SmartShading therefore uses the TOP
+    of the range: ``0.836 * (B + 0.5) ** 1.5`` (the standard empirical
+    relation, applied to the upper edge of force B).  Examples: force 6 ->
+    13.8 m/s (below the 14 m/s default wind threshold), force 7 -> 17.2 m/s,
+    force 8 -> 20.7 m/s (storm threshold reached), force 12 -> 36.9 m/s.
+    """
+    return 0.836 * (beaufort + 0.5) ** 1.5
+
+
+def effective_wind_ms(speed_ms: float | None, gust_ms: float | None) -> float | None:
+    """The wind value every safety rule compares: the HIGHEST of the available
+    measurements.  A lower gust can never hide a higher sustained wind (and
+    the reverse).  None only when there is no usable measurement at all."""
+    values = [v for v in (speed_ms, gust_ms) if v is not None]
+    return max(values) if values else None
+
 
 class WindBand(Enum):
     """Coarse wind situation used to decide when a re-evaluation is needed.
@@ -89,10 +135,10 @@ def classify_wind_band(
     storm_wind_threshold_ms: float = DEFAULT_STORM_WIND_THRESHOLD_MS,
 ) -> tuple[WindBand, float | None]:
     """(band, effective wind) with the exact rules StormEvaluator / WindEvaluator
-    apply: effective wind is the gust when available, else the sustained speed;
+    apply: effective wind is the highest available measurement (effective_wind_ms);
     storm if the condition is a storm condition or effective wind >= storm
     threshold; wind if effective wind >= wind threshold."""
-    effective = wind_gust_ms if wind_gust_ms is not None else wind_speed_ms
+    effective = effective_wind_ms(wind_speed_ms, wind_gust_ms)
     if condition is None and effective is None:
         return WindBand.UNKNOWN, None
     if (condition is not None and condition in STORM_CONDITIONS) or (
@@ -187,20 +233,53 @@ class WeatherEngine:
         return value
 
     @staticmethod
-    def normalize_wind_speed_ms(value: float, unit: object) -> float:
+    def normalize_wind_speed_ms(
+        value: float, unit: object, *, implicit_ms: bool = False,
+    ) -> tuple[float | None, str]:
         """Normalize an already-parsed numeric wind-speed reading to m/s.
 
-        F20: km/h and mph are converted; a missing/unrecognized unit
-        (including m/s itself) is trusted as already m/s, matching every
-        existing installation's current behavior.
+        Returns ``(value_ms, status)``; ``value_ms`` is None unless status is
+        WIND_MEASURED.  Supported units: m/s, km/h, mph, knots, ft/s and
+        Beaufort (upper bound, see beaufort_to_ms; 0..12 only).
+
+        * An explicit unit that is not supported is WIND_INVALID_UNIT: it is
+          never assumed to be m/s.
+        * A missing/empty unit is read as m/s only when ``implicit_ms`` is
+          True.  That is the documented compatibility behaviour for a
+          DEDICATED wind sensor (every existing installation relies on it); a
+          weather entity always states its unit, so there a missing unit is
+          WIND_INVALID_UNIT.
+        * NaN, infinity and negative speeds (and Beaufort outside 0..12) are
+          WIND_INVALID_VALUE.
         """
-        if isinstance(unit, str):
-            normalized_unit = unit.strip().lower()
-            if normalized_unit in ("km/h", "kmh", "kph"):
-                return value / 3.6
-            if normalized_unit in ("mph", "mi/h"):
-                return value * 0.44704
-        return value
+        unit_key = unit.strip().lower() if isinstance(unit, str) else None
+        if unit_key:
+            factor = _WIND_UNIT_FACTORS_MS.get(unit_key)
+            beaufort = unit_key in _BEAUFORT_UNITS
+            if factor is None and not beaufort:
+                return None, WIND_INVALID_UNIT
+        elif unit is not None and not isinstance(unit, str):
+            return None, WIND_INVALID_UNIT
+        elif implicit_ms:
+            factor, beaufort = 1.0, False
+        else:
+            return None, WIND_INVALID_UNIT
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None, WIND_INVALID_VALUE
+        if not math.isfinite(number) or number < 0.0:
+            return None, WIND_INVALID_VALUE
+        if beaufort:
+            if number > MAX_BEAUFORT:
+                return None, WIND_INVALID_VALUE
+            return round(beaufort_to_ms(number), 6), WIND_MEASURED
+        result = number * factor
+        if not math.isfinite(result):
+            return None, WIND_INVALID_VALUE
+        # Six decimals (one micrometre per second) keep a reading that is exactly
+        # on a threshold (72 km/h = 20 m/s) from falling a rounding error short.
+        return round(result, 6), WIND_MEASURED
 
     #: Illuminance units (lux family) that must never be silently treated as
     #: solar irradiance (W/m²) — visually similar "brightness" sensors are a

@@ -138,6 +138,14 @@ Safety conditions take priority over normal automatic shading decisions:
   venetian blinds are raised to position `100`.
 - An active safety condition remains latched for a release period rather than clearing the instant the
   triggering value drops.
+- Wind is compared in m/s. The wind sensor and the weather entity may report m/s, km/h, mph, knots, ft/s or
+  Beaufort (a Beaufort value counts as the top of its range). Every source is converted first, and the
+  highest valid value of the wind sensor, the weather entity's wind speed and its gust decides. A weather
+  entity value without a supported unit, or any invalid number, is ignored and shown as unknown, never as
+  calm; a wind sensor without a unit is read as m/s. If a configured wind sensor stops delivering a usable
+  value, an active wind or storm latch is kept until it delivers again and the release period has passed.
+  Weather entities that report km/h are now compared in m/s, so wind protection starts at the real
+  threshold instead of earlier.
 - A temporarily unavailable sensor does not release a safety state that is already active.
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while

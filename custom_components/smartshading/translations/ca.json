@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Llindar de protecció contra el vent per a tendals (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocitat del vent a partir de la qual es recullen els tendals d'aquesta zona; el valor de ratxa té prioritat sobre la velocitat sostinguda. El valor per defecte és 14 m/s i només es pot reduir. Trieu-lo segons les indicacions del fabricant del tendal. Els altres tipus de tancament i la protecció contra tempestes (20 m/s) no es veuen afectats. Un tendal assignat també en un altre lloc fa servir el valor més baix. La unitat d'un sensor de vent es converteix a m/s; els valors d'una entitat meteorològica es comparen tal com arriben i poden ser en km/h."
+          "wind_threshold_ms": "Velocitat del vent a partir de la qual es recullen els tendals d'aquesta zona; s'utilitza el valor més alt entre el sensor de vent, la velocitat del vent de l'entitat meteorològica i la seva ratxa. El valor per defecte és 14 m/s i només es pot reduir. Trieu-lo segons les indicacions del fabricant del tendal. Els altres tipus de tancament i la protecció contra tempestes (20 m/s) no es veuen afectats. Un tendal assignat també en un altre lloc fa servir el valor més baix. Les velocitats es converteixen a m/s (s'admeten m/s, km/h, mph, kn, ft/s i Beaufort; Beaufort es compta com el límit superior de la seva escala); un valor d'una entitat meteorològica sense unitat admesa s'ignora."
         }
       },
       "lifecycle": {

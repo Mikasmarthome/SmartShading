@@ -154,22 +154,24 @@ async def test_a_lower_threshold_triggers_exactly_there(hass, wind, retracts) ->
         assert diag.wind_effective_ms == wind and diag.wind_hold_active is True
 
 
-async def test_a_gust_reading_still_takes_precedence_over_the_sustained_speed(hass) -> None:
+async def test_the_higher_of_sustained_speed_and_gust_decides(hass) -> None:
     def _weather(gust):
-        hass.states.async_set("weather.wt", "cloudy", {"wind_gust_speed": gust, "wind_speed": 1})
+        hass.states.async_set("weather.wt", "cloudy", {
+            "wind_gust_speed": gust, "wind_speed": 1, "wind_speed_unit": "m/s"})
 
     with freeze_time(_NOON, real_asyncio=True):
         rec = await _prepare(hass)
         _weather(2)
         entry = _entry("a", threshold=8.0, weather_entity_id="weather.wt")
         await _start(hass, rec, entry)
-        await _change_wind(hass, 12)                    # sustained above, gust below
-        assert rec.calls == []
+        await _change_wind(hass, 12)                    # sustained above, gust below: sustained counts
+        assert rec.for_cover(_AWNING) == [0]
+        assert _diag(entry).wind_effective_ms == 12
+        rec.calls.clear()
         _wind(hass, 2)
         _weather(9)                                     # gust above, sustained below
         await hass.async_block_till_done()
-        assert rec.for_cover(_AWNING) == [0]
-        assert _diag(entry).wind_effective_ms == 9
+        assert entry.runtime_data.coordinator._last_wind_effective_ms == 9
 
 
 # ---------------------------------------------------------------------------

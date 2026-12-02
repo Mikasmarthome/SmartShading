@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Markiisien tuulisuojan raja-arvo (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Tuulen nopeus, jolla tämän vyöhykkeen markiisit vedetään sisään; puuska-arvo ohittaa keskituulen. Oletus on 14 m/s, ja arvoa voi vain pienentää. Valitse se markiisin valmistajan ohjeiden mukaan. Muihin peitetyyppeihin ja myrskysuojaan (20 m/s) ei ole vaikutusta. Myös muualle määritetty markiisi käyttää pienintä arvoa. Tuulianturin yksikkö muunnetaan muotoon m/s; sääentiteetin arvoja verrataan sellaisinaan, ja ne voivat olla km/h."
+          "wind_threshold_ms": "Tuulen nopeus, jolla tämän vyöhykkeen markiisit vedetään sisään; käytetään suurinta arvoa tuulianturin, sääentiteetin tuulen nopeuden ja sen puuskan joukosta. Oletus on 14 m/s, ja arvoa voi vain pienentää. Valitse se markiisin valmistajan ohjeiden mukaan. Muihin peitetyyppeihin ja myrskysuojaan (20 m/s) ei ole vaikutusta. Myös muualle määritetty markiisi käyttää pienintä arvoa. Nopeudet muunnetaan muotoon m/s (tuettuja ovat m/s, km/h, mph, kn, ft/s ja Beaufort; Beaufort lasketaan luokkansa ylärajaksi); sääentiteetin arvo ilman tuettua yksikköä ohitetaan."
         }
       },
       "lifecycle": {

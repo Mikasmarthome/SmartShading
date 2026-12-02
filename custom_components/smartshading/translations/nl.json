@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Winddrempel voor knikarmschermen en luifels (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Windsnelheid waarbij de zonneschermen van deze zone worden ingetrokken; een windstootwaarde gaat voor op de aanhoudende snelheid. De standaard is 14 m/s en de waarde kan alleen lager worden ingesteld. Kies deze volgens de opgave van de fabrikant van het zonnescherm. Andere typen zonwering en de stormbeveiliging (20 m/s) veranderen niet. Een zonnescherm dat ook elders is toegewezen, gebruikt de laagste waarde. De eenheid van een windsensor wordt naar m/s omgerekend; waarden van een weerentiteit worden vergeleken zoals geleverd en kunnen km/h zijn."
+          "wind_threshold_ms": "Windsnelheid waarbij de zonneschermen van deze zone worden ingetrokken; de hoogste waarde van de windsensor, de windsnelheid van de weerentiteit en de windstoot ervan wordt gebruikt. De standaard is 14 m/s en de waarde kan alleen lager worden ingesteld. Kies deze volgens de opgave van de fabrikant van het zonnescherm. Andere typen zonwering en de stormbeveiliging (20 m/s) veranderen niet. Een zonnescherm dat ook elders is toegewezen, gebruikt de laagste waarde. Snelheden worden naar m/s omgerekend (m/s, km/h, mph, kn, ft/s en Beaufort worden ondersteund; Beaufort telt als bovengrens van de stand); een waarde van een weerentiteit zonder ondersteunde eenheid wordt genegeerd."
         }
       },
       "lifecycle": {

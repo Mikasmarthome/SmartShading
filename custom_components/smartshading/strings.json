@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Awning wind protection threshold (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Wind speed at which awnings of this zone are retracted; a gust reading is used before the sustained speed. The default is 14 m/s and it can only be set lower. Choose it according to the awning manufacturer's guidance. Other cover types and storm protection (20 m/s) are not affected. An awning that is also assigned elsewhere uses the lowest value. A wind sensor's unit is converted to m/s; values from a weather entity are compared as delivered, which may be km/h."
+          "wind_threshold_ms": "Wind speed at which awnings of this zone are retracted; the highest of the wind sensor, the weather entity's wind speed and its gust reading is used. The default is 14 m/s and it can only be set lower. Choose it according to the awning manufacturer's guidance. Other cover types and storm protection (20 m/s) are not affected. An awning that is also assigned elsewhere uses the lowest value. Wind speeds are converted to m/s (m/s, km/h, mph, kn, ft/s and Beaufort are supported; Beaufort counts as the top of its range); a weather entity value without a supported unit is ignored."
         }
       },
       "lifecycle": {

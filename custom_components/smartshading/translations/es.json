@@ -27,7 +27,7 @@
           "wind_threshold_ms": "Umbral de protección contra viento para toldos (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocidad del viento a partir de la cual se recogen los toldos de esta zona; el valor de racha tiene prioridad sobre la velocidad sostenida. El valor predeterminado es 14 m/s y solo puede reducirse. Elíjalo según las indicaciones del fabricante del toldo. Los demás tipos de cubierta y la protección contra tormentas (20 m/s) no se ven afectados. Un toldo asignado también en otro lugar usa el valor más bajo. La unidad de un sensor de viento se convierte a m/s; los valores de una entidad meteorológica se comparan tal como llegan y pueden estar en km/h."
+          "wind_threshold_ms": "Velocidad del viento a partir de la cual se recogen los toldos de esta zona; se usa el valor más alto entre el sensor de viento, la velocidad del viento de la entidad meteorológica y su racha. El valor predeterminado es 14 m/s y solo puede reducirse. Elíjalo según las indicaciones del fabricante del toldo. Los demás tipos de cubierta y la protección contra tormentas (20 m/s) no se ven afectados. Un toldo asignado también en otro lugar usa el valor más bajo. Las velocidades se convierten a m/s (se admiten m/s, km/h, mph, kn, ft/s y Beaufort; Beaufort cuenta como el límite superior de su grado); un valor de una entidad meteorológica sin unidad admitida se ignora."
         }
       },
       "lifecycle": {

@@ -1667,8 +1667,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # reading settles it (AWAY: the runtime-only debouncer continues the
         # absence instead of starting its activation delay over, and a still
         # confirmed absence arms it again; HOME: the absence is over).
-        # Runtime-only: never persisted, so it cannot outlive the first
-        # definitive HOME reading.
+        # Persisted as one boolean in the learning snapshot (see
+        # _build_save_kwargs) and restored only while presence is configured, so
+        # a restart - also one during the night, when no window stands in
+        # ABSENCE_CLOSED - does not forget it.  Only a definitive reading
+        # settles it; there is no timeout.
         self._absence_resume_pending: bool = False
         # Unsubscribe callbacks for presence state change listeners.
         # Populated by async_setup_presence_listeners(); cleared by teardown.
@@ -2034,6 +2037,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 wid: d.isoformat() for wid, d in self._night_last_started.items()
                 if wid in self.windows
             },
+            # An absence in force that no definitive presence reading has settled
+            # yet.  The per-window state cannot carry it through the night (the
+            # night replaces ABSENCE_CLOSED), and the debouncer is runtime-only,
+            # so without this a restart overnight forgets the absence.
+            "absence_resume_pending": self._absence_resume_pending,
         }
 
     def _build_config_snapshot(self) -> dict:
@@ -4617,6 +4625,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                     self._absence_resume_pending = True
                         except Exception:
                             _LOGGER.warning("Learning: current-state restore failed (non-fatal)")
+                        # The absence that was in force when the state was last
+                        # saved (also through the night, where no window stands
+                        # in ABSENCE_CLOSED).  Only meaningful while presence is
+                        # configured: without it nothing could ever settle it.
+                        try:
+                            if (
+                                getattr(_extras, "absence_resume_pending", False) is True
+                                and self._presence_entity_ids
+                            ):
+                                self._absence_resume_pending = True
+                        except Exception:
+                            _LOGGER.warning("Learning: absence-resume restore failed (non-fatal)")
                         # B3-010 R12: restore the minimal Morning last-processed
                         # marker BEFORE the first dispatch decision -- see
                         # self._morning_last_processed's own docstring in
@@ -4876,6 +4896,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # below).  A definitive reading - either way - ends the pending resume;
         # an undeterminable one keeps it pending (the uncertain-presence hold
         # covers that time).
+        _resume_pending_before = self._absence_resume_pending
         if self._absence_resume_pending:
             if self._cycle_presence_reading is PresenceReading.ABSENT:
                 self._presence_debouncer.resume_absence(now, self._absence_delay_min)
@@ -4895,6 +4916,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # NIGHT_CLOSED, and a window without an absence position never has it.
         if absence_active:
             self._absence_resume_pending = True
+        # The flag survives a restart (it is part of the learning snapshot), so a
+        # net change is saved now - the end-of-cycle save plus one coalesced
+        # near-immediate save - instead of waiting for the periodic one.  Only the
+        # net change counts: a resume that re-arms in the same cycle writes nothing.
+        if self._absence_resume_pending is not _resume_pending_before:
+            self._request_important_save()
         self._sync_absence_deadline_timer(absence_active)
         # Diagnostics-only (v1.2.0-beta.1, T5) — see diagnostics_builder.py
         # presence_summary. Never read by any decision logic.

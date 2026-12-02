@@ -481,6 +481,7 @@ def serialize_learning_store(
     research_daily_buckets: dict | None = None,
     morning_last_processed: dict | None = None,
     night_last_started: dict | None = None,
+    absence_resume_pending: bool = False,
 ) -> dict:
     """Serialize the LearningStore to a JSON-safe dict.
 
@@ -627,6 +628,9 @@ def serialize_learning_store(
         # (additive). {window_id: ISO-date-string}, see
         # RestoreExtras.night_last_started.
         "night_last_started": dict(night_last_started or {}),
+        # An absence in force that no definitive presence reading has settled
+        # (additive, one boolean).  See RestoreExtras.absence_resume_pending.
+        "absence_resume_pending": absence_resume_pending is True,
         "created_by_domain": "smartshading",
     }
 
@@ -808,6 +812,13 @@ class RestoreExtras:
     assumed_state: dict = field(default_factory=dict)  # T16: cover_id -> raw assumed-state dict
     morning_last_processed: dict = field(default_factory=dict)  # B3-010: window_id -> ISO date string
     night_last_started: dict = field(default_factory=dict)  # B3-010 R14: window_id -> ISO date string
+    # True when the persisted absence was in force and no definitive presence
+    # reading had settled it (the coordinator's _absence_resume_pending).  Absent
+    # in a payload written before it existed -> False.  A value that is present
+    # but not a real boolean is corrupt: it is treated as True (the protective
+    # reading - it only holds an opening until presence is next read
+    # definitively) and logged, never as a verified "no absence".
+    absence_resume_pending: bool = False
 
 
 def deserialize_into_learning_store(
@@ -1173,6 +1184,21 @@ def deserialize_into_learning_store(
         k: v for k, v in _raw_nls.items() if isinstance(k, str) and isinstance(v, str)
     }
 
+    # Strict: only a real JSON boolean is taken as is (no bool() coercion of "false",
+    # 0, [] ...).  Missing key (older payload) -> False; any other type -> corrupt.
+    absence_resume_pending = False
+    if "absence_resume_pending" in data:
+        _raw_arp = data["absence_resume_pending"]
+        if isinstance(_raw_arp, bool):
+            absence_resume_pending = _raw_arp
+        else:
+            absence_resume_pending = True
+            _LOGGER.warning(
+                "Learning: stored absence_resume_pending is not a boolean (%s) - "
+                "treating a possible absence as still unsettled",
+                type(_raw_arp).__name__,
+            )
+
     return RestoreExtras(
         pending_outcomes=pending_outcomes,
         config_generations=config_generations,
@@ -1202,6 +1228,7 @@ def deserialize_into_learning_store(
         assumed_state=assumed_state,
         morning_last_processed=morning_last_processed,
         night_last_started=night_last_started,
+        absence_resume_pending=absence_resume_pending,
     )
 
 
@@ -1363,6 +1390,7 @@ class LearningPersistenceAdapter:
         research_daily_buckets: dict | None = None,
         morning_last_processed: dict | None = None,
         night_last_started: dict | None = None,
+        absence_resume_pending: bool = False,
     ) -> bool:
         """Prune and persist the current in-memory learning data.
 
@@ -1396,6 +1424,7 @@ class LearningPersistenceAdapter:
                 research_daily_buckets=research_daily_buckets,
                 morning_last_processed=morning_last_processed,
                 night_last_started=night_last_started,
+                absence_resume_pending=absence_resume_pending,
             )
             await self._store.async_save(data)
         except Exception as exc:

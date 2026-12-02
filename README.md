@@ -172,6 +172,12 @@ A scheduled morning time also ends a night that is only held by the sun elevatio
 the elevation condition of the night trigger no longer applies, so the morning happens on schedule even while
 the sun is still low. A configured night time that is itself due still applies.
 
+Known limitation: with a sun-elevation night trigger (also in combination with a fixed time), that exemption
+ends at 12:00. If the sun never rises above the configured night elevation during the day (for example in
+polar regions, or with a night elevation set above the midday sun), the night starts again at noon instead of
+in the evening. Locations and settings where the sun rises above the night elevation during the day are not
+affected, nor is a night trigger that uses a fixed time only.
+
 ## Heat, glare, and solar behavior
 
 SmartShading balances complementary comfort goals that can pull in opposite directions:
@@ -192,9 +198,10 @@ without it, SmartShading assumes someone is present.
 
 A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
 opening on its own; confirmed absence still applies. Once an absence has been confirmed, though, the morning
-opening waits for the next definite presence state: an absence is not ended by trackers that drop out, and the
-same applies if a restart or reload happens while a window is closed for absence. The general daytime opening
-still waits until presence is known.
+opening waits for the next definite presence state: an absence is not ended by trackers that drop out. This
+also holds across a restart or reload, including one during the night. Only a definite "home" ends the wait
+(a definite "away" continues the absence); no timeout does. The general daytime opening still waits until
+presence is known.
 
 ## Learning Engine
 

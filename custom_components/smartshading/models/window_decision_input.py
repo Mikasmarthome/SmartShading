@@ -112,8 +112,8 @@ class WindowDecisionInput:
     # fully open — it never affects safety/manual/night/absence/heat/glare/solar.
     presence_uncertain: bool = False
 
-    # True while an absence that was in force (a window restored as closed for
-    # absence, or an absence confirmed at runtime) has not been settled by a
+    # True while an absence that was in force (confirmed at runtime or carried
+    # over a restart, also an overnight one) has not been settled by a
     # definitive presence reading.  Together with presence_uncertain it also
     # holds an opening-equivalent morning action.
     absence_resume_pending: bool = False

@@ -14,11 +14,17 @@ from datetime import datetime, time as dt_time, timedelta, timezone
 
 import pytest
 from freezegun import freeze_time
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.smartshading.config_entry_data import SmartShadingConfigEntryData, to_storage_dict
 from custom_components.smartshading.const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
+from custom_components.smartshading.coordinator import SmartShadingCoordinator
+from custom_components.smartshading.engines.learning_persistence import (
+    LEARNING_STORAGE_KEY,
+    LEARNING_STORE_VERSION,
+)
 from custom_components.smartshading.evaluators.tier_orchestrator import TierOrchestrator
 from custom_components.smartshading.models.comfort import ComfortConfig
 from custom_components.smartshading.models.cover_group import CoverGroup, CoverHardwareType
@@ -720,3 +726,428 @@ async def test_remembered_absence_does_not_stop_a_protective_closing(morning):
     await h.cycle(_at(6, 35), -13.3)
     assert {d for w, d in h.winners[mark:] if w.startswith("z1_")} == {"StormEvaluator"}
     assert {d for w, d in h.winners[mark:] if w.startswith("z2_")} == {"PresenceUncertain:hold"}
+
+
+# ---------------------------------------------------------------------------
+# D. a confirmed absence survives a restart (one boolean in the learning snapshot)
+# ---------------------------------------------------------------------------
+
+def _learning_store(h: MorningMixin, entry_id: str) -> Store:
+    return Store(h.hass, LEARNING_STORE_VERSION, f"{LEARNING_STORAGE_KEY}_{entry_id}")
+
+
+async def _stored_flags(h: MorningMixin) -> set:
+    """The persisted absence flag of every zone (what a crash right now would leave)."""
+    return {(await _learning_store(h, e).async_load()).get("absence_resume_pending", "missing")
+            for e in h.entries}
+
+
+async def _take_down(h: MorningMixin) -> None:
+    for entry_id in tuple(h.entries):
+        assert await h.hass.config_entries.async_unload(entry_id)
+    await h.idle()
+
+
+async def _bring_up(h: MorningMixin) -> None:
+    for entry_id in tuple(h.entries):
+        assert await h.hass.config_entries.async_setup(entry_id)
+    await h.idle()
+    h._stop_boundary_timers()
+
+
+async def _edit_storage(h: MorningMixin, mutate) -> None:
+    """Rewrite what the stopped integration left behind, as another version or a damaged file would."""
+    for entry_id in tuple(h.entries):
+        store = _learning_store(h, entry_id)
+        data = await store.async_load()
+        mutate(data)
+        await store.async_save(data)
+
+
+async def _into_the_morning_unknown(h: MorningMixin, *, restart_at=None, states=("unknown", "unavailable")):
+    """Overnight with trackers that never report: the cycles of the scheduled morning, with
+    a restart before them or between them.  Returns (command mark, winner mark)."""
+    h.move_to(_at(3, 0))
+    h.sun(-60.0)
+    h.persons(*states)
+    await h.idle()
+    marks = (len(h.clock.calls()), len(h.winners))
+    restart_time = _at(*restart_at) if restart_at is not None else None
+    for at in (_at(6, 34, 59), _at(6, 35), _at(6, 40), _at(7, 30), _at(10, 0)):
+        if restart_time is not None and restart_time <= at:
+            h.move_to(restart_time)
+            await h.restart()
+            restart_time = None
+        assert await h.cycle(at, -13.0 if at.hour < 7 else 2.0) == [], at
+    return marks
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+@pytest.mark.parametrize("restart_at", [(3, 0), (6, 20), (6, 40)], ids=["at_3", "before_6_35", "after_6_35"])
+@pytest.mark.parametrize("states", [("unknown", "unavailable"), ("unavailable", "unavailable")])
+async def test_confirmed_absence_survives_a_restart_in_the_night(morning, when, restart_at, states):
+    """The audit's blocker: absence confirmed, the night replaced the window state, Home
+    Assistant restarts, the trackers are still unknown at the scheduled morning time."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    assert await _stored_flags(h) == {True}, "the confirmed absence is on disk before the restart"
+    mark, winners = await _into_the_morning_unknown(h, restart_at=restart_at, states=states)
+    assert 100 not in {t for _, t in h.commands(mark)}
+    assert h.commands(mark) == []
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+    assert "MorningEvaluator" not in h.winners_since(winners)
+    assert "PresenceUncertain:hold" in h.winners_since(winners)
+    assert all(h.coord(e)._absence_resume_pending for e in h.entries)
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+async def test_restart_then_home_releases_the_persisted_absence_once(morning, when):
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    await _into_the_morning_unknown(h, restart_at=(3, 0))
+    mark = len(h.clock.calls())
+    h.move_to(_at(10, 30))
+    h.sun(3.0)
+    h.persons("home", "unavailable")
+    await h.idle()
+    await h.cycle(_at(10, 31), 3.1)
+    await h.cycle(_at(10, 40), 3.5)
+    _once_each(h.commands(mark), h.covers(), 100)
+    assert await h.cycle(_at(11, 30), 6.0) == []
+    assert await _stored_flags(h) == {False}, "the release is persisted as well"
+
+
+@pytest.mark.parametrize("when", ["afternoon", "evening"])
+async def test_restart_then_away_again_continues_the_absence(morning, when):
+    h = await _boot(morning)
+    await _confirmed_absence(h, when)
+    await _into_the_morning_unknown(h, restart_at=(3, 0))
+    mark = len(h.clock.calls())
+    h.move_to(_at(10, 30))
+    h.sun(3.0)
+    h.persons("not_home", "not_home")
+    await h.idle()
+    for at in (_at(10, 31), _at(10, 40), _at(11, 30), _at(13, 0)):
+        await h.cycle(at, 5.0)
+    assert 100 not in {t for _, t in h.commands(mark)}
+    _once_each(h.commands(mark), h.covers(), ABSENCE_POSITION)
+    assert await _stored_flags(h) == {True}, "the absence is in force again and stays remembered"
+
+
+@pytest.mark.parametrize("known_all_night", [False, True], ids=["short_absence", "home_all_night"])
+async def test_a_restart_without_a_confirmed_absence_does_not_hold_the_morning(morning, known_all_night):
+    h = await _boot(morning)
+    await _into_the_night(h)
+    if not known_all_night:
+        h.persons("not_home", "not_home")
+        await h.idle()
+        await h.cycle(_at(22, 10, add=0), -46.0)             # five minutes: the delay is not over
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    assert await _stored_flags(h) == {False}
+    await h.cycle(_at(23, 30, add=0), -50.0)
+    await h.restart()
+    assert await _stored_flags(h) == {False}
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await h.cycle(_at(6, 45), -12.1) == []
+
+
+async def test_a_definitive_home_reading_before_the_restart_leaves_nothing_to_remember(morning):
+    h = await _boot(morning)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(23, 0, add=0))
+    h.persons("home", "home")
+    await h.idle()
+    await h.cycle(_at(23, 5, add=0), -50.0)
+    assert await _stored_flags(h) == {False}
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.restart()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+async def test_the_runtime_path_without_a_restart_is_unchanged(morning):
+    """Control: the same evening without a restart holds exactly as before (section C)."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, "evening")
+    mark, winners = await _into_the_morning_unknown(h)
+    assert h.commands(mark) == []
+    assert "PresenceUncertain:hold" in h.winners_since(winners)
+
+
+@pytest.mark.parametrize("weekday", ["monday", "friday"])
+async def test_the_weekday_and_weekend_morning_times_hold_after_a_restart(morning, weekday):
+    """Friday evening -> Saturday morning uses the weekend time (08:00)."""
+    day = MONDAY if weekday == "monday" else FRIDAY
+    morning_time = (6, 35) if weekday == "monday" else (8, 0)
+    h = await _boot(morning, day=day)
+    h.move_to(day.replace(hour=15))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(day.replace(hour=15, minute=1), 4.0)
+    await h.cycle(day.replace(hour=15, minute=20), 4.0)
+    await h.cycle(day.replace(hour=22, minute=5), -45.0)
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+    h.move_to(_at(3, 0, day=day))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.restart()
+    mark = len(h.clock.calls())
+    for at in (_at(*morning_time, day=day), _at(morning_time[0] + 1, 0, day=day)):
+        assert await h.cycle(at, -13.0) == [], at
+    assert h.commands(mark) == [] and {h.sim.pos[c] for c in h.covers()} == {0}
+    h.persons("home", "unavailable")
+    await h.idle()
+    await h.cycle(_at(morning_time[0] + 2, 0, day=day), -10.0)
+    await h.cycle(_at(morning_time[0] + 2, 10, day=day), -9.0)
+    _once_each(h.commands(mark), h.covers(), 100)
+
+
+# -- old and damaged payloads, presence switched off or replaced -----------------------
+
+async def _restart_with_storage(h: MorningMixin, mutate) -> None:
+    await _take_down(h)
+    await _edit_storage(h, mutate)
+    await _bring_up(h)
+
+
+async def test_a_payload_without_the_field_restores_without_a_hold(morning):
+    """Written by a version that did not know the field: nothing is remembered, nothing breaks."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await _restart_with_storage(h, lambda data: data.pop("absence_resume_pending"))
+    assert not any(h.coord(e)._absence_resume_pending for e in h.entries)
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+@pytest.mark.parametrize("damaged", ["true", "false", 1, 0, "", None, [], [True], {"a": True}],
+                         ids=["str_true", "str_false", "int_1", "int_0", "empty_str", "null",
+                              "list", "list_true", "dict"])
+async def test_a_damaged_field_does_not_crash_and_is_not_read_as_no_absence(morning, damaged, caplog):
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    with caplog.at_level("WARNING"):
+        await _restart_with_storage(h, lambda data: data.__setitem__("absence_resume_pending", damaged))
+    assert any("absence_resume_pending" in r.getMessage() for r in caplog.records)
+    assert all(h.coord(e)._absence_resume_pending for e in h.entries)
+    for at in (_at(6, 35), _at(7, 30)):
+        assert await h.cycle(at, -13.0 if at.hour < 7 else 2.0) == []
+    assert {h.sim.pos[c] for c in h.covers()} == {0}
+    mark = len(h.clock.calls())
+    h.persons("home", "home")
+    await h.idle()
+    await h.cycle(_at(8, 0), 4.0)
+    await h.cycle(_at(8, 10), 4.5)
+    _once_each(h.commands(mark), h.covers(), 100)
+    assert await _stored_flags(h) == {False}, "a definitive reading repairs the damaged value"
+
+
+async def test_a_stored_false_is_not_turned_into_a_hold(morning):
+    """The value is read, not assumed: a stored False restores as no pending absence."""
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await _restart_with_storage(h, lambda data: data.__setitem__("absence_resume_pending", False))
+    assert not any(h.coord(e)._absence_resume_pending for e in h.entries)
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+
+
+async def test_presence_switched_off_is_not_blocked_by_a_stale_flag(morning):
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    assert await _stored_flags(h) == {True}
+    await _take_down(h)
+    for entry_id, entry in h.entries.items():
+        h.hass.config_entries.async_update_entry(entry, data={**entry.data, "presence_entity_ids": []})
+    await _bring_up(h)
+    assert not any(h.coord(e)._absence_resume_pending for e in h.entries)
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await _stored_flags(h) == {False}
+
+
+async def test_presence_trackers_replaced_are_settled_by_a_definitive_reading_of_the_new_ones(morning):
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    await _take_down(h)
+    for entry_id, entry in h.entries.items():
+        h.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "presence_entity_ids": ["person.three", "person.four"]})
+    h.hass.states.async_set("person.three", "unknown")
+    h.hass.states.async_set("person.four", "unavailable")
+    await _bring_up(h)
+    mark = len(h.clock.calls())
+    for at in (_at(6, 35), _at(7, 30)):
+        assert await h.cycle(at, -13.0 if at.hour < 7 else 2.0) == []
+    h.hass.states.async_set("person.three", "home")
+    await h.idle()
+    await h.cycle(_at(8, 0), 4.0)
+    await h.cycle(_at(8, 10), 4.5)
+    _once_each(h.commands(mark), h.covers(), 100)
+
+
+# -- safety and manual override stay in charge after a restart ---------------------------
+
+async def test_storm_still_drives_the_awning_in_after_a_restart_with_a_persisted_absence(morning):
+    morning.hardware = {"z1": CoverHardwareType.AWNING}
+    morning.data_extra = {"z1": {"wind_speed_sensor_id": WIND}}
+    morning.hass.states.async_set(WIND, "3", {"unit_of_measurement": "m/s"})
+    h = await _boot(morning, zones=2)
+    await _confirmed_absence(h, "evening")
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    commands_before = len(h.clock.calls())
+    await h.restart()
+    h.hass.states.async_set(WIND, "25", {"unit_of_measurement": "m/s"})
+    await h.idle()
+    mark = len(h.winners)
+    await h.cycle(_at(6, 35), -13.3)
+    assert {d for w, d in h.winners[mark:] if w.startswith("z1_")} == {"StormEvaluator"}
+    assert {d for w, d in h.winners[mark:] if w.startswith("z2_")} == {"PresenceUncertain:hold"}
+    assert 100 not in {t for _, t in h.commands(commands_before)}
+
+
+async def test_manual_override_is_kept_when_the_persisted_absence_ends(morning):
+    morning.override_policy = OverridePolicyConfig(
+        release_strategy=OverrideReleaseStrategy.DURATION, duration_min=900, night_duration_min=900)
+    h = await _boot(morning, zones=2)
+    await _confirmed_absence(h, "evening")
+    await h.pass_time(300)
+    h.move_by_hand("cover.z1a", 40)
+    await h.idle()
+    await h.cycle(_at(22, 50, add=0), -48.0)
+    assert h.coord("z1")._override_detector.get("z1_a", dt_util.utcnow()) is not None
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.restart()
+    mark = len(h.clock.calls())
+    assert await h.cycle(_at(6, 35), -13.3) == []
+    h.persons("home", "home")
+    await h.idle()
+    await h.cycle(_at(6, 50), -11.0)
+    await h.cycle(_at(6, 58), -10.0)
+    _once_each(h.commands(mark), [c for c in h.covers() if c != "cover.z1a"], 100)
+    assert h.sim.pos["cover.z1a"] == 40
+
+
+# -- the flag really reaches the disk, and when ----------------------------------------------
+
+async def test_the_flag_is_on_disk_when_the_arming_cycle_ends(morning):
+    """No waiting for a periodic save or for a shutdown: a crash right after the cycle that
+    confirmed the absence still leaves the flag on disk."""
+    h = await _boot(morning, zones=3)
+    assert await _stored_flags(h) == {False}
+    h.move_to(_at(15, 0, add=0))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(15, 1, add=0), 4.0)
+    assert await _stored_flags(h) == {False}, "the activation delay is still running"
+    await h.cycle(_at(15, 20, add=0), 4.0)
+    assert await _stored_flags(h) == {True}
+
+
+async def test_unreadable_trackers_neither_change_nor_rewrite_the_flag(morning, monkeypatch):
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    saves = []
+    real = SmartShadingCoordinator._request_important_save
+    monkeypatch.setattr(SmartShadingCoordinator, "_request_important_save",
+                        lambda self: (saves.append(1), real(self))[1])
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    saves.clear()
+    for at in (_at(23, 30, add=0), _at(3, 0), _at(6, 35), _at(7, 30)):
+        await h.cycle(at, -13.0 if at.hour < 7 else 2.0)
+    assert saves == [], "no change of the flag, no extra save request"
+    assert await _stored_flags(h) == {True}
+
+
+async def test_home_clears_the_stored_flag_in_its_own_cycle(morning):
+    h = await _boot(morning, zones=3)
+    await _confirmed_absence(h, "evening")
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.cycle(_at(23, 30, add=0), -50.0)
+    assert await _stored_flags(h) == {True}
+    h.persons("home", "home")
+    await h.idle()
+    await h.cycle(_at(23, 40, add=0), -50.0)
+    assert await _stored_flags(h) == {False}
+
+
+def _failing_learning_saves(monkeypatch) -> dict:
+    """Learning-store writes raise while ``state['on']`` is set; everything else is untouched."""
+    state = {"on": False, "attempts": 0}
+    real = Store.async_save
+
+    async def flaky(self, data, *args, **kwargs):
+        if state["on"] and str(self.key).startswith(LEARNING_STORAGE_KEY):
+            state["attempts"] += 1
+            raise OSError("disk full")
+        return await real(self, data, *args, **kwargs)
+
+    monkeypatch.setattr(Store, "async_save", flaky)
+    return state
+
+
+async def test_a_failed_write_of_the_flag_is_retried(morning, monkeypatch):
+    h = await _boot(morning, zones=3)
+    failing = _failing_learning_saves(monkeypatch)
+    h.move_to(_at(15, 0, add=0))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(15, 1, add=0), 4.0)
+    failing["on"] = True
+    await h.cycle(_at(15, 20, add=0), 4.0)
+    assert failing["attempts"] >= 1
+    failing["on"] = False
+    assert await _stored_flags(h) == {False}, "the write failed: the disk still has the old value"
+    assert all(h.coord(e)._learning_dirty for e in h.entries), "and the coordinator knows it is unsaved"
+    await h.cycle(_at(15, 25, add=0), 4.0)
+    assert await _stored_flags(h) == {True}, "the next opportunity writes it"
+
+
+async def test_a_crash_right_after_the_arming_cycle_keeps_the_flag(morning, monkeypatch):
+    """The stop flush cannot write (disk gone): what the arming cycle saved is what restores."""
+    h = await _boot(morning)
+    await _confirmed_absence(h, "evening")
+    failing = _failing_learning_saves(monkeypatch)
+    h.move_to(_at(3, 0))
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    failing["on"] = True
+    await h.restart()
+    failing["on"] = False
+    assert all(h.coord(e)._absence_resume_pending for e in h.entries)
+    assert await h.cycle(_at(6, 35), -13.3) == []
+
+
+async def test_a_write_still_pending_at_shutdown_is_flushed_and_restored(morning, monkeypatch):
+    """The flag changed while the disk refused writes; the unload flush writes it."""
+    h = await _boot(morning, zones=3)
+    failing = _failing_learning_saves(monkeypatch)
+    h.move_to(_at(15, 0, add=0))
+    h.persons("not_home", "not_home")
+    await h.idle()
+    await h.cycle(_at(15, 1, add=0), 4.0)
+    failing["on"] = True
+    await h.cycle(_at(15, 20, add=0), 4.0)
+    failing["on"] = False
+    assert await _stored_flags(h) == {False}
+    h.persons("unknown", "unavailable")
+    await h.idle()
+    await h.restart()
+    assert all(h.coord(e)._absence_resume_pending for e in h.entries)
+    assert await _stored_flags(h) == {True}

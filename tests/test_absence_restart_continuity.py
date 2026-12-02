@@ -311,13 +311,17 @@ _SRC = (Path(__file__).resolve().parent.parent / "custom_components" / "smartsha
 
 
 class TestCoordinatorWiring:
-    def test_the_flag_is_armed_only_by_a_restored_closure_or_a_confirmed_absence(self):
+    def test_the_flag_is_armed_only_by_a_restored_closure_a_confirmed_absence_or_the_saved_flag(self):
         arm = re.findall(r"_current_states\[_wid\] is ShadingState\.ABSENCE_CLOSED:\s*\n\s*"
                          r"self\._absence_resume_pending = True", _SRC)
         assert len(arm) == 1
         confirmed = re.findall(r"if absence_active:\s*\n\s*self\._absence_resume_pending = True", _SRC)
         assert len(confirmed) == 1
-        assert _SRC.count("self._absence_resume_pending = True") == 2
+        saved = re.findall(r'getattr\(_extras, "absence_resume_pending", False\) is True\s*\n'
+                           r'\s*and self\._presence_entity_ids\s*\n\s*\):\s*\n'
+                           r'\s*self\._absence_resume_pending = True', _SRC)
+        assert len(saved) == 1
+        assert _SRC.count("self._absence_resume_pending = True") == 3
 
     def test_a_confirmed_absence_is_armed_after_the_debouncer_was_asked(self):
         ask = _SRC.index("self._presence_debouncer.is_absence_active(")
@@ -333,6 +337,7 @@ class TestCoordinatorWiring:
         block = _SRC[_SRC.index("if self._absence_resume_pending:"):_SRC.index("resume_absence(") + 120]
         assert "PresenceReading.ABSENT" in block
 
-    def test_the_flag_is_runtime_only(self):
+    def test_the_flag_is_not_folded_into_the_current_states_snapshot(self):
+        """It has its own key in the snapshot (see test_absence_resume_persistence.py)."""
         assert "_absence_resume_pending" not in _SRC[_SRC.index('"current_states": {'):
                                                       _SRC.index('"current_states": {') + 400]

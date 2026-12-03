@@ -1758,6 +1758,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_wind_sources: dict[str, str] = {}
         # In memory only: since when no wind source has delivered a usable value.
         self._wind_lost_since: datetime | None = None
+        self._wind_visibility_failing = False
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
             "plan_invalidations": 0, "last_band": None, "last_trigger": None,
@@ -3348,23 +3349,39 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         return False
 
     def _sync_wind_availability(self, weather_inputs: Any) -> None:
-        """Make a complete loss of wind measurements visible (Repairs only)."""
-        entities: list[str] = []
-        for candidate in (self._wind_speed_sensor_id, self._wind_gust_sensor_id,
-                          self._weather_entity_id):
-            if candidate is not None and candidate not in entities:
-                entities.append(candidate)
-        lost = (
-            bool(entities)
-            and weather_inputs.wind_speed is None
-            and weather_inputs.wind_gust is None
-            and self._relies_on_wind_measurement()
-        )
-        self._wind_lost_since = async_sync_wind_availability_issue(
-            self.hass, self.config_entry.entry_id,
-            zone_name=self.config_entry.title, entities=entities,
-            lost=lost, lost_since=self._wind_lost_since, now=dt_util.utcnow(),
-        )
+        """Make a complete loss of wind measurements visible (Repairs only).
+
+        Runs inside the evaluation cycle and the wind listener, but is no part of
+        either: any error in it is logged (once until it works again) and never
+        reaches the wind evaluation, the band processing or a dispatch."""
+        try:
+            entities: list[str] = []
+            for candidate in (self._wind_speed_sensor_id, self._wind_gust_sensor_id,
+                              self._weather_entity_id):
+                if candidate is not None and candidate not in entities:
+                    entities.append(candidate)
+            lost = (
+                bool(entities)
+                and weather_inputs.wind_speed is None
+                and weather_inputs.wind_gust is None
+                and self._relies_on_wind_measurement()
+            )
+            now = dt_util.utcnow()
+            # Kept up to date before the registry is touched, so a registry error
+            # on recovery cannot leave an old loss behind.
+            self._wind_lost_since = (self._wind_lost_since or now) if lost else None
+            async_sync_wind_availability_issue(
+                self.hass, self.config_entry.entry_id,
+                zone_name=self.config_entry.title, entities=entities,
+                lost_since=self._wind_lost_since, now=now,
+            )
+        except Exception:  # visibility only: must never disturb safety
+            log = _LOGGER.debug if self._wind_visibility_failing else _LOGGER.warning
+            self._wind_visibility_failing = True
+            log("SmartShading: could not update the wind measurement repair (non-fatal)",
+                exc_info=True)
+        else:
+            self._wind_visibility_failing = False
 
     def _wind_band_of_inputs(self, weather_inputs: Any) -> tuple[WindBand, float | None]:
         return classify_wind_band(

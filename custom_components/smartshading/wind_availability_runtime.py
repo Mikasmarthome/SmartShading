@@ -4,8 +4,12 @@ Visibility only: nothing here takes part in a shading decision, a safety hold or
 a dispatch.  One issue per zone entry, raised once the loss has lasted
 ``WIND_LOSS_ISSUE_DELAY_S`` (so a restarting or briefly absent entity stays
 quiet) and removed as soon as a usable measurement returns or the zone no longer
-relies on one.  The issue is not persistent: after a Home Assistant restart it is
-raised again only if the loss still lasts for the same delay.
+relies on one.
+
+The issue is not persistent.  After a Home Assistant restart the registry holds
+an INACTIVE stub of it (only identity, creation time and the user's dismissal);
+that stub is not an open issue.  It is left alone while the loss is pending and
+becomes active again only once the loss has lasted the full delay again.
 """
 from __future__ import annotations
 
@@ -35,38 +39,32 @@ def async_sync_wind_availability_issue(
     *,
     zone_name: str,
     entities: list[str],
-    lost: bool,
     lost_since: datetime | None,
     now: datetime,
-) -> datetime | None:
+) -> None:
     """Bring the zone's issue in line with the present situation.
 
-    ``lost`` is True only while the zone relies on awning wind protection AND no
-    configured source delivers a usable measurement.  Returns the moment the
-    current loss began (None when there is none); the caller keeps it in memory.
-    An issue that already exists (an entry reload) is kept without a new delay.
-    Never raises: a Repairs problem must not disturb the evaluation."""
-    try:
-        from homeassistant.helpers import issue_registry as ir
+    ``lost_since`` is the moment the current complete loss began, None when there
+    is no loss (or the zone does not rely on a measurement).  An ACTIVE issue of
+    this Home Assistant run (an entry reload) is kept without a new delay; a
+    restored inactive stub is not.  Errors propagate: the caller isolates the
+    whole visibility step from the evaluation."""
+    from homeassistant.helpers import issue_registry as ir
 
-        issue_id = wind_issue_id(entry_id)
-        existing = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
-        if not lost:
-            if existing is not None:
-                ir.async_delete_issue(hass, DOMAIN, issue_id)
-            return None
-        since = lost_since or now
-        if existing is not None or (now - since).total_seconds() >= WIND_LOSS_ISSUE_DELAY_S:
-            ir.async_create_issue(
-                hass, DOMAIN, issue_id,
-                is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
-                translation_key=KEY_WIND_UNAVAILABLE,
-                translation_placeholders={"zone": zone_name, "entities": ", ".join(entities)},
-            )
-        return since
-    except Exception:
-        _LOGGER.warning("SmartShading: could not update the wind measurement repair", exc_info=True)
-        return lost_since
+    issue_id = wind_issue_id(entry_id)
+    existing = ir.async_get(hass).async_get_issue(DOMAIN, issue_id)
+    if lost_since is None:
+        if existing is not None:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    still_open = existing is not None and existing.active
+    if still_open or (now - lost_since).total_seconds() >= WIND_LOSS_ISSUE_DELAY_S:
+        ir.async_create_issue(
+            hass, DOMAIN, issue_id,
+            is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+            translation_key=KEY_WIND_UNAVAILABLE,
+            translation_placeholders={"zone": zone_name, "entities": ", ".join(entities)},
+        )
 
 
 def async_remove_wind_availability_issue(hass: "HomeAssistant", entry_id: str) -> None:

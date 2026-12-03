@@ -9,13 +9,16 @@ Run with the real-HA suite::
 from __future__ import annotations
 
 import importlib
+import logging
 from datetime import timedelta
 
 import pytest
 from freezegun import freeze_time
-from homeassistant.config_entries import ConfigEntryDisabler
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant_custom_component.common import flush_store
 
+from custom_components.smartshading import coordinator as coordinator_module
 from custom_components.smartshading.const import DOMAIN
 
 _wu = importlib.import_module("test_real_ha_wind_units")
@@ -326,16 +329,179 @@ async def test_an_open_issue_shows_the_present_zone_right_after_a_reload(hass) -
         assert _issue(hass).translation_placeholders["zone"] == "Terrace"      # no new delay needed
 
 
-async def test_after_a_restart_the_loss_must_last_again_before_it_is_reported(hass) -> None:
+async def _restart_issue_registry(hass, hass_storage) -> None:
+    """What a Home Assistant restart does to the issue registry: save, then load.
+
+    The registry's own storage code runs; nothing is deleted or faked."""
+    registry = ir.async_get(hass)
+    await flush_store(registry._store)
+    saved = [i for i in hass_storage["repairs.issue_registry"]["data"]["issues"]
+             if i["issue_id"].startswith(_PREFIX)]
+    assert saved and all(i["is_persistent"] is False for i in saved)
+    assert all("translation_key" not in i for i in saved)
+    await registry._async_load()
+
+
+async def _restarted_with_open_issue(hass, hass_storage, frozen, *, dismiss=False):
+    rec, entry = await _lost_and_reported(hass, frozen)
+    if dismiss:
+        ir.async_ignore_issue(hass, DOMAIN, _PREFIX + "a", True)
+    before = _issue(hass)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await _restart_issue_registry(hass, hass_storage)
+    stub = _issue(hass)
+    assert stub is not None and stub.active is False and stub.translation_key is None
+    assert await hass.config_entries.async_setup(entry.entry_id)      # 11:00 min: HA is back
+    await hass.async_block_till_done()
+    return rec, entry, before
+
+
+@pytest.mark.parametrize("dismiss", [False, True])
+async def test_a_restored_inactive_issue_does_not_skip_the_delay(hass, hass_storage, dismiss) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry, before = await _restarted_with_open_issue(hass, hass_storage, frozen, dismiss=dismiss)
+        start = timedelta(minutes=11)
+        for waited in (0, 1, 300, 599.999):
+            frozen.move_to(_NOON + start + timedelta(seconds=waited))
+            await _refresh(hass, entry)
+            stub = _issue(hass)
+            assert stub is not None, waited                       # the stub is not thrown away ...
+            assert stub.active is False, waited                   # ... and not open either
+            assert stub.dismissed_version == before.dismissed_version
+        frozen.move_to(_NOON + start + timedelta(seconds=600))
+        await _refresh(hass, entry)
+        issue = _issue(hass)
+    assert issue.active is True and issue.translation_key == "wind_measurement_unavailable"
+    assert issue.created == before.created                        # same issue identity
+    assert issue.dismissed_version == before.dismissed_version
+    assert (issue.dismissed_version is not None) is dismiss
+    assert _wind_issues(hass) == [_PREFIX + "a"]
+
+
+async def test_a_source_that_recovers_after_a_restart_removes_the_stub(hass, hass_storage) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry, _ = await _restarted_with_open_issue(hass, hass_storage, frozen)
+        frozen.move_to(_NOON + timedelta(minutes=13))
+        await _sensor(hass, 3)                                    # the state change alone
+        assert _wind_issues(hass) == []
+        await _sensor(hass, "unavailable", None)                  # a new loss waits in full
+        await _at(hass, frozen, 22, entry)
+        assert _wind_issues(hass) == []
+        await _at(hass, frozen, 23, entry)
+        assert _issue(hass).active is True
+
+
+async def test_a_dismissed_issue_stays_dismissed_over_cycles_and_a_reload(hass) -> None:
     with freeze_time(_NOON, real_asyncio=True) as frozen:
         _, entry = await _lost_and_reported(hass, frozen)
-        assert await hass.config_entries.async_unload(entry.entry_id)
-        ir.async_delete_issue(hass, DOMAIN, _PREFIX + "a")       # a non-persistent issue ends with HA
-        assert await hass.config_entries.async_setup(entry.entry_id)
+        ir.async_ignore_issue(hass, DOMAIN, _PREFIX + "a", True)
+        dismissed = _issue(hass).dismissed_version
+        for minutes in (16, 40):
+            await _at(hass, frozen, minutes, entry)
+        assert await hass.config_entries.async_reload(entry.entry_id)
         await hass.async_block_till_done()
-        assert _wind_issues(hass) == []                          # entities may still be starting
-        await _at(hass, frozen, 23, entry)
-        assert _issue(hass) is not None
+        issue = _issue(hass)
+    assert issue.active is True and issue.dismissed_version == dismissed is not None
+
+
+# ---------------------------------------------------------------------------
+# The exact boundary of the delay
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("waited, reported", [
+    (599.0, False), (599.999, False), (600.0, True), (600.001, True), (620.0, True),
+])
+async def test_the_issue_is_due_at_exactly_600_seconds(hass, waited, reported) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        entry = _entry("a")
+        await _start(hass, rec, entry)
+        await _sensor(hass, "unavailable", None)                  # the loss begins at 12:00:00
+        assert entry.runtime_data.coordinator._wind_lost_since == _NOON
+        frozen.move_to(_NOON + timedelta(seconds=waited))
+        await _refresh(hass, entry)
+        assert (_issue(hass) is not None) is reported
+
+
+# ---------------------------------------------------------------------------
+# A failing visibility step never touches evaluation or safety
+# ---------------------------------------------------------------------------
+
+def _boom(*args, **kwargs):
+    raise RuntimeError("visibility broken")
+
+
+async def _storm_without_wind_values(hass) -> None:
+    """A complete loss of measurements while the weather condition demands storm safety."""
+    await _sensor(hass, "unavailable", None)
+    await _weather(hass, speed=None, gust=None, state="lightning")
+
+
+@pytest.mark.parametrize("broken", ["relevance", "create", "whole_step"])
+async def test_a_failing_visibility_step_never_blocks_storm_safety(
+        hass, monkeypatch, caplog, broken) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        await _weather(hass, speed=2, gust=3)
+        entry = _entry("a", weather_entity_id=_WEATHER)
+        await _start(hass, rec, entry)
+        coordinator = entry.runtime_data.coordinator
+        if broken == "relevance":
+            monkeypatch.setattr(coordinator, "_relies_on_wind_measurement", _boom)
+        elif broken == "create":
+            monkeypatch.setattr(ir, "async_create_issue", _boom)
+        else:
+            monkeypatch.setattr(coordinator_module, "async_sync_wind_availability_issue", _boom)
+        changes = coordinator._wind_listener_stats["band_changes"]
+        with caplog.at_level(logging.DEBUG, logger=coordinator_module.__name__):
+            await _storm_without_wind_values(hass)                # listener path, no manual refresh
+            assert _retracted(rec)
+            assert coordinator._wind_listener_stats["band_changes"] > changes
+            for minutes in (11, 20):
+                await _at(hass, frozen, minutes, entry)           # cycle path
+                assert coordinator.last_update_success is True
+                assert _diag(entry).storm_hold_active is True
+        warnings = [r for r in caplog.records
+                    if r.levelno == logging.WARNING and "wind measurement repair" in r.getMessage()]
+    assert len(warnings) == 1 and warnings[0].exc_info             # said once, with the traceback
+
+
+async def test_a_failing_update_of_an_open_issue_never_blocks_the_cycle(hass, monkeypatch) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _lost_and_reported(hass, frozen)
+        monkeypatch.setattr(ir, "async_create_issue", _boom)
+        await _at(hass, frozen, 20, entry)
+        assert entry.runtime_data.coordinator.last_update_success is True
+        await _sensor(hass, 16)
+        assert _retracted(rec)
+
+
+async def test_a_failing_delete_never_blocks_safety_and_forgets_the_old_loss(hass, monkeypatch) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _lost_and_reported(hass, frozen)
+        coordinator = entry.runtime_data.coordinator
+        with monkeypatch.context() as patch:
+            patch.setattr(ir, "async_delete_issue", _boom)
+            await _sensor(hass, 16)                               # recovery with strong wind
+            assert _retracted(rec)
+            assert coordinator._wind_lost_since is None
+            await _at(hass, frozen, 12, entry)
+            assert coordinator.last_update_success is True
+        await _sensor(hass, 3)                                    # works again: the issue goes
+        assert _wind_issues(hass) == []
+        assert coordinator._wind_visibility_failing is False
+
+
+async def test_a_zone_loads_even_if_the_visibility_step_fails_during_setup(hass, monkeypatch) -> None:
+    monkeypatch.setattr(coordinator_module, "async_sync_wind_availability_issue", _boom)
+    with freeze_time(_NOON, real_asyncio=True):
+        rec = await _prepare(hass)
+        entry = _entry("a")
+        await _start(hass, rec, entry)                            # first refresh and listener catch-up
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data.coordinator._unsub_wind_listener is not None
+        await _sensor(hass, 16)
+        assert _retracted(rec)
 
 
 async def test_disabling_the_zone_removes_the_issue(hass) -> None:
@@ -352,6 +518,40 @@ async def test_removing_the_zone_removes_the_issue(hass) -> None:
         await hass.config_entries.async_remove(entry.entry_id)
         await hass.async_block_till_done()
     assert _wind_issues(hass) == []
+
+
+async def _lost_reported_then_setup_fails(hass, frozen, monkeypatch):
+    _, entry = await _lost_and_reported(hass, frozen)
+
+    async def _fail(*args, **kwargs):
+        raise RuntimeError("setup broken")
+
+    monkeypatch.setattr(
+        coordinator_module.SmartShadingCoordinator, "async_config_entry_first_refresh", _fail)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.SETUP_ERROR
+    return entry
+
+
+async def test_removing_a_zone_whose_setup_failed_removes_the_issue(hass, monkeypatch) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        entry = await _lost_reported_then_setup_fails(hass, frozen, monkeypatch)
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+    assert _wind_issues(hass) == []
+
+
+async def test_known_limit_disabling_a_zone_that_is_not_loaded_leaves_the_issue_until_restart(
+        hass, hass_storage, monkeypatch) -> None:
+    # Home Assistant calls no integration hook when it disables an entry that is not loaded.
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        entry = await _lost_reported_then_setup_fails(hass, frozen, monkeypatch)
+        await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
+        await hass.async_block_till_done()
+        assert _issue(hass) is not None and _issue(hass).active is True
+        await _restart_issue_registry(hass, hass_storage)
+        assert _issue(hass).active is False                        # no longer shown
 
 
 # ---------------------------------------------------------------------------

@@ -160,7 +160,7 @@ async def test_a_weather_unit_that_is_missing_or_unsupported_is_never_read_as_ms
 
 
 @pytest.mark.parametrize("value, expected", [
-    ("nan", "invalid_value"), ("inf", "invalid_value"), (-5, "invalid_value"), ("abc", "missing"),
+    ("nan", "invalid_value"), ("inf", "invalid_value"), (-5, "invalid_value"), ("abc", "invalid_value"),
     ("unknown", "missing"), ("unavailable", "missing"),
 ])
 async def test_an_invalid_weather_number_is_not_a_measurement(hass, value, expected) -> None:

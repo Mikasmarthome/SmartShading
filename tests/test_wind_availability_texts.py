@@ -1,0 +1,55 @@
+"""Texts and source boundaries of the wind measurement repair.
+
+The behaviour with a real issue registry is in
+tests/real_ha/test_real_ha_wind_availability.py.
+"""
+from __future__ import annotations
+
+import ast
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent / "custom_components" / "smartshading"
+TEXT_FILES = [ROOT / "strings.json", *sorted((ROOT / "translations").glob("*.json"))]
+RUNTIME = (ROOT / "wind_availability_runtime.py").read_text(encoding="utf-8")
+KEY = "wind_measurement_unavailable"
+
+
+def test_there_are_25_text_files() -> None:
+    assert len(TEXT_FILES) == 25
+
+
+@pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)
+def test_every_language_has_the_issue_with_its_placeholders(path) -> None:
+    issue = json.loads(path.read_text(encoding="utf-8"))["issues"][KEY]
+    assert issue["title"].strip() and "{" not in issue["title"]
+    assert issue["description"].count("{zone}") == 1
+    assert issue["description"].count("{entities}") == 1
+    assert issue["description"].replace("{zone}", "").replace("{entities}", "").count("{") == 0
+    assert "SmartShading" in issue["description"]
+
+
+@pytest.mark.parametrize("path", TEXT_FILES[1:], ids=lambda p: p.name)
+def test_no_language_is_left_in_english(path) -> None:
+    english = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))["issues"][KEY]["description"]
+    text = json.loads(path.read_text(encoding="utf-8"))["issues"][KEY]["description"]
+    assert (text == english) is (path.stem == "en")
+
+
+def test_the_english_text_makes_no_safety_promise() -> None:
+    text = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))["issues"][KEY]["description"]
+    assert "cannot guarantee the safety of your hardware" in text
+    assert "should not be your only wind protection" in text
+    assert "strong wind may not retract them" in text
+    assert "kept until a measurement returns" in text
+
+
+def test_the_repair_takes_no_part_in_decisions_holds_or_dispatch() -> None:
+    imported = {
+        node.module or "" for node in ast.walk(ast.parse(RUNTIME)) if isinstance(node, ast.ImportFrom)
+    }
+    assert imported <= {"__future__", "datetime", "typing", "const", "homeassistant.helpers",
+                        "homeassistant.core"}
+    assert "is_persistent=False" in RUNTIME and "Store(" not in RUNTIME

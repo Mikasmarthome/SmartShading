@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Mesura del vent no disponible",
+      "description": "SmartShading fa uns quants minuts que no té cap mesura de vent utilitzable per a la zona {zone} (comprovades: {entities}). Mentre duri, el llindar de vent no es pot aplicar als tendals d'aquesta zona i un vent fort potser no els recull. Una protecció contra el vent ja activa es manté fins que torni una mesura. Comproveu que aquestes entitats estiguin disponibles i indiquin una unitat de vent admesa. Aquest avís es tanca sol quan torna un valor utilitzable. SmartShading no pot garantir la seguretat de l'equipament i no hauria de ser l'única protecció contra el vent."
+    },
     "duplicate_cover_conflict": {
       "title": "Coberta assignada més d'una vegada",
       "description": "La coberta {cover} està assignada a diverses finestres de SmartShading amb configuracions diferents: {locations}. Fins que no es corregeixi, SmartShading no la mou automàticament. Només es manté activa la protecció contra pluja, vent i tempesta, enviada des d'una única finestra. Per corregir-ho, deixeu la coberta en una sola finestra a les opcions de SmartShading, traieu-la de les altres i torneu a carregar les entrades de SmartShading afectades."

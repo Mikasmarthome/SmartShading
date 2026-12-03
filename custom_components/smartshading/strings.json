@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Wind measurement unavailable",
+      "description": "SmartShading has had no usable wind measurement for the zone {zone} for several minutes (checked: {entities}). While this lasts, the wind threshold cannot be applied to the awnings of this zone, so strong wind may not retract them. An existing wind protection state is kept until a measurement returns. Please check that these entities are available and report a supported wind unit. This notice closes by itself once a usable value is back. SmartShading cannot guarantee the safety of your hardware and should not be your only wind protection."
+    },
     "duplicate_cover_conflict": {
       "title": "Cover assigned more than once",
       "description": "The cover {cover} is assigned to several SmartShading windows with different settings: {locations}. Until this is fixed, SmartShading does not move it automatically. Only rain, wind and storm protection stays active, sent from a single window. To fix it, keep the cover in only one window in the SmartShading options, remove it from the others, then reload the affected SmartShading entries."

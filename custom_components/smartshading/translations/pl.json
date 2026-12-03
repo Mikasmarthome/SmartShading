@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Brak pomiaru wiatru",
+      "description": "SmartShading od kilku minut nie ma użytecznego pomiaru wiatru dla strefy {zone} (sprawdzone: {entities}). Dopóki to trwa, próg wiatru nie może być stosowany do markiz w tej strefie i silny wiatr może ich nie zwinąć. Aktywna już ochrona przed wiatrem pozostaje do powrotu pomiaru. Sprawdź, czy te encje są dostępne i podają obsługiwaną jednostkę wiatru. Powiadomienie zamknie się samo, gdy wróci użyteczna wartość. SmartShading nie może zagwarantować bezpieczeństwa urządzeń i nie powinien być jedyną ochroną przed wiatrem."
+    },
     "duplicate_cover_conflict": {
       "title": "Osłona przypisana więcej niż raz",
       "description": "Osłona {cover} jest przypisana do kilku okien SmartShading o różnych ustawieniach: {locations}. Dopóki nie zostanie to naprawione, SmartShading nie porusza jej automatycznie. Aktywna pozostaje tylko ochrona przed deszczem, wiatrem i burzą, wysyłana z jednego okna. Aby to naprawić, pozostaw osłonę tylko w jednym oknie w opcjach SmartShading, usuń ją z pozostałych, a następnie przeładuj dotknięte wpisy SmartShading."

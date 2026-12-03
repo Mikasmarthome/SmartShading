@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "A szélmérés nem elérhető",
+      "description": "A SmartShading percek óta nem kap használható szélmérést a(z) {zone} zónához (ellenőrizve: {entities}). Amíg ez tart, a szélhatár nem alkalmazható a zóna napellenzőire, így az erős szél esetleg nem húzza be őket. A már aktív szélvédelem megmarad, amíg újra nincs mérés. Ellenőrizze, hogy ezek az entitások elérhetők-e, és támogatott szél-mértékegységet jeleznek-e. Az értesítés magától bezárul, amint ismét van használható érték. A SmartShading nem tudja garantálni a berendezés biztonságát, és ne ez legyen az egyetlen szélvédelem."
+    },
     "duplicate_cover_conflict": {
       "title": "Az árnyékoló többször van hozzárendelve",
       "description": "A(z) {cover} árnyékoló több SmartShading ablakhoz van hozzárendelve eltérő beállításokkal: {locations}. A javításig a SmartShading nem mozgatja automatikusan. Csak az eső-, szél- és viharvédelem marad aktív, egyetlen ablakból küldve. A javításhoz tartsa meg az árnyékolót csak egy ablakban a SmartShading beállításaiban, távolítsa el a többiből, majd töltse újra az érintett SmartShading bejegyzéseket."

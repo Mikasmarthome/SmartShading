@@ -146,6 +146,10 @@ Safety conditions take priority over normal automatic shading decisions:
   value, an active wind or storm latch is kept until it delivers again and the release period has passed.
   Weather entities that report km/h are now compared in m/s, so wind protection starts at the real
   threshold instead of earlier.
+- If no configured wind source delivers a usable value for about ten minutes, a zone with Active Control that
+  moves awnings on wind protection raises a notice under Home Assistant's **Repairs**. It closes by itself when
+  a usable value returns. The notice is information only: it moves nothing and cannot guarantee the safety of
+  the hardware.
 - A temporarily unavailable sensor does not release a safety state that is already active.
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while

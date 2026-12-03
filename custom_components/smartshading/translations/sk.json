@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Meranie vetra nie je dostupné",
+      "description": "SmartShading už niekoľko minút nemá pre zónu {zone} použiteľné meranie vetra (kontrolované: {entities}). Kým to trvá, hranicu vetra nemožno uplatniť na markízy v tejto zóne a silný vietor ich preto nemusí zatiahnuť. Už aktívna ochrana pred vetrom zostane, kým sa meranie nevráti. Skontrolujte, či sú tieto entity dostupné a uvádzajú podporovanú jednotku vetra. Upozornenie sa samo zatvorí, keď bude opäť dostupná použiteľná hodnota. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
+    },
     "duplicate_cover_conflict": {
       "title": "Zakrytie priradené viackrát",
       "description": "Zakrytie {cover} je priradené viacerým oknám SmartShading s rôznym nastavením: {locations}. Kým sa to neopraví, SmartShading ho automaticky nepohybuje. Aktívna zostáva iba ochrana pred dažďom, vetrom a búrkou, odosielaná z jediného okna. Oprava: ponechajte zakrytie iba v jednom okne v možnostiach SmartShading, odstráňte ho z ostatných a potom znova načítajte dotknuté položky SmartShading."

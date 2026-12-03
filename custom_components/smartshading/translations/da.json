@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Vindmåling ikke tilgængelig",
+      "description": "SmartShading har i flere minutter ikke haft en brugbar vindmåling for zonen {zone} (kontrolleret: {entities}). Så længe det varer, kan vindgrænsen ikke anvendes på zonens markiser, og kraftig vind kører dem måske ikke ind. En allerede aktiv vindbeskyttelse bevares, indtil der igen er en måling. Kontrollér, at disse entiteter er tilgængelige og angiver en understøttet vindenhed. Meddelelsen lukker af sig selv, når der igen er en brugbar værdi. SmartShading kan ikke garantere dit udstyrs sikkerhed og bør ikke være den eneste vindbeskyttelse."
+    },
     "duplicate_cover_conflict": {
       "title": "Dæksel tildelt mere end én gang",
       "description": "Dækslet {cover} er tildelt flere SmartShading-vinduer med forskellige indstillinger: {locations}. Indtil det er rettet, flytter SmartShading det ikke automatisk. Kun beskyttelsen mod regn, vind og storm forbliver aktiv og sendes fra ét vindue. Ret det ved kun at beholde dækslet i ét vindue i SmartShading-indstillingerne, fjerne det fra de andre og derefter genindlæse de berørte SmartShading-poster."

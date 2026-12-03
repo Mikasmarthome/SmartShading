@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "Meritev vetra ni na voljo",
+      "description": "SmartShading že nekaj minut nima uporabne meritve vetra za cono {zone} (preverjeno: {entities}). Dokler to traja, praga vetra ni mogoče uporabiti za markize v tej coni in močan veter jih morda ne bo uvlekel. Že dejavna zaščita pred vetrom ostane, dokler se meritev ne vrne. Preverite, ali so te entitete na voljo in sporočajo podprto enoto vetra. Obvestilo se zapre samo, ko je spet na voljo uporabna vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in naj ne bo edina zaščita pred vetrom."
+    },
     "duplicate_cover_conflict": {
       "title": "Senčilo dodeljeno večkrat",
       "description": "Senčilo {cover} je dodeljeno več oknom SmartShading z različnimi nastavitvami: {locations}. Dokler to ni odpravljeno, ga SmartShading ne premika samodejno. Aktivna ostane samo zaščita pred dežjem, vetrom in neurjem, ki jo pošilja eno okno. Za odpravo obdržite senčilo samo v enem oknu v možnostih SmartShading, odstranite ga iz drugih in nato znova naložite prizadete vnose SmartShading."

@@ -120,6 +120,7 @@ from .engines.observability_evaluator import (
 from .engines.sun_engine import SunEngine, SunPosition
 from .engines.weather_engine import (
     DEFAULT_STORM_WIND_THRESHOLD_MS,
+    WIND_INVALID_VALUE,
     WIND_MEASURED,
     WIND_MISSING,
     WIND_NOT_CONFIGURED,
@@ -130,6 +131,7 @@ from .engines.weather_engine import (
     effective_wind_ms,
 )
 from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
+from .wind_availability_runtime import async_sync_wind_availability_issue
 from .models.comfort import ComfortConfig
 from .models.config import ConfigResolver, GlobalDefaults, ShadePositionDefaults
 from .models.cover_group import CoverGroup, CoverHardwareType, default_hardware_settings
@@ -1754,6 +1756,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_wind_crossed = 0  # distinct window thresholds the wind is at or above
         self._last_wind_effective_ms: float | None = None
         self._last_wind_sources: dict[str, str] = {}
+        # In memory only: since when no wind source has delivered a usable value.
+        self._wind_lost_since: datetime | None = None
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
             "plan_invalidations": 0, "last_band": None, "last_trigger": None,
@@ -3326,6 +3330,42 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if unsub is not None:
             unsub()
 
+    def _relies_on_wind_measurement(self) -> bool:
+        """Does this zone move at least one cover on the awning wind rule?
+
+        A window counts when wind protection applies to it, the zone's Active
+        Control is on, and the window may send Safety commands to one of its
+        covers.  So a cover assigned several times is reported by its one
+        sender only, and a quarantined cover (reported by its own repair) not
+        at all."""
+        for window in self.windows.values():
+            if not self._window_wind_enabled(window) or window.zone_id not in self.zones:
+                continue
+            if not self.effective_zone_execution(window.zone_id).active_control_enabled:
+                continue
+            if self._dispatchable_cover_ids(window, True):
+                return True
+        return False
+
+    def _sync_wind_availability(self, weather_inputs: Any) -> None:
+        """Make a complete loss of wind measurements visible (Repairs only)."""
+        entities: list[str] = []
+        for candidate in (self._wind_speed_sensor_id, self._wind_gust_sensor_id,
+                          self._weather_entity_id):
+            if candidate is not None and candidate not in entities:
+                entities.append(candidate)
+        lost = (
+            bool(entities)
+            and weather_inputs.wind_speed is None
+            and weather_inputs.wind_gust is None
+            and self._relies_on_wind_measurement()
+        )
+        self._wind_lost_since = async_sync_wind_availability_issue(
+            self.hass, self.config_entry.entry_id,
+            zone_name=self.config_entry.title, entities=entities,
+            lost=lost, lost_since=self._wind_lost_since, now=dt_util.utcnow(),
+        )
+
     def _wind_band_of_inputs(self, weather_inputs: Any) -> tuple[WindBand, float | None]:
         return classify_wind_band(
             wind_speed_ms=weather_inputs.wind_speed,
@@ -3398,6 +3438,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             _inputs = self._read_weather_inputs()
             new_band, effective = self._wind_band_of_inputs(_inputs)
             self._last_wind_sources = dict(_inputs.wind_source_status)
+            # On every state change, so a returning measurement closes the
+            # repair at once (clear <-> unknown requests no refresh).
+            self._sync_wind_availability(_inputs)
             old_band = self._last_wind_band
             self._last_wind_effective_ms = effective
             stats["last_band"] = new_band.value
@@ -4347,7 +4390,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             raw, unit = state.attributes.get(attribute), state.attributes.get("wind_speed_unit")
         value = WeatherEngine.parse_numeric_state(raw)
         if value is None:
-            return None, WIND_MISSING
+            text = "" if raw is None else str(raw).strip().lower()
+            if text in ("", "unknown", "unavailable", "none"):
+                return None, WIND_MISSING
+            return None, WIND_INVALID_VALUE
         return WeatherEngine.normalize_wind_speed_ms(value, unit, implicit_ms=dedicated)
 
     def _read_weather_inputs(self) -> _WeatherInputs:
@@ -4822,6 +4868,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_wind_band, self._last_wind_effective_ms = self._wind_band_of_inputs(
             weather_inputs)
         self._last_wind_sources = dict(weather_inputs.wind_source_status)
+        self._sync_wind_availability(weather_inputs)
         self._last_wind_crossed = self._wind_thresholds_crossed(self._last_wind_effective_ms)
 
         # Comfort Engine round (2026-06-17): read indoor temperature once per

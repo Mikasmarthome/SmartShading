@@ -899,6 +899,10 @@
     }
   },
   "issues": {
+    "wind_measurement_unavailable": {
+      "title": "无法获取风速测量值",
+      "description": "SmartShading 已有数分钟无法为区域 {zone} 获取可用的风速测量值（已检查：{entities}）。在此期间，风速阈值无法应用于该区域的遮阳篷，强风时它们可能不会收回。已经启用的防风状态会保持到测量值恢复为止。请检查这些实体是否可用，并报告受支持的风速单位。一旦恢复可用的数值，本提示会自动关闭。SmartShading 无法保证您设备的安全，不应作为唯一的防风措施。"
+    },
     "duplicate_cover_conflict": {
       "title": "遮阳设备被重复分配",
       "description": "遮阳设备 {cover} 被分配给多个设置不同的 SmartShading 窗口：{locations}。在问题解决之前，SmartShading 不会自动移动它。仅保留防雨、防风和防暴风保护，并由单个窗口发送。解决方法：在 SmartShading 选项中只在一个窗口保留该遮阳设备，从其他窗口移除，然后重新加载受影响的 SmartShading 条目。"

@@ -69,6 +69,7 @@ from .engines.learning_persistence import (
     LEARNING_STORE_VERSION,
 )
 from .models.behavior_config import resolve_wind_threshold_ms
+from .wind_availability_runtime import async_remove_wind_availability_issue
 from .models.forecast_store import ForecastLearningStore
 from .services import (
     async_setup_services,
@@ -317,6 +318,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: SmartShadingConfigEntry
         await coordinator.async_flush_safety_holds()
     unloaded = await hass.config_entries.async_unload_platforms(entry, ZONE_PLATFORMS)
     if unloaded:
+        # A reload keeps an open wind repair (the new coordinator closes or
+        # confirms it); a disabled zone no longer protects anything.
+        if entry.disabled_by is not None:
+            async_remove_wind_availability_issue(hass, entry.entry_id)
         async_unload_services_if_no_zone_entries_remain(hass, entry.entry_id)
         async_teardown_cover_rename_listener(hass, entry.entry_id)
     return unloaded
@@ -338,6 +343,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SmartShadingConfigEntry
     # A4: recompute cover ownership without the entry being removed so the
     # remaining owner becomes unique and its repair issue closes.
     async_sync_cover_ownership(hass, exclude_entry_id=entry.entry_id)
+    async_remove_wind_availability_issue(hass, entry.entry_id)
 
     try:
         from homeassistant.helpers.storage import Store  # lazy HA import

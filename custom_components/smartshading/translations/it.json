@@ -903,6 +903,10 @@
       "title": "Misura del vento non disponibile",
       "description": "Da diversi minuti SmartShading non ha una misura del vento utilizzabile per la zona {zone} (controllate: {entities}). Finché dura, la soglia del vento non può essere applicata alle tende da sole di questa zona e un vento forte potrebbe non farle ritirare. Una protezione dal vento già attiva viene mantenuta finché non torna una misura. Verificare che queste entità siano disponibili e indichino un'unità del vento supportata. L'avviso si chiude da solo quando torna un valore utilizzabile. SmartShading non può garantire la sicurezza dell'impianto e non dovrebbe essere l'unica protezione dal vento."
     },
+    "wind_source_missing": {
+      "title": "Nessuna fonte del vento configurata",
+      "description": "La zona {zone} muove tende da sole con protezione dal vento con il controllo attivo, ma non è configurato né un sensore del vento né un'entità meteo. SmartShading non può quindi rilevare vento forte o tempeste per questa zona e non ritirerà queste tende per questo motivo. Configura un sensore del vento o un'entità meteo nelle impostazioni meteo della zona. Questo avviso si chiude da solo quando una fonte è configurata. SmartShading non può garantire la sicurezza dei tuoi dispositivi e non deve essere la tua unica protezione dal vento."
+    },
     "duplicate_cover_conflict": {
       "title": "Copertura assegnata più volte",
       "description": "La copertura {cover} è assegnata a più finestre SmartShading con impostazioni diverse: {locations}. Finché non viene corretto, SmartShading non la muove automaticamente. Resta attiva solo la protezione da pioggia, vento e tempesta, inviata da un'unica finestra. Per correggere, mantenere la copertura in una sola finestra nelle opzioni di SmartShading, rimuoverla dalle altre e ricaricare le voci SmartShading interessate."

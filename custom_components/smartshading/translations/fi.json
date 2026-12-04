@@ -903,6 +903,10 @@
       "title": "Tuulimittaus ei ole saatavilla",
       "description": "SmartShadingilla ei ole ollut useaan minuuttiin käyttökelpoista tuulimittausta vyöhykkeelle {zone} (tarkistettu: {entities}). Niin kauan kuin tämä jatkuu, tuulirajaa ei voida soveltaa tämän vyöhykkeen markiiseihin, eikä kova tuuli välttämättä vedä niitä sisään. Jo aktiivinen tuulisuojaus säilyy, kunnes mittaus palaa. Tarkista, että nämä entiteetit ovat saatavilla ja ilmoittavat tuetun tuulen yksikön. Ilmoitus sulkeutuu itsestään, kun käyttökelpoinen arvo palaa. SmartShading ei voi taata laitteistosi turvallisuutta, eikä sen pidä olla ainoa tuulisuojasi."
     },
+    "wind_source_missing": {
+      "title": "Tuulen lähdettä ei ole määritetty",
+      "description": "Vyöhyke {zone} ohjaa tuulisuojattuja markiiseja aktiivisen ohjauksen alaisena, mutta tuulianturia tai sääentiteettiä ei ole määritetty. SmartShading ei siksi voi havaita tämän vyöhykkeen kovaa tuulta tai myrskyä eikä vedä markiiseja sisään niiden vuoksi. Määritä tuulianturi tai sääentiteetti vyöhykkeen sääasetuksissa. Ilmoitus sulkeutuu itsestään, kun lähde on määritetty. SmartShading ei voi taata laitteistosi turvallisuutta, eikä sen pidä olla ainoa tuulisuojasi."
+    },
     "duplicate_cover_conflict": {
       "title": "Peite liitetty useammin kuin kerran",
       "description": "Peite {cover} on liitetty useaan SmartShading-ikkunaan eri asetuksilla: {locations}. Kunnes tämä on korjattu, SmartShading ei liikuta sitä automaattisesti. Vain sade-, tuuli- ja myrskysuojaus pysyy aktiivisena, ja se lähetetään yhdestä ikkunasta. Korjaa pitämällä peite vain yhdessä ikkunassa SmartShading-asetuksissa, poistamalla se muista ja lataamalla sitten asianomaiset SmartShading-kohteet uudelleen."

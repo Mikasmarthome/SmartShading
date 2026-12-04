@@ -903,6 +903,10 @@
       "title": "Vindmåling ikke tilgjengelig",
       "description": "SmartShading har i flere minutter ikke hatt en brukbar vindmåling for sonen {zone} (kontrollert: {entities}). Så lenge dette varer, kan vindgrensen ikke brukes på markisene i sonen, og sterk vind kjører dem kanskje ikke inn. En allerede aktiv vindbeskyttelse beholdes til det kommer en måling igjen. Kontroller at disse entitetene er tilgjengelige og oppgir en støttet vindenhet. Meldingen lukkes av seg selv når en brukbar verdi er tilbake. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være den eneste vindbeskyttelsen."
     },
+    "wind_source_missing": {
+      "title": "Ingen vindkilde konfigurert",
+      "description": "Sonen {zone} styrer markiser med vindbeskyttelse under aktiv styring, men verken en vindsensor eller en værentitet er konfigurert. SmartShading kan derfor ikke oppdage sterk vind eller storm for denne sonen og vil ikke kjøre inn markisene av den grunn. Konfigurer en vindsensor eller en værentitet i værinnstillingene for sonen. Varselet lukkes av seg selv når en kilde er konfigurert. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være din eneste vindbeskyttelse."
+    },
     "duplicate_cover_conflict": {
       "title": "Dekke tilordnet mer enn én gang",
       "description": "Dekket {cover} er tilordnet flere SmartShading-vinduer med ulike innstillinger: {locations}. Inntil dette er rettet, flytter ikke SmartShading det automatisk. Bare beskyttelsen mot regn, vind og storm forblir aktiv og sendes fra ett enkelt vindu. Rett det ved å beholde dekket i bare ett vindu i SmartShading-alternativene, fjerne det fra de andre og deretter laste inn de berørte SmartShading-oppføringene på nytt."

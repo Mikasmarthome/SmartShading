@@ -903,6 +903,10 @@
       "title": "Rüzgâr ölçümü kullanılamıyor",
       "description": "SmartShading birkaç dakikadır {zone} bölgesi için kullanılabilir bir rüzgâr ölçümü alamıyor (denetlenen: {entities}). Bu sürdükçe rüzgâr eşiği bu bölgedeki tentelere uygulanamaz ve kuvvetli rüzgâr onları toplatmayabilir. Zaten etkin olan rüzgâr koruması, ölçüm geri gelene kadar korunur. Bu varlıkların kullanılabilir olduğunu ve desteklenen bir rüzgâr birimi bildirdiğini denetleyin. Kullanılabilir bir değer geri geldiğinde bu bildirim kendiliğinden kapanır. SmartShading donanımınızın güvenliğini garanti edemez ve tek rüzgâr korumanız olmamalıdır."
     },
+    "wind_source_missing": {
+      "title": "Rüzgâr kaynağı yapılandırılmamış",
+      "description": "{zone} bölgesi etkin kontrol altında rüzgâr korumalı tenteleri hareket ettiriyor, ancak ne bir rüzgâr sensörü ne de bir hava durumu varlığı yapılandırılmış. Bu nedenle SmartShading bu bölge için kuvvetli rüzgârı veya fırtınayı algılayamaz ve tenteleri bu sebeple toplamaz. Bölgenin hava durumu ayarlarında bir rüzgâr sensörü veya hava durumu varlığı yapılandırın. Bir kaynak yapılandırıldığında bu bildirim kendiliğinden kapanır. SmartShading donanımınızın güvenliğini garanti edemez ve tek rüzgâr korumanız olmamalıdır."
+    },
     "duplicate_cover_conflict": {
       "title": "Kapak birden fazla kez atanmış",
       "description": "{cover} kapağı farklı ayarlarla birden fazla SmartShading penceresine atanmış: {locations}. Bu düzeltilene kadar SmartShading onu otomatik olarak hareket ettirmez. Yalnızca yağmur, rüzgâr ve fırtına koruması etkin kalır ve tek bir pencereden gönderilir. Düzeltmek için SmartShading seçeneklerinde kapağı yalnızca bir pencerede bırakın, diğerlerinden kaldırın ve ardından etkilenen SmartShading girdilerini yeniden yükleyin."

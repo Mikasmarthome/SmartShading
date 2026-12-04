@@ -903,6 +903,10 @@
       "title": "Mesura del vent no disponible",
       "description": "SmartShading fa uns quants minuts que no té cap mesura de vent utilitzable per a la zona {zone} (comprovades: {entities}). Mentre duri, el llindar de vent no es pot aplicar als tendals d'aquesta zona i un vent fort potser no els recull. Una protecció contra el vent ja activa es manté fins que torni una mesura. Comproveu que aquestes entitats estiguin disponibles i indiquin una unitat de vent admesa. Aquest avís es tanca sol quan torna un valor utilitzable. SmartShading no pot garantir la seguretat de l'equipament i no hauria de ser l'única protecció contra el vent."
     },
+    "wind_source_missing": {
+      "title": "No hi ha cap font de vent configurada",
+      "description": "La zona {zone} mou tendals amb protecció contra el vent amb el control actiu, però no hi ha configurat cap sensor de vent ni cap entitat meteorològica. Per això SmartShading no pot detectar vent fort ni tempestes en aquesta zona i no recollirà aquests tendals per aquest motiu. Configureu un sensor de vent o una entitat meteorològica als ajustos meteorològics de la zona. Aquest avís es tanca sol quan hi hagi una font configurada. SmartShading no pot garantir la seguretat dels vostres equips i no hauria de ser l'única protecció contra el vent."
+    },
     "duplicate_cover_conflict": {
       "title": "Coberta assignada més d'una vegada",
       "description": "La coberta {cover} està assignada a diverses finestres de SmartShading amb configuracions diferents: {locations}. Fins que no es corregeixi, SmartShading no la mou automàticament. Només es manté activa la protecció contra pluja, vent i tempesta, enviada des d'una única finestra. Per corregir-ho, deixeu la coberta en una sola finestra a les opcions de SmartShading, traieu-la de les altres i torneu a carregar les entrades de SmartShading afectades."

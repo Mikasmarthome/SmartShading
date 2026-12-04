@@ -903,6 +903,10 @@
       "title": "Keine Windmessung verfügbar",
       "description": "SmartShading hat für die Zone {zone} seit mehreren Minuten keine verwertbare Windmessung (geprüft: {entities}). Solange das anhält, kann die Windschwelle nicht auf die Markisen dieser Zone angewendet werden, starker Wind fährt sie dann möglicherweise nicht ein. Ein bereits aktiver Windschutz bleibt bestehen, bis wieder eine Messung vorliegt. Bitte prüfe, ob diese Entitäten verfügbar sind und eine unterstützte Windeinheit melden. Der Hinweis schließt sich von selbst, sobald wieder ein verwertbarer Wert vorliegt. SmartShading kann die Sicherheit deiner Anlage nicht garantieren und sollte nicht dein einziger Windschutz sein."
     },
+    "wind_source_missing": {
+      "title": "Keine Windquelle konfiguriert",
+      "description": "Die Zone {zone} bewegt bei aktiver Steuerung Markisen mit Windschutz, es ist jedoch weder ein Windsensor noch eine Wetter-Entität konfiguriert. SmartShading kann für diese Zone daher keinen starken Wind und keinen Sturm erkennen und fährt diese Markisen deswegen nicht ein. Bitte konfiguriere in den Wettereinstellungen der Zone einen Windsensor oder eine Wetter-Entität. Dieser Hinweis schließt sich von selbst, sobald eine Quelle konfiguriert ist. SmartShading kann die Sicherheit deiner Hardware nicht garantieren und sollte nicht dein einziger Windschutz sein."
+    },
     "duplicate_cover_conflict": {
       "title": "Cover mehrfach zugeordnet",
       "description": "Das Cover {cover} ist mehreren SmartShading-Fenstern mit unterschiedlichen Einstellungen zugeordnet: {locations}. Bis das behoben ist, fährt SmartShading es nicht automatisch. Nur der Regen-, Wind- und Sturmschutz bleibt aktiv und wird von genau einem Fenster gesendet. Zur Behebung das Cover in den SmartShading-Optionen nur in einem Fenster belassen, aus den anderen entfernen und danach die betroffenen SmartShading-Einträge neu laden."

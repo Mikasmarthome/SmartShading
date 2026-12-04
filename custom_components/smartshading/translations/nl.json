@@ -903,6 +903,10 @@
       "title": "Geen windmeting beschikbaar",
       "description": "SmartShading heeft voor de zone {zone} al enkele minuten geen bruikbare windmeting (gecontroleerd: {entities}). Zolang dit duurt, kan de winddrempel niet op de zonneschermen van deze zone worden toegepast en trekt harde wind ze mogelijk niet in. Een al actieve windbeveiliging blijft bestaan tot er weer een meting is. Controleer of deze entiteiten beschikbaar zijn en een ondersteunde windeenheid melden. De melding sluit vanzelf zodra er weer een bruikbare waarde is. SmartShading kan de veiligheid van uw installatie niet garanderen en mag niet uw enige windbeveiliging zijn."
     },
+    "wind_source_missing": {
+      "title": "Geen windbron geconfigureerd",
+      "description": "De zone {zone} beweegt zonneschermen met windbeveiliging onder actieve besturing, maar er is geen windsensor en geen weerentiteit geconfigureerd. SmartShading kan daarom voor deze zone geen harde wind of storm herkennen en zal deze zonneschermen om die reden niet intrekken. Configureer een windsensor of een weerentiteit in de weerinstellingen van de zone. Deze melding sluit vanzelf zodra er een bron is geconfigureerd. SmartShading kan de veiligheid van je apparatuur niet garanderen en mag niet je enige windbeveiliging zijn."
+    },
     "duplicate_cover_conflict": {
       "title": "Afdekking meerdere keren toegewezen",
       "description": "De afdekking {cover} is toegewezen aan meerdere SmartShading-ramen met verschillende instellingen: {locations}. Totdat dit is opgelost, beweegt SmartShading haar niet automatisch. Alleen de bescherming tegen regen, wind en storm blijft actief en wordt vanuit één raam verzonden. Los het op door de afdekking in de SmartShading-opties maar in één raam te laten staan, haar uit de andere te verwijderen en daarna de betrokken SmartShading-items opnieuw te laden."

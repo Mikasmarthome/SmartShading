@@ -29,10 +29,15 @@ _weather, _sensor, _weather_entry = _wu._weather, _wu._sensor, _wu._weather_entr
 _refresh, _retracted = _wu._refresh, _wu._retracted
 
 _PREFIX = "wind_measurement_unavailable_"
+_MISSING = "wind_source_missing_"
 
 
 def _issue(hass, entry_id="a"):
     return ir.async_get(hass).async_get_issue(DOMAIN, _PREFIX + entry_id)
+
+
+def _missing(hass, entry_id="a"):
+    return ir.async_get(hass).async_get_issue(DOMAIN, _MISSING + entry_id)
 
 
 def _wind_issues(hass) -> list[str]:
@@ -243,14 +248,136 @@ async def test_active_control_off_removes_the_issue_and_on_restores_it(hass) -> 
         assert _issue(hass) is not None
 
 
-async def test_a_zone_without_any_configured_wind_source_gets_no_issue(hass) -> None:
-    # Nothing was lost: there is no configured measurement to watch.
+# ---------------------------------------------------------------------------
+# No source configured at all
+# ---------------------------------------------------------------------------
+
+async def test_a_zone_without_any_configured_wind_source_is_told_at_once(hass) -> None:
+    changes: list[str] = []
+
+    def _record(event) -> None:
+        if str(event.data.get("issue_id", "")).startswith(_MISSING):
+            changes.append(event.data["action"])
+
+    hass.bus.async_listen(ir.EVENT_REPAIRS_ISSUE_REGISTRY_UPDATED, _record)
     with freeze_time(_NOON, real_asyncio=True) as frozen:
         rec = await _prepare(hass)
         entry = _entry("a", wind=None)
         await _start(hass, rec, entry)
+        issue = _missing(hass)                                    # the first refresh, no delay
+        for minutes in (5, 11, 60):
+            await _at(hass, frozen, minutes, entry)
+        await hass.async_block_till_done()
+    assert issue is not None and issue.active is True
+    assert issue.severity is ir.IssueSeverity.WARNING
+    assert issue.is_fixable is False and issue.is_persistent is False
+    assert issue.translation_key == "wind_source_missing"
+    assert issue.translation_placeholders == {"zone": "Zone a"}
+    assert changes == ["create"]
+    assert _wind_issues(hass) == []                               # not also reported as "lost"
+    assert rec.calls == []
+
+
+@pytest.mark.parametrize("source", ["sensor", "weather"])
+async def test_configuring_a_source_closes_the_missing_source_issue(hass, source) -> None:
+    with freeze_time(_NOON, real_asyncio=True):
+        rec = await _prepare(hass)
+        await _weather(hass, speed=2, gust=3)
+        entry = _entry("a", wind=None)
+        await _start(hass, rec, entry)
+        assert _missing(hass) is not None
+        key, value = (("wind_speed_sensor_id", _WIND) if source == "sensor"
+                      else ("weather_entity_id", _WEATHER))
+        hass.config_entries.async_update_entry(entry, data={**entry.data, key: value})
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert _missing(hass) is None
+
+
+@pytest.mark.parametrize("covers", [((_SHUTTER, _RS),), ((_SHUTTER, _RS), ("cover.wt_two", _RS))])
+async def test_a_roller_shutter_zone_without_source_gets_no_issue(hass, covers) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass, *[cover for cover, _ in covers])
+        entry = _entry("a", wind=None, covers=covers)
+        await _start(hass, rec, entry)
         await _at(hass, frozen, 60, entry)
-    assert _wind_issues(hass) == []
+    assert _missing(hass) is None and _wind_issues(hass) == []
+
+
+async def test_active_control_decides_about_the_missing_source_issue(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        entry = _entry("a", wind=None)
+        await _start(hass, rec, entry)
+        coordinator = entry.runtime_data.coordinator
+        await coordinator.async_set_zone_active_control_enabled("z_a", False)
+        await hass.async_block_till_done()
+        await _at(hass, frozen, 1, entry)
+        assert _missing(hass) is None
+        await coordinator.async_set_zone_active_control_enabled("z_a", True)
+        await hass.async_block_till_done()
+        await _at(hass, frozen, 2, entry)
+        assert _missing(hass) is not None
+
+
+async def test_a_shared_awning_without_source_is_reported_by_its_sender_only(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        sender = _entry("a_sender", wind=None)
+        other = _entry("b_other", wind=None)
+        await _start(hass, rec, sender, other)
+        await _at(hass, frozen, 1, sender, other)
+    assert _missing(hass, "a_sender") is not None and _missing(hass, "b_other") is None
+
+
+@pytest.mark.parametrize("dismiss", [False, True])
+async def test_a_restored_missing_source_stub_is_active_again_with_its_identity(
+        hass, hass_storage, dismiss) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        entry = _entry("a", wind=None)
+        await _start(hass, rec, entry)
+        if dismiss:
+            ir.async_ignore_issue(hass, DOMAIN, _MISSING + "a", True)
+        before = _missing(hass)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await _restart_issue_registry(hass, hass_storage, _MISSING)
+        assert _missing(hass).active is False
+        frozen.move_to(_NOON + timedelta(seconds=5))
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        issue = _missing(hass)
+    assert issue.active is True and issue.translation_key == "wind_source_missing"
+    assert issue.created == before.created and issue.dismissed_version == before.dismissed_version
+    assert (issue.dismissed_version is not None) is dismiss
+
+
+@pytest.mark.parametrize("action", ["reload", "disable", "remove"])
+async def test_the_missing_source_issue_follows_the_entry(hass, action) -> None:
+    with freeze_time(_NOON, real_asyncio=True):
+        rec = await _prepare(hass)
+        entry = _entry("a", wind=None)
+        await _start(hass, rec, entry)
+        if action == "reload":
+            assert await hass.config_entries.async_reload(entry.entry_id)
+        elif action == "disable":
+            await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
+        else:
+            await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+        assert (_missing(hass) is not None) is (action == "reload")
+
+
+async def test_a_failing_missing_source_repair_never_blocks_the_zone(hass, monkeypatch) -> None:
+    monkeypatch.setattr(coordinator_module, "async_sync_wind_source_missing_issue", _boom)
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        await _weather(hass, speed=2, gust=3)
+        entry = _entry("a", wind=None)
+        await _start(hass, rec, entry)
+        await _at(hass, frozen, 5, entry)
+        assert entry.state is ConfigEntryState.LOADED
+        assert entry.runtime_data.coordinator.last_update_success is True
 
 
 # ---------------------------------------------------------------------------
@@ -329,14 +456,14 @@ async def test_an_open_issue_shows_the_present_zone_right_after_a_reload(hass) -
         assert _issue(hass).translation_placeholders["zone"] == "Terrace"      # no new delay needed
 
 
-async def _restart_issue_registry(hass, hass_storage) -> None:
+async def _restart_issue_registry(hass, hass_storage, prefix=_PREFIX) -> None:
     """What a Home Assistant restart does to the issue registry: save, then load.
 
     The registry's own storage code runs; nothing is deleted or faked."""
     registry = ir.async_get(hass)
     await flush_store(registry._store)
     saved = [i for i in hass_storage["repairs.issue_registry"]["data"]["issues"]
-             if i["issue_id"].startswith(_PREFIX)]
+             if i["issue_id"].startswith(prefix)]
     assert saved and all(i["is_persistent"] is False for i in saved)
     assert all("translation_key" not in i for i in saved)
     await registry._async_load()

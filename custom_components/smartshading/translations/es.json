@@ -903,6 +903,10 @@
       "title": "Medición de viento no disponible",
       "description": "SmartShading lleva varios minutos sin una medición de viento utilizable para la zona {zone} (comprobadas: {entities}). Mientras dure, el umbral de viento no puede aplicarse a los toldos de esta zona y un viento fuerte podría no recogerlos. Una protección contra el viento ya activa se mantiene hasta que vuelva una medición. Compruebe que estas entidades estén disponibles e indiquen una unidad de viento admitida. Este aviso se cierra solo cuando vuelve un valor utilizable. SmartShading no puede garantizar la seguridad de su equipamiento y no debería ser su única protección contra el viento."
     },
+    "wind_source_missing": {
+      "title": "No hay ninguna fuente de viento configurada",
+      "description": "La zona {zone} mueve toldos con protección contra el viento con el control activo, pero no hay configurado ningún sensor de viento ni ninguna entidad meteorológica. Por eso SmartShading no puede detectar viento fuerte ni tormentas en esta zona y no recogerá estos toldos por ese motivo. Configura un sensor de viento o una entidad meteorológica en los ajustes meteorológicos de la zona. Este aviso se cierra solo cuando haya una fuente configurada. SmartShading no puede garantizar la seguridad de tu equipo y no debe ser tu única protección contra el viento."
+    },
     "duplicate_cover_conflict": {
       "title": "Cubierta asignada más de una vez",
       "description": "La cubierta {cover} está asignada a varias ventanas de SmartShading con ajustes distintos: {locations}. Hasta que se corrija, SmartShading no la mueve automáticamente. Solo la protección contra lluvia, viento y tormenta sigue activa, enviada desde una única ventana. Para corregirlo, deje la cubierta en una sola ventana en las opciones de SmartShading, quítela de las demás y recargue las entradas de SmartShading afectadas."

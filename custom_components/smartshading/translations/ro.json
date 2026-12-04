@@ -903,6 +903,10 @@
       "title": "Măsurătoarea vântului nu este disponibilă",
       "description": "SmartShading nu are de câteva minute o măsurătoare a vântului utilizabilă pentru zona {zone} (verificate: {entities}). Cât timp durează, pragul de vânt nu poate fi aplicat copertinelor din această zonă, iar un vânt puternic s-ar putea să nu le retragă. O protecție la vânt deja activă se păstrează până revine o măsurătoare. Verificați dacă aceste entități sunt disponibile și raportează o unitate de vânt acceptată. Notificarea se închide singură când revine o valoare utilizabilă. SmartShading nu poate garanta siguranța echipamentului și nu trebuie să fie singura protecție la vânt."
     },
+    "wind_source_missing": {
+      "title": "Nicio sursă de vânt configurată",
+      "description": "Zona {zone} acționează copertine cu protecție la vânt cu controlul activ, dar nu este configurat niciun senzor de vânt și nicio entitate meteo. Prin urmare, SmartShading nu poate detecta vântul puternic sau furtuna pentru această zonă și nu va retrage copertinele din acest motiv. Configurați un senzor de vânt sau o entitate meteo în setările meteo ale zonei. Notificarea se închide singură după configurarea unei surse. SmartShading nu poate garanta siguranța echipamentului dumneavoastră și nu ar trebui să fie singura protecție la vânt."
+    },
     "duplicate_cover_conflict": {
       "title": "Acoperire atribuită de mai multe ori",
       "description": "Acoperirea {cover} este atribuită mai multor ferestre SmartShading cu setări diferite: {locations}. Până la remediere, SmartShading nu o mișcă automat. Rămâne activă doar protecția împotriva ploii, vântului și furtunii, trimisă dintr-o singură fereastră. Pentru remediere, păstrați acoperirea într-o singură fereastră în opțiunile SmartShading, eliminați-o din celelalte, apoi reîncărcați intrările SmartShading afectate."

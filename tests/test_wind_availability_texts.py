@@ -46,6 +46,16 @@ def test_the_english_text_makes_no_safety_promise() -> None:
     assert "kept until a measurement returns" in text
 
 
+@pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)
+def test_every_language_explains_the_missing_source(path) -> None:
+    issue = json.loads(path.read_text(encoding="utf-8"))["issues"]["wind_source_missing"]
+    assert issue["title"].strip() and "{" not in issue["title"]
+    assert issue["description"].count("{zone}") == 1 and issue["description"].count("{") == 1
+    assert "SmartShading" in issue["description"]
+    english = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))["issues"]["wind_source_missing"]
+    assert (issue == english) is (path.stem in ("en", "strings"))
+
+
 def test_the_repair_takes_no_part_in_decisions_holds_or_dispatch() -> None:
     imported = {
         node.module or "" for node in ast.walk(ast.parse(RUNTIME)) if isinstance(node, ast.ImportFrom)

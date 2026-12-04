@@ -903,6 +903,10 @@
       "title": "Vindmätning saknas",
       "description": "SmartShading har i flera minuter saknat en användbar vindmätning för zonen {zone} (kontrollerade: {entities}). Så länge det pågår kan vindgränsen inte tillämpas på zonens markiser, och kraftig vind kör dem kanske inte in. Ett redan aktivt vindskydd behålls tills en mätning återkommer. Kontrollera att dessa entiteter är tillgängliga och anger en vindenhet som stöds. Meddelandet stängs av sig självt när ett användbart värde finns igen. SmartShading kan inte garantera din utrustnings säkerhet och bör inte vara ditt enda vindskydd."
     },
+    "wind_source_missing": {
+      "title": "Ingen vindkälla konfigurerad",
+      "description": "Zonen {zone} styr markiser med vindskydd under aktiv styrning, men varken en vindsensor eller en väderentitet är konfigurerad. SmartShading kan därför inte upptäcka hård vind eller storm för zonen och kör inte in markiserna av den anledningen. Konfigurera en vindsensor eller en väderentitet i zonens väderinställningar. Meddelandet stängs av sig självt när en källa är konfigurerad. SmartShading kan inte garantera säkerheten för din utrustning och bör inte vara ditt enda vindskydd."
+    },
     "duplicate_cover_conflict": {
       "title": "Skydd tilldelat mer än en gång",
       "description": "Skyddet {cover} är tilldelat flera SmartShading-fönster med olika inställningar: {locations}. Tills detta är åtgärdat flyttar SmartShading det inte automatiskt. Bara skyddet mot regn, vind och storm förblir aktivt och skickas från ett enda fönster. Åtgärda genom att bara behålla skyddet i ett fönster i SmartShading-alternativen, ta bort det från de andra och sedan ladda om de berörda SmartShading-posterna."

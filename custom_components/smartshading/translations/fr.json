@@ -903,6 +903,10 @@
       "title": "Mesure du vent indisponible",
       "description": "SmartShading n'a plus de mesure de vent exploitable pour la zone {zone} depuis plusieurs minutes (vérifiées : {entities}). Tant que cela dure, le seuil de vent ne peut pas être appliqué aux stores bannes de cette zone et un vent fort pourrait ne pas les faire rentrer. Une protection contre le vent déjà active est maintenue jusqu'au retour d'une mesure. Vérifiez que ces entités sont disponibles et indiquent une unité de vent prise en charge. Cet avis se ferme de lui-même dès qu'une valeur exploitable revient. SmartShading ne peut pas garantir la sécurité de votre équipement et ne devrait pas être votre seule protection contre le vent."
     },
+    "wind_source_missing": {
+      "title": "Aucune source de vent configurée",
+      "description": "La zone {zone} déplace des stores bannes avec protection contre le vent sous contrôle actif, mais aucun capteur de vent ni aucune entité météo n'est configuré. SmartShading ne peut donc détecter ni vent fort ni tempête pour cette zone et ne rentrera pas ces stores pour cette raison. Veuillez configurer un capteur de vent ou une entité météo dans les réglages météo de la zone. Cet avis se ferme de lui-même dès qu'une source est configurée. SmartShading ne peut pas garantir la sécurité de votre matériel et ne doit pas être votre seule protection contre le vent."
+    },
     "duplicate_cover_conflict": {
       "title": "Volet affecté plusieurs fois",
       "description": "Le volet {cover} est affecté à plusieurs fenêtres SmartShading avec des réglages différents : {locations}. Tant que ce n'est pas corrigé, SmartShading ne le déplace pas automatiquement. Seule la protection contre la pluie, le vent et la tempête reste active, envoyée par une seule fenêtre. Pour corriger, ne gardez le volet que dans une seule fenêtre dans les options SmartShading, retirez-le des autres, puis rechargez les entrées SmartShading concernées."

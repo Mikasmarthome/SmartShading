@@ -131,7 +131,10 @@ from .engines.weather_engine import (
     effective_wind_ms,
 )
 from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
-from .wind_availability_runtime import async_sync_wind_availability_issue
+from .wind_availability_runtime import (
+    async_sync_wind_availability_issue,
+    async_sync_wind_source_missing_issue,
+)
 from .models.comfort import ComfortConfig
 from .models.config import ConfigResolver, GlobalDefaults, ShadePositionDefaults
 from .models.cover_group import CoverGroup, CoverHardwareType, default_hardware_settings
@@ -3349,7 +3352,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         return False
 
     def _sync_wind_availability(self, weather_inputs: Any) -> None:
-        """Make a complete loss of wind measurements visible (Repairs only).
+        """Make missing wind measurements visible (Repairs only).
 
         Runs inside the evaluation cycle and the wind listener, but is no part of
         either: any error in it is logged (once until it works again) and never
@@ -3360,11 +3363,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                               self._weather_entity_id):
                 if candidate is not None and candidate not in entities:
                     entities.append(candidate)
+            relies = self._relies_on_wind_measurement()
             lost = (
-                bool(entities)
+                relies
+                and bool(entities)
                 and weather_inputs.wind_speed is None
                 and weather_inputs.wind_gust is None
-                and self._relies_on_wind_measurement()
+            )
+            async_sync_wind_source_missing_issue(
+                self.hass, self.config_entry.entry_id,
+                zone_name=self.config_entry.title, missing=relies and not entities,
             )
             now = dt_util.utcnow()
             # Kept up to date before the registry is touched, so a registry error

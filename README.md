@@ -150,6 +150,8 @@ Safety conditions take priority over normal automatic shading decisions:
   moves awnings on wind protection raises a notice under Home Assistant's **Repairs**. It closes by itself when
   a usable value returns. The notice is information only: it moves nothing and cannot guarantee the safety of
   the hardware.
+- If such a zone has neither a wind sensor nor a weather entity configured at all, a separate notice appears at
+  once and closes by itself when a source is configured.
 - A temporarily unavailable sensor does not release a safety state that is already active.
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while

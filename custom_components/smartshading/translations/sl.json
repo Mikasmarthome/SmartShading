@@ -907,6 +907,14 @@
       "title": "Vir vetra ni nastavljen",
       "description": "Cona {zone} ob aktivnem upravljanju premika markize z zaščito pred vetrom, vendar nista nastavljena niti senzor vetra niti vremenska entiteta. SmartShading zato v tej coni ne more zaznati močnega vetra ali nevihte in markiz iz tega razloga ne bo uvlekel. V vremenskih nastavitvah cone nastavite senzor vetra ali vremensko entiteto. Obvestilo se samo zapre, ko je vir nastavljen. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
     },
+    "wind_source_degraded": {
+      "title": "Senzorja vetra ni mogoče uporabiti",
+      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). Drugi podatki o vetru so še na voljo in SmartShading zanje še naprej uporablja zaščito pred vetrom in nevihto, lahko pa se razlikujejo od razmer na mestu senzorja. Preverite, ali je senzor na voljo in sporoča podprto enoto. Obvestilo se samo zapre, ko senzor spet da uporabno vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Senzor vetra neuporaben, zaščita ostaja",
+      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). Drugi podatki o vetru so še na voljo, vendar se aktivno zaščitno stanje pred vetrom ali nevihto ohranja: ne more se končati, dokler ta senzor ne daje uporabne vrednosti, tudi če drugi viri poročajo o mirnem vremenu. Senčila lahko zato ostanejo v zaščitnem položaju. Preverite, ali je senzor na voljo in sporoča podprto enoto. Ko spet daje vrednosti, se zaščita konča po običajnem času sprostitve. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
+    },
     "duplicate_cover_conflict": {
       "title": "Senčilo dodeljeno večkrat",
       "description": "Senčilo {cover} je dodeljeno več oknom SmartShading z različnimi nastavitvami: {locations}. Dokler to ni odpravljeno, ga SmartShading ne premika samodejno. Aktivna ostane samo zaščita pred dežjem, vetrom in neurjem, ki jo pošilja eno okno. Za odpravo obdržite senčilo samo v enem oknu v možnostih SmartShading, odstranite ga iz drugih in nato znova naložite prizadete vnose SmartShading."

@@ -907,6 +907,14 @@
       "title": "No hi ha cap font de vent configurada",
       "description": "La zona {zone} mou tendals amb protecció contra el vent amb el control actiu, però no hi ha configurat cap sensor de vent ni cap entitat meteorològica. Per això SmartShading no pot detectar vent fort ni tempestes en aquesta zona i no recollirà aquests tendals per aquest motiu. Configureu un sensor de vent o una entitat meteorològica als ajustos meteorològics de la zona. Aquest avís es tanca sol quan hi hagi una font configurada. SmartShading no pot garantir la seguretat dels vostres equips i no hauria de ser l'única protecció contra el vent."
     },
+    "wind_source_degraded": {
+      "title": "El sensor de vent no es pot utilitzar",
+      "description": "Un sensor de vent configurat per a la zona {zone} no ha donat cap valor utilitzable durant diversos minuts ({entities}). Encara hi ha altres dades de vent disponibles i SmartShading hi continua aplicant la protecció contra vent i tempesta, però poden diferir de les condicions on és el sensor. Comproveu que el sensor estigui disponible i indiqui una unitat de vent admesa. Aquest avís es tanca sol quan el sensor torni a donar un valor utilitzable. SmartShading no pot garantir la seguretat dels vostres equips i no hauria de ser l'única protecció contra el vent."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Sensor de vent no utilitzable, protecció mantinguda",
+      "description": "Un sensor de vent configurat per a la zona {zone} no ha donat cap valor utilitzable durant diversos minuts ({entities}). Encara hi ha altres dades de vent disponibles, però es manté un estat de protecció actiu contra vent o tempesta: no pot acabar mentre aquest sensor no doni un valor utilitzable, encara que les altres fonts indiquin calma. Per això els tancaments poden quedar en posició de protecció. Comproveu que el sensor estigui disponible i indiqui una unitat de vent admesa. Quan torni a donar valors, la protecció acaba després del període d'alliberament habitual. SmartShading no pot garantir la seguretat dels vostres equips i no hauria de ser l'única protecció contra el vent."
+    },
     "duplicate_cover_conflict": {
       "title": "Coberta assignada més d'una vegada",
       "description": "La coberta {cover} està assignada a diverses finestres de SmartShading amb configuracions diferents: {locations}. Fins que no es corregeixi, SmartShading no la mou automàticament. Només es manté activa la protecció contra pluja, vent i tempesta, enviada des d'una única finestra. Per corregir-ho, deixeu la coberta en una sola finestra a les opcions de SmartShading, traieu-la de les altres i torneu a carregar les entrades de SmartShading afectades."

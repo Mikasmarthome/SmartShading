@@ -56,6 +56,29 @@ def test_every_language_explains_the_missing_source(path) -> None:
     assert (issue == english) is (path.stem in ("en", "strings"))
 
 
+@pytest.mark.parametrize("key", ["wind_source_degraded", "wind_source_degraded_hold"])
+@pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)
+def test_every_language_explains_the_degraded_sensor(path, key) -> None:
+    issue = json.loads(path.read_text(encoding="utf-8"))["issues"][key]
+    assert issue["title"].strip() and "{" not in issue["title"]
+    assert issue["description"].count("{zone}") == 1
+    assert issue["description"].count("{entities}") == 1 and issue["description"].count("{") == 2
+    assert "SmartShading" in issue["description"]
+    english = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))["issues"][key]
+    assert (issue["description"] == english["description"]) is (path.stem in ("en", "strings"))
+
+
+def test_the_english_degraded_texts_say_what_still_works_and_what_is_kept() -> None:
+    issues = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))["issues"]
+    plain, hold = issues["wind_source_degraded"], issues["wind_source_degraded_hold"]
+    assert plain["title"] != hold["title"]
+    for issue in (plain, hold):
+        assert "Other wind data is still available" in issue["description"]
+        assert "cannot guarantee the safety of your hardware" in issue["description"]
+    assert "cannot end while this sensor delivers no usable value" in hold["description"]
+    assert "cannot end" not in plain["description"]
+
+
 def test_the_repair_takes_no_part_in_decisions_holds_or_dispatch() -> None:
     imported = {
         node.module or "" for node in ast.walk(ast.parse(RUNTIME)) if isinstance(node, ast.ImportFrom)

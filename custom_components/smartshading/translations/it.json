@@ -907,6 +907,14 @@
       "title": "Nessuna fonte del vento configurata",
       "description": "La zona {zone} muove tende da sole con protezione dal vento con il controllo attivo, ma non è configurato né un sensore del vento né un'entità meteo. SmartShading non può quindi rilevare vento forte o tempeste per questa zona e non ritirerà queste tende per questo motivo. Configura un sensore del vento o un'entità meteo nelle impostazioni meteo della zona. Questo avviso si chiude da solo quando una fonte è configurata. SmartShading non può garantire la sicurezza dei tuoi dispositivi e non deve essere la tua unica protezione dal vento."
     },
+    "wind_source_degraded": {
+      "title": "Sensore del vento non utilizzabile",
+      "description": "Un sensore del vento configurato per la zona {zone} non fornisce un valore utilizzabile da diversi minuti ({entities}). Sono ancora disponibili altri dati sul vento e SmartShading continua ad applicare a essi la protezione da vento e tempesta, ma possono differire dalle condizioni nel punto del sensore. Verifica che il sensore sia disponibile e indichi un'unità supportata. Questo avviso si chiude da solo quando il sensore fornisce di nuovo un valore utilizzabile. SmartShading non può garantire la sicurezza dei tuoi dispositivi e non deve essere la tua unica protezione dal vento."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Sensore del vento fuori uso, protezione mantenuta",
+      "description": "Un sensore del vento configurato per la zona {zone} non fornisce un valore utilizzabile da diversi minuti ({entities}). Sono ancora disponibili altri dati sul vento, ma uno stato di protezione attivo da vento o tempesta viene mantenuto: non può terminare finché questo sensore non fornisce un valore utilizzabile, anche se le altre fonti indicano calma. Le coperture possono quindi restare in posizione di protezione. Verifica che il sensore sia disponibile e indichi un'unità supportata. Quando torna a fornire valori, la protezione termina dopo il consueto periodo di rilascio. SmartShading non può garantire la sicurezza dei tuoi dispositivi e non deve essere la tua unica protezione dal vento."
+    },
     "duplicate_cover_conflict": {
       "title": "Copertura assegnata più volte",
       "description": "La copertura {cover} è assegnata a più finestre SmartShading con impostazioni diverse: {locations}. Finché non viene corretto, SmartShading non la muove automaticamente. Resta attiva solo la protezione da pioggia, vento e tempesta, inviata da un'unica finestra. Per correggere, mantenere la copertura in una sola finestra nelle opzioni di SmartShading, rimuoverla dalle altre e ricaricare le voci SmartShading interessate."

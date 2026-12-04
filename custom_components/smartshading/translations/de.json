@@ -907,6 +907,14 @@
       "title": "Keine Windquelle konfiguriert",
       "description": "Die Zone {zone} bewegt bei aktiver Steuerung Markisen mit Windschutz, es ist jedoch weder ein Windsensor noch eine Wetter-Entität konfiguriert. SmartShading kann für diese Zone daher keinen starken Wind und keinen Sturm erkennen und fährt diese Markisen deswegen nicht ein. Bitte konfiguriere in den Wettereinstellungen der Zone einen Windsensor oder eine Wetter-Entität. Dieser Hinweis schließt sich von selbst, sobald eine Quelle konfiguriert ist. SmartShading kann die Sicherheit deiner Hardware nicht garantieren und sollte nicht dein einziger Windschutz sein."
     },
+    "wind_source_degraded": {
+      "title": "Windsensor nicht nutzbar",
+      "description": "Ein für die Zone {zone} konfigurierter Windsensor liefert seit mehreren Minuten keinen verwertbaren Wert ({entities}). Andere Winddaten sind weiterhin verfügbar, und SmartShading wendet den Wind- und Sturmschutz darauf an; sie können jedoch von den Verhältnissen am Sensorstandort abweichen. Bitte prüfe, ob der Sensor verfügbar ist und eine unterstützte Windeinheit meldet. Dieser Hinweis schließt sich von selbst, sobald der Sensor wieder einen verwertbaren Wert liefert. SmartShading kann die Sicherheit deiner Hardware nicht garantieren und sollte nicht dein einziger Windschutz sein."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Windsensor nicht nutzbar, Schutzzustand bleibt",
+      "description": "Ein für die Zone {zone} konfigurierter Windsensor liefert seit mehreren Minuten keinen verwertbaren Wert ({entities}). Andere Winddaten sind weiterhin verfügbar, aber ein aktiver Wind- oder Sturmschutz wird gehalten: Er kann nicht enden, solange dieser Sensor keinen verwertbaren Wert liefert, auch wenn die anderen Quellen ruhiges Wetter melden. Behänge können deshalb in der Schutzposition bleiben. Bitte prüfe, ob der Sensor verfügbar ist und eine unterstützte Windeinheit meldet. Sobald er wieder liefert, endet der Schutzzustand nach der üblichen Freigabezeit. SmartShading kann die Sicherheit deiner Hardware nicht garantieren und sollte nicht dein einziger Windschutz sein."
+    },
     "duplicate_cover_conflict": {
       "title": "Cover mehrfach zugeordnet",
       "description": "Das Cover {cover} ist mehreren SmartShading-Fenstern mit unterschiedlichen Einstellungen zugeordnet: {locations}. Bis das behoben ist, fährt SmartShading es nicht automatisch. Nur der Regen-, Wind- und Sturmschutz bleibt aktiv und wird von genau einem Fenster gesendet. Zur Behebung das Cover in den SmartShading-Optionen nur in einem Fenster belassen, aus den anderen entfernen und danach die betroffenen SmartShading-Einträge neu laden."

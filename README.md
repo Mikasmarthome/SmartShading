@@ -152,6 +152,9 @@ Safety conditions take priority over normal automatic shading decisions:
   the hardware.
 - If such a zone has neither a wind sensor nor a weather entity configured at all, a separate notice appears at
   once and closes by itself when a source is configured.
+- If a configured wind sensor delivers no usable value for about ten minutes while another source still does,
+  Repairs says so, and also says when an active wind or storm protection state cannot end until that sensor
+  delivers again.
 - A temporarily unavailable sensor does not release a safety state that is already active.
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while

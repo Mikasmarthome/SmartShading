@@ -907,6 +907,14 @@
       "title": "Ingen vindkilde konfigurert",
       "description": "Sonen {zone} styrer markiser med vindbeskyttelse under aktiv styring, men verken en vindsensor eller en værentitet er konfigurert. SmartShading kan derfor ikke oppdage sterk vind eller storm for denne sonen og vil ikke kjøre inn markisene av den grunn. Konfigurer en vindsensor eller en værentitet i værinnstillingene for sonen. Varselet lukkes av seg selv når en kilde er konfigurert. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være din eneste vindbeskyttelse."
     },
+    "wind_source_degraded": {
+      "title": "Vindsensoren kan ikke brukes",
+      "description": "En vindsensor konfigurert for sonen {zone} har ikke levert en brukbar verdi på flere minutter ({entities}). Andre vinddata er fortsatt tilgjengelige, og SmartShading bruker fremdeles vind- og stormbeskyttelse på dem, men de kan avvike fra forholdene der sensoren står. Kontroller at sensoren er tilgjengelig og oppgir en støttet enhet. Varselet lukkes av seg selv når sensoren igjen leverer en brukbar verdi. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være din eneste vindbeskyttelse."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Vindsensoren kan ikke brukes, beskyttelsen holdes",
+      "description": "En vindsensor konfigurert for sonen {zone} har ikke levert en brukbar verdi på flere minutter ({entities}). Andre vinddata er fortsatt tilgjengelige, men en aktiv vind- eller stormbeskyttelse opprettholdes: den kan ikke avsluttes så lenge denne sensoren ikke leverer en brukbar verdi, selv om de andre kildene melder rolige forhold. Solskjermingen kan derfor bli stående i beskyttelsesposisjon. Kontroller at sensoren er tilgjengelig og oppgir en støttet enhet. Når den leverer igjen, avsluttes beskyttelsen etter den vanlige frigivelsestiden. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være din eneste vindbeskyttelse."
+    },
     "duplicate_cover_conflict": {
       "title": "Dekke tilordnet mer enn én gang",
       "description": "Dekket {cover} er tilordnet flere SmartShading-vinduer med ulike innstillinger: {locations}. Inntil dette er rettet, flytter ikke SmartShading det automatisk. Bare beskyttelsen mot regn, vind og storm forblir aktiv og sendes fra ett enkelt vindu. Rett det ved å beholde dekket i bare ett vindu i SmartShading-alternativene, fjerne det fra de andre og deretter laste inn de berørte SmartShading-oppføringene på nytt."

@@ -133,6 +133,7 @@ from .engines.weather_engine import (
 from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
 from .wind_availability_runtime import (
     async_sync_wind_availability_issue,
+    async_sync_wind_degraded_issue,
     async_sync_wind_source_missing_issue,
 )
 from .models.comfort import ComfortConfig
@@ -1762,6 +1763,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # In memory only: since when no wind source has delivered a usable value.
         self._wind_lost_since: datetime | None = None
         self._wind_visibility_failing = False
+        # In memory only: since when an unusable dedicated wind sensor has mattered.
+        self._wind_degraded_since: datetime | None = None
+        self._wind_degraded_failing = False
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
             "plan_invalidations": 0, "last_band": None, "last_trigger": None,
@@ -3342,14 +3346,60 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         covers.  So a cover assigned several times is reported by its one
         sender only, and a quarantined cover (reported by its own repair) not
         at all."""
-        for window in self.windows.values():
-            if not self._window_wind_enabled(window) or window.zone_id not in self.zones:
-                continue
-            if not self.effective_zone_execution(window.zone_id).active_control_enabled:
-                continue
-            if self._dispatchable_cover_ids(window, True):
-                return True
-        return False
+        return any(
+            self._window_wind_enabled(window) and self._window_may_move_for_safety(window)
+            for window in self.windows.values()
+        )
+
+    def _window_may_move_for_safety(self, window: WindowConfig) -> bool:
+        """Active Control is on and the window may send Safety commands to a cover."""
+        if window.zone_id not in self.zones:
+            return False
+        if not self.effective_zone_execution(window.zone_id).active_control_enabled:
+            return False
+        return bool(self._dispatchable_cover_ids(window, True))
+
+    def _sync_wind_degraded(self, weather_inputs: Any, held_windows: set[str] | None) -> None:
+        """Make an unusable dedicated wind sensor visible while other wind data
+        remains (Repairs only, isolated like _sync_wind_availability).
+
+        ``held_windows``: the windows whose wind or storm hold the cycle has just
+        found to be kept only because the dedicated sensor has no value.  None
+        from a caller that has not evaluated the holds."""
+        try:
+            status = weather_inputs.wind_source_status
+            unusable: list[str] = []
+            for entity, key in ((self._wind_speed_sensor_id, "sensor"),
+                                (self._wind_gust_sensor_id, "gust_sensor")):
+                if (entity is not None and entity not in unusable
+                        and status.get(key) not in (None, WIND_MEASURED)):
+                    unusable.append(entity)
+            relies = bool(unusable) and self._relies_on_wind_measurement()
+            hold_blocked = None if held_windows is None else any(
+                self._window_may_move_for_safety(self.windows[window_id])
+                for window_id in held_windows
+            )
+            now = dt_util.utcnow()
+            if unusable and (relies or hold_blocked):
+                self._wind_degraded_since = self._wind_degraded_since or now
+            elif not unusable or hold_blocked is not None:
+                self._wind_degraded_since = None
+            async_sync_wind_degraded_issue(
+                self.hass, self.config_entry.entry_id,
+                zone_name=self.config_entry.title, unusable=unusable,
+                since=self._wind_degraded_since, now=now, relies=relies,
+                measured=(weather_inputs.wind_speed is not None
+                          or weather_inputs.wind_gust is not None),
+                hold_blocked=hold_blocked,
+            )
+        except Exception:  # visibility only: must never disturb safety
+            log = _LOGGER.debug if self._wind_degraded_failing else _LOGGER.warning
+            self._wind_degraded_failing = True
+            log("SmartShading: could not update the wind sensor repair (non-fatal)",
+                exc_info=True)
+        else:
+            if held_windows is not None:
+                self._wind_degraded_failing = False
 
     def _sync_wind_availability(self, weather_inputs: Any) -> None:
         """Make missing wind measurements visible (Repairs only).
@@ -3466,6 +3516,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # On every state change, so a returning measurement closes the
             # repair at once (clear <-> unknown requests no refresh).
             self._sync_wind_availability(_inputs)
+            self._sync_wind_degraded(_inputs, None)
             old_band = self._last_wind_band
             self._last_wind_effective_ms = effective
             stats["last_band"] = new_band.value
@@ -5041,6 +5092,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # Intermediate state from pass 1, consumed by the dispatch pass below.
         _window_states: dict[str, _WindowComputeState] = {}
 
+        # Windows whose safety hold only the lost dedicated wind sensor keeps.
+        _wind_sensor_held_windows: set[str] = set()
+
         for window_id, window in self.windows.items():
             # Resolve zone and execution config at the very top of the loop so
             # obs_enabled is available for both the pre-sun and sun paths.
@@ -6123,6 +6177,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 now=now,
                 sensor_unavailable=_wind_sensor_unavailable,
             )
+
+            if (_wind_sensor_lost and (_storm_held or _wind_held)
+                    and not (_eval_is_storm or _eval_is_wind)):
+                _wind_sensor_held_windows.add(window_id)
 
             if _storm_held and not _eval_is_storm:
                 # Storm hold still active but evaluator no longer returns STORM_SAFE.
@@ -7633,6 +7691,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 # Phase 9E: learning diagnostics (computed above, before the no-sun branch).
                 **_learn_diag,
             )
+
+        # Repairs visibility, after every hold of this cycle has been evaluated.
+        self._sync_wind_degraded(weather_inputs, _wind_sensor_held_windows)
 
         # --- ShadingGroup Harmonization (Step 9G10e) ---------------------------
         # Run after all per-window CommandFilter results are available.

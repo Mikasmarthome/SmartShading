@@ -907,6 +907,14 @@
       "title": "Nincs beállított szélforrás",
       "description": "A(z) {zone} zóna aktív vezérlés mellett szélvédelemmel ellátott napellenzőket mozgat, de sem szélérzékelő, sem időjárás-entitás nincs beállítva. A SmartShading ezért ebben a zónában nem képes erős szelet vagy vihart észlelni, és emiatt nem húzza be a napellenzőket. Állítson be szélérzékelőt vagy időjárás-entitást a zóna időjárás-beállításaiban. Az értesítés magától bezárul, amint be van állítva egy forrás. A SmartShading nem tudja garantálni a berendezés biztonságát, és nem lehet az egyetlen szélvédelem."
     },
+    "wind_source_degraded": {
+      "title": "A szélérzékelő nem használható",
+      "description": "A(z) {zone} zónához beállított szélérzékelő percek óta nem ad használható értéket ({entities}). Más széladatok továbbra is elérhetők, és a SmartShading azokra alkalmazza a szél- és viharvédelmet, de eltérhetnek az érzékelő helyén uralkodó viszonyoktól. Ellenőrizze, hogy az érzékelő elérhető-e, és támogatott mértékegységet ad-e. Az értesítés magától bezárul, amint az érzékelő ismét használható értéket ad. A SmartShading nem tudja garantálni a berendezés biztonságát, és nem lehet az egyetlen szélvédelem."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Szélérzékelő nem használható, a védelem megmarad",
+      "description": "A(z) {zone} zónához beállított szélérzékelő percek óta nem ad használható értéket ({entities}). Más széladatok továbbra is elérhetők, de egy aktív szél- vagy viharvédelmi állapot fennmarad: nem érhet véget, amíg ez az érzékelő nem ad használható értéket, még akkor sem, ha a többi forrás nyugodt időt jelez. Az árnyékolók ezért védőhelyzetben maradhatnak. Ellenőrizze, hogy az érzékelő elérhető-e, és támogatott mértékegységet ad-e. Amint ismét ad értéket, a védelem a szokásos feloldási idő után ér véget. A SmartShading nem tudja garantálni a berendezés biztonságát, és nem lehet az egyetlen szélvédelem."
+    },
     "duplicate_cover_conflict": {
       "title": "Az árnyékoló többször van hozzárendelve",
       "description": "A(z) {cover} árnyékoló több SmartShading ablakhoz van hozzárendelve eltérő beállításokkal: {locations}. A javításig a SmartShading nem mozgatja automatikusan. Csak az eső-, szél- és viharvédelem marad aktív, egyetlen ablakból küldve. A javításhoz tartsa meg az árnyékolót csak egy ablakban a SmartShading beállításaiban, távolítsa el a többiből, majd töltse újra az érintett SmartShading bejegyzéseket."

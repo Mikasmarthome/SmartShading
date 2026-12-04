@@ -907,6 +907,14 @@
       "title": "Ingen vindkälla konfigurerad",
       "description": "Zonen {zone} styr markiser med vindskydd under aktiv styrning, men varken en vindsensor eller en väderentitet är konfigurerad. SmartShading kan därför inte upptäcka hård vind eller storm för zonen och kör inte in markiserna av den anledningen. Konfigurera en vindsensor eller en väderentitet i zonens väderinställningar. Meddelandet stängs av sig självt när en källa är konfigurerad. SmartShading kan inte garantera säkerheten för din utrustning och bör inte vara ditt enda vindskydd."
     },
+    "wind_source_degraded": {
+      "title": "Vindsensorn kan inte användas",
+      "description": "En vindsensor konfigurerad för zonen {zone} har inte lämnat något användbart värde på flera minuter ({entities}). Andra vinddata finns fortfarande och SmartShading fortsätter att tillämpa vind- och stormskyddet på dem, men de kan skilja sig från förhållandena där sensorn sitter. Kontrollera att sensorn är tillgänglig och anger en enhet som stöds. Meddelandet stängs av sig självt när sensorn åter lämnar ett användbart värde. SmartShading kan inte garantera säkerheten för din utrustning och bör inte vara ditt enda vindskydd."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Vindsensorn kan inte användas, skyddet hålls kvar",
+      "description": "En vindsensor konfigurerad för zonen {zone} har inte lämnat något användbart värde på flera minuter ({entities}). Andra vinddata finns fortfarande, men ett aktivt vind- eller stormskydd hålls kvar: det kan inte upphöra så länge sensorn inte lämnar ett användbart värde, även om övriga källor rapporterar lugnt väder. Solskydden kan därför bli kvar i skyddsläge. Kontrollera att sensorn är tillgänglig och anger en enhet som stöds. När den lämnar värden igen upphör skyddet efter den vanliga frisläppningstiden. SmartShading kan inte garantera säkerheten för din utrustning och bör inte vara ditt enda vindskydd."
+    },
     "duplicate_cover_conflict": {
       "title": "Skydd tilldelat mer än en gång",
       "description": "Skyddet {cover} är tilldelat flera SmartShading-fönster med olika inställningar: {locations}. Tills detta är åtgärdat flyttar SmartShading det inte automatiskt. Bara skyddet mot regn, vind och storm förblir aktivt och skickas från ett enda fönster. Åtgärda genom att bara behålla skyddet i ett fönster i SmartShading-alternativen, ta bort det från de andra och sedan ladda om de berörda SmartShading-posterna."

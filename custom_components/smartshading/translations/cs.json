@@ -907,6 +907,14 @@
       "title": "Není nastaven žádný zdroj větru",
       "description": "Zóna {zone} ovládá markýzy s ochranou před větrem při aktivním řízení, ale není nastaven ani senzor větru, ani entita počasí. SmartShading proto v této zóně nemůže rozpoznat silný vítr ani bouři a z tohoto důvodu markýzy nezatáhne. Nastavte senzor větru nebo entitu počasí v nastavení počasí zóny. Oznámení se samo zavře, jakmile bude zdroj nastaven. SmartShading nemůže zaručit bezpečnost vašeho zařízení a neměl by být jedinou ochranou před větrem."
     },
+    "wind_source_degraded": {
+      "title": "Senzor větru nelze použít",
+      "description": "Senzor větru nastavený pro zónu {zone} už několik minut nedodává použitelnou hodnotu ({entities}). Ostatní údaje o větru jsou stále k dispozici a SmartShading podle nich dál uplatňuje ochranu před větrem a bouří, mohou se však lišit od podmínek v místě senzoru. Zkontrolujte, zda je senzor dostupný a udává podporovanou jednotku. Oznámení se samo zavře, jakmile senzor opět dodá použitelnou hodnotu. SmartShading nemůže zaručit bezpečnost vašeho zařízení a neměl by být jedinou ochranou před větrem."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Senzor větru nelze použít, ochrana trvá",
+      "description": "Senzor větru nastavený pro zónu {zone} už několik minut nedodává použitelnou hodnotu ({entities}). Ostatní údaje o větru jsou stále k dispozici, ale aktivní ochranný stav před větrem nebo bouří zůstává zachován: nemůže skončit, dokud tento senzor nedodává použitelnou hodnotu, ani když ostatní zdroje hlásí klid. Stínění proto může zůstat v ochranné poloze. Zkontrolujte, zda je senzor dostupný a udává podporovanou jednotku. Jakmile opět dodává hodnoty, ochranný stav skončí po obvyklé době uvolnění. SmartShading nemůže zaručit bezpečnost vašeho zařízení a neměl by být jedinou ochranou před větrem."
+    },
     "duplicate_cover_conflict": {
       "title": "Zakrytí přiřazeno vícekrát",
       "description": "Zakrytí {cover} je přiřazeno několika oknům SmartShading s různým nastavením: {locations}. Dokud to nebude opraveno, SmartShading jej automaticky nepohybuje. Aktivní zůstává jen ochrana před deštěm, větrem a bouří, odesílaná z jediného okna. Oprava: ponechte zakrytí jen v jednom okně v možnostech SmartShading, odeberte jej z ostatních a poté znovu načtěte dotčené položky SmartShading."

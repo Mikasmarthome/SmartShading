@@ -907,6 +907,14 @@
       "title": "Nie skonfigurowano źródła wiatru",
       "description": "Strefa {zone} steruje markizami z ochroną przed wiatrem przy aktywnym sterowaniu, ale nie skonfigurowano ani czujnika wiatru, ani encji pogodowej. SmartShading nie może więc wykryć silnego wiatru ani burzy dla tej strefy i z tego powodu nie zwinie tych markiz. Skonfiguruj czujnik wiatru lub encję pogodową w ustawieniach pogody strefy. Powiadomienie zamknie się samo po skonfigurowaniu źródła. SmartShading nie może zagwarantować bezpieczeństwa sprzętu i nie powinien być jedyną ochroną przed wiatrem."
     },
+    "wind_source_degraded": {
+      "title": "Nie można użyć czujnika wiatru",
+      "description": "Czujnik wiatru skonfigurowany dla strefy {zone} od kilku minut nie dostarcza użytecznej wartości ({entities}). Inne dane o wietrze są nadal dostępne i SmartShading stosuje wobec nich ochronę przed wiatrem i burzą, mogą one jednak różnić się od warunków w miejscu czujnika. Sprawdź, czy czujnik jest dostępny i podaje obsługiwaną jednostkę. Powiadomienie zamknie się samo, gdy czujnik znów dostarczy użyteczną wartość. SmartShading nie może zagwarantować bezpieczeństwa sprzętu i nie powinien być jedyną ochroną przed wiatrem."
+    },
+    "wind_source_degraded_hold": {
+      "title": "Czujnik wiatru niedostępny, ochrona utrzymana",
+      "description": "Czujnik wiatru skonfigurowany dla strefy {zone} od kilku minut nie dostarcza użytecznej wartości ({entities}). Inne dane o wietrze są nadal dostępne, ale aktywny stan ochrony przed wiatrem lub burzą jest utrzymywany: nie może się zakończyć, dopóki ten czujnik nie dostarcza użytecznej wartości, nawet jeśli inne źródła wskazują spokój. Osłony mogą więc pozostać w pozycji ochronnej. Sprawdź, czy czujnik jest dostępny i podaje obsługiwaną jednostkę. Gdy znów zacznie dostarczać dane, ochrona zakończy się po zwykłym czasie zwolnienia. SmartShading nie może zagwarantować bezpieczeństwa sprzętu i nie powinien być jedyną ochroną przed wiatrem."
+    },
     "duplicate_cover_conflict": {
       "title": "Osłona przypisana więcej niż raz",
       "description": "Osłona {cover} jest przypisana do kilku okien SmartShading o różnych ustawieniach: {locations}. Dopóki nie zostanie to naprawione, SmartShading nie porusza jej automatycznie. Aktywna pozostaje tylko ochrona przed deszczem, wiatrem i burzą, wysyłana z jednego okna. Aby to naprawić, pozostaw osłonę tylko w jednym oknie w opcjach SmartShading, usuń ją z pozostałych, a następnie przeładuj dotknięte wpisy SmartShading."

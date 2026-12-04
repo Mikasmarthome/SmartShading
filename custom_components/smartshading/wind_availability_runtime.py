@@ -6,7 +6,10 @@ a dispatch.  At most one of these describes a zone at a time:
 * no wind source configured at all -- raised at once, there is nothing to wait for;
 * every configured source without a usable value -- raised once the loss has
   lasted ``WIND_LOSS_ISSUE_DELAY_S`` (so a restarting or briefly absent entity
-  stays quiet).
+  stays quiet);
+* a dedicated wind sensor without a usable value while another source still
+  measures -- the same delay, and a second wording while the sensor keeps a
+  safety hold from ending.
 
 Each is removed as soon as its reason is gone or the zone no longer relies on a
 wind measurement.
@@ -33,7 +36,11 @@ ISSUE_PREFIX_WIND_UNAVAILABLE = "wind_measurement_unavailable_"
 KEY_WIND_UNAVAILABLE = "wind_measurement_unavailable"
 ISSUE_PREFIX_WIND_SOURCE_MISSING = "wind_source_missing_"
 KEY_WIND_SOURCE_MISSING = "wind_source_missing"
-_ALL_PREFIXES = (ISSUE_PREFIX_WIND_UNAVAILABLE, ISSUE_PREFIX_WIND_SOURCE_MISSING)
+ISSUE_PREFIX_WIND_DEGRADED = "wind_source_degraded_"
+KEY_WIND_DEGRADED = "wind_source_degraded"
+KEY_WIND_DEGRADED_HOLD = "wind_source_degraded_hold"
+_ALL_PREFIXES = (ISSUE_PREFIX_WIND_UNAVAILABLE, ISSUE_PREFIX_WIND_SOURCE_MISSING,
+                 ISSUE_PREFIX_WIND_DEGRADED)
 WIND_LOSS_ISSUE_DELAY_S = 600.0
 
 
@@ -93,6 +100,59 @@ def async_sync_wind_availability_issue(
             is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
             translation_key=KEY_WIND_UNAVAILABLE,
             translation_placeholders={"zone": zone_name, "entities": ", ".join(entities)},
+        )
+
+
+def async_sync_wind_degraded_issue(
+    hass: "HomeAssistant",
+    entry_id: str,
+    *,
+    zone_name: str,
+    unusable: list[str],
+    since: datetime | None,
+    now: datetime,
+    relies: bool,
+    measured: bool,
+    hold_blocked: bool | None,
+) -> None:
+    """A dedicated wind sensor is unusable while another source still measures.
+
+    ``since`` is when this began to matter, None when it does not.
+    ``hold_blocked`` says whether a safety hold evaluated just now is being kept
+    only by this sensor; None means the caller did not evaluate the holds, and
+    then the issue may be removed but is neither raised nor reworded.  During a
+    complete loss an existing issue is left alone until the complete loss is
+    reported in its place, so a briefly absent second source does not discard the
+    user's dismissal.  Errors propagate."""
+    from homeassistant.helpers import issue_registry as ir
+
+    registry = ir.async_get(hass)
+    issue_id = ISSUE_PREFIX_WIND_DEGRADED + entry_id
+    existing = registry.async_get_issue(DOMAIN, issue_id)
+    if unusable and since is None and hold_blocked is None:
+        return                                  # not yet known whether it matters
+    if not unusable or since is None:
+        obsolete = True
+    elif not measured:
+        loss = registry.async_get_issue(DOMAIN, wind_issue_id(entry_id))
+        if relies and not (loss is not None and loss.active):
+            return
+        obsolete = True
+    elif hold_blocked is None:
+        return
+    else:
+        obsolete = not (relies or hold_blocked)
+    if obsolete:
+        if existing is not None:
+            ir.async_delete_issue(hass, DOMAIN, issue_id)
+        return
+    still_open = existing is not None and existing.active
+    if still_open or (now - since).total_seconds() >= WIND_LOSS_ISSUE_DELAY_S:
+        ir.async_create_issue(
+            hass, DOMAIN, issue_id,
+            is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+            translation_key=KEY_WIND_DEGRADED_HOLD if hold_blocked else KEY_WIND_DEGRADED,
+            translation_placeholders={"zone": zone_name, "entities": ", ".join(unusable)},
         )
 
 

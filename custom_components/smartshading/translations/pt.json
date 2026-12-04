@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Entradas meteorológicas e solares",
-        "description": "Tudo opcional. Uma entidade meteorológica (p. ex. DWD, yr.no) fornece automaticamente condição, nebulosidade e vento. Sensores dedicados substituem a entidade meteorológica para leituras locais mais precisas. A radiação solar tem de vir de um sensor dedicado: não é lida das entidades meteorológicas.",
+        "description": "Tudo opcional. Uma entidade meteorológica (p. ex. DWD, yr.no) fornece automaticamente condição, nebulosidade e vento. Sensores dedicados substituem a entidade meteorológica para leituras locais mais precisas. O vento é a exceção: todas as fontes são convertidas automaticamente para m/s e conta o valor válido mais alto. A radiação solar tem de vir de um sensor dedicado: não é lida das entidades meteorológicas.",
         "data": {
           "weather_entity_id": "Entidade meteorológica",
           "solar_radiation_sensor_id": "Sensor de radiação solar (W/m²)",
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nebulosidade (0–100 %)",
-          "wind_speed_sensor_id": "Sensor de velocidade do vento (m/s) — use a rajada para toldos/telas se disponível",
+          "wind_speed_sensor_id": "Sensor de velocidade do vento (unidade convertida automaticamente); para toldos/telas use a rajada se disponível",
           "rain_sensor_id": "Sensor de chuva (binário ligado/desligado ou taxa numérica mm/h) – opcional",
           "wind_threshold_ms": "Limite de proteção contra vento para toldos (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocidade do vento a partir da qual os toldos desta zona são recolhidos; é usado o valor mais alto entre o sensor de vento, a velocidade do vento da entidade meteorológica e a sua rajada. O padrão é 14 m/s e só pode ser reduzido. Escolha-o de acordo com as indicações do fabricante do toldo. Os outros tipos de cobertura e a proteção contra tempestades (20 m/s) não são afetados. Um toldo também atribuído noutro local usa o valor mais baixo. As velocidades são convertidas para m/s (são suportados m/s, km/h, mph, kn, ft/s e Beaufort; Beaufort conta como o limite superior do grau); um valor de uma entidade meteorológica sem unidade suportada é ignorado."
+          "wind_threshold_ms": "Velocidade do vento a partir da qual os toldos desta zona são recolhidos; é usado o valor mais alto entre o sensor de vento, a velocidade do vento da entidade meteorológica e a sua rajada. O padrão é 14 m/s e só pode ser reduzido. Escolha-o de acordo com as indicações do fabricante do toldo. Os outros tipos de cobertura e a proteção contra tempestades (20 m/s) não são afetados. Um toldo também atribuído noutro local usa o valor mais baixo. As velocidades são convertidas para m/s (são suportados m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s e Beaufort; Beaufort conta como o limite superior do grau); um valor de uma entidade meteorológica sem unidade suportada é ignorado."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Entradas meteorológicas e solares (opcional)",
-        "description": "Tudo opcional. Uma entidade meteorológica (p. ex. DWD, yr.no) fornece automaticamente condição, nebulosidade e vento. Sensores dedicados substituem-na para leituras locais mais precisas. A radiação solar requer um sensor dedicado. Pode ignorar este passo e adicionar entradas mais tarde.",
+        "description": "Tudo opcional. Uma entidade meteorológica (p. ex. DWD, yr.no) fornece automaticamente condição, nebulosidade e vento. Sensores dedicados substituem-na para leituras locais mais precisas. O vento é a exceção: todas as fontes são convertidas automaticamente para m/s e conta o valor válido mais alto. A radiação solar requer um sensor dedicado. Pode ignorar este passo e adicionar entradas mais tarde.",
         "data": {
           "weather_entity_id": "Entidade meteorológica",
           "solar_radiation_sensor_id": "Sensor de radiação solar (W/m²)",
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nebulosidade (0–100 %)",
-          "wind_speed_sensor_id": "Sensor de velocidade do vento (m/s) — use a rajada para toldos/telas se disponível",
+          "wind_speed_sensor_id": "Sensor de velocidade do vento (unidade convertida automaticamente); para toldos/telas use a rajada se disponível",
           "rain_sensor_id": "Sensor de chuva (binário ligado/desligado ou taxa numérica mm/h) – opcional"
         }
       },

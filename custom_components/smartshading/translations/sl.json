@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Vremenski in sončni vhodi",
-        "description": "Vse neobvezno. Entiteta vremena (npr. DWD, yr.no) samodejno zagotavlja razmere, oblačnost in veter. Namenski senzorji nadomestijo vremensko entiteto za natančnejše lokalne meritve. Sončno sevanje mora prihajati iz namenskega senzorja: ne bere se iz vremenskih entitet.",
+        "description": "Vse neobvezno. Entiteta vremena (npr. DWD, yr.no) samodejno zagotavlja razmere, oblačnost in veter. Namenski senzorji nadomestijo vremensko entiteto za natančnejše lokalne meritve. Izjema je veter: vsi viri se samodejno pretvorijo v m/s in šteje najvišja veljavna vrednost. Sončno sevanje mora prihajati iz namenskega senzorja: ne bere se iz vremenskih entitet.",
         "data": {
           "weather_entity_id": "Vremenska entiteta",
           "solar_radiation_sensor_id": "Senzor sončnega sevanja (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor zunanje temperature",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
-          "wind_speed_sensor_id": "Senzor hitrosti vetra (m/s) — za tende/screene uporabite sunke vetra, če so na voljo",
+          "wind_speed_sensor_id": "Senzor hitrosti vetra (enota se pretvori samodejno); za tende/screene uporabite sunke vetra, če so na voljo",
           "rain_sensor_id": "Senzor dežja (binarno vklop/izklop ali številčna vrednost mm/h) – neobvezno",
           "wind_threshold_ms": "Prag zaščite markiz pred vetrom (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Hitrost vetra, pri kateri se markize v tej coni uvlečejo; uporabi se najvišja vrednost med senzorjem vetra, hitrostjo vetra vremenske entitete in njenimi sunki. Privzeto je 14 m/s, vrednost pa je mogoče samo znižati. Izberite jo po navodilih proizvajalca markize. Druge vrste senčil in zaščita pred nevihto (20 m/s) niso prizadete. Markiza, dodeljena tudi drugje, uporablja najnižjo vrednost. Hitrosti se pretvorijo v m/s (podprti so m/s, km/h, mph, kn, ft/s in Beaufort; Beaufort šteje kot zgornja meja stopnje); vrednost vremenske entitete brez podprte enote se prezre."
+          "wind_threshold_ms": "Hitrost vetra, pri kateri se markize v tej coni uvlečejo; uporabi se najvišja vrednost med senzorjem vetra, hitrostjo vetra vremenske entitete in njenimi sunki. Privzeto je 14 m/s, vrednost pa je mogoče samo znižati. Izberite jo po navodilih proizvajalca markize. Druge vrste senčil in zaščita pred nevihto (20 m/s) niso prizadete. Markiza, dodeljena tudi drugje, uporablja najnižjo vrednost. Hitrosti se pretvorijo v m/s (podprti so m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s in Beaufort; Beaufort šteje kot zgornja meja stopnje); vrednost vremenske entitete brez podprte enote se prezre."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Vremenski in sončni vhodi (neobvezno)",
-        "description": "Vse neobvezno. Entiteta vremena (npr. DWD, yr.no) samodejno zagotavlja razmere, oblačnost in veter. Namenski senzorji jo nadomestijo za natančnejše lokalne meritve. Sončno sevanje zahteva namenski senzor. Ta korak lahko preskočite in vhode dodate pozneje.",
+        "description": "Vse neobvezno. Entiteta vremena (npr. DWD, yr.no) samodejno zagotavlja razmere, oblačnost in veter. Namenski senzorji jo nadomestijo za natančnejše lokalne meritve. Izjema je veter: vsi viri se samodejno pretvorijo v m/s in šteje najvišja veljavna vrednost. Sončno sevanje zahteva namenski senzor. Ta korak lahko preskočite in vhode dodate pozneje.",
         "data": {
           "weather_entity_id": "Vremenska entiteta",
           "solar_radiation_sensor_id": "Senzor sončnega sevanja (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor zunanje temperature",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
-          "wind_speed_sensor_id": "Senzor hitrosti vetra (m/s) — za tende/screene uporabite sunke vetra, če so na voljo",
+          "wind_speed_sensor_id": "Senzor hitrosti vetra (enota se pretvori samodejno); za tende/screene uporabite sunke vetra, če so na voljo",
           "rain_sensor_id": "Senzor dežja (binarno vklop/izklop ali številčna vrednost mm/h) – neobvezno"
         }
       },

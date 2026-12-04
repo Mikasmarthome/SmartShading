@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Intrări meteo și solare",
-        "description": "Toate opționale. O entitate meteo (de ex. DWD, yr.no) furnizează automat condiția, nebulozitatea și vântul. Senzorii dedicați înlocuiesc entitatea meteo pentru citiri locale mai precise. Radiația solară trebuie să provină de la un senzor dedicat: nu este citită din entitățile meteo.",
+        "description": "Toate opționale. O entitate meteo (de ex. DWD, yr.no) furnizează automat condiția, nebulozitatea și vântul. Senzorii dedicați înlocuiesc entitatea meteo pentru citiri locale mai precise. Vântul face excepție: fiecare sursă este convertită automat în m/s și contează cea mai mare valoare validă. Radiația solară trebuie să provină de la un senzor dedicat: nu este citită din entitățile meteo.",
         "data": {
           "weather_entity_id": "Entitate meteo",
           "solar_radiation_sensor_id": "Senzor de radiație solară (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor de temperatură exterioară",
           "cloud_cover_sensor_id": "Senzor de nebulozitate (0–100 %)",
-          "wind_speed_sensor_id": "Senzor de viteză a vântului (m/s) — folosiți rafalele de vânt pentru copertine/screenuri dacă sunt disponibile",
+          "wind_speed_sensor_id": "Senzor de viteză a vântului (unitatea este convertită automat); pentru copertine/screenuri folosiți rafalele dacă sunt disponibile",
           "rain_sensor_id": "Senzor de ploaie (binar pornit/oprit sau valoare numerică mm/h) – opțional",
           "wind_threshold_ms": "Prag de protecție la vânt pentru copertine (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Viteza vântului de la care copertinele din această zonă sunt retrase; se folosește cea mai mare valoare dintre senzorul de vânt, viteza vântului entității meteo și rafala acesteia. Valoarea implicită este 14 m/s și poate fi doar redusă. Alegeți-o conform indicațiilor producătorului copertinei. Celelalte tipuri de umbrire și protecția la furtună (20 m/s) nu sunt afectate. O copertină atribuită și în altă parte folosește cea mai mică valoare. Vitezele sunt convertite în m/s (sunt acceptate m/s, km/h, mph, kn, ft/s și Beaufort; Beaufort se consideră limita superioară a treptei); o valoare a unei entități meteo fără unitate acceptată este ignorată."
+          "wind_threshold_ms": "Viteza vântului de la care copertinele din această zonă sunt retrase; se folosește cea mai mare valoare dintre senzorul de vânt, viteza vântului entității meteo și rafala acesteia. Valoarea implicită este 14 m/s și poate fi doar redusă. Alegeți-o conform indicațiilor producătorului copertinei. Celelalte tipuri de umbrire și protecția la furtună (20 m/s) nu sunt afectate. O copertină atribuită și în altă parte folosește cea mai mică valoare. Vitezele sunt convertite în m/s (sunt acceptate m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s și Beaufort; Beaufort se consideră limita superioară a treptei); o valoare a unei entități meteo fără unitate acceptată este ignorată."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Intrări meteo și solare (opțional)",
-        "description": "Toate opționale. O entitate meteo (de ex. DWD, yr.no) furnizează automat condiția, nebulozitatea și vântul. Senzorii dedicați o înlocuiesc pentru citiri locale mai precise. Radiația solară necesită un senzor dedicat. Puteți sări peste acest pas și adăuga intrările mai târziu.",
+        "description": "Toate opționale. O entitate meteo (de ex. DWD, yr.no) furnizează automat condiția, nebulozitatea și vântul. Senzorii dedicați o înlocuiesc pentru citiri locale mai precise. Vântul face excepție: fiecare sursă este convertită automat în m/s și contează cea mai mare valoare validă. Radiația solară necesită un senzor dedicat. Puteți sări peste acest pas și adăuga intrările mai târziu.",
         "data": {
           "weather_entity_id": "Entitate meteo",
           "solar_radiation_sensor_id": "Senzor de radiație solară (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor de temperatură exterioară",
           "cloud_cover_sensor_id": "Senzor de nebulozitate (0–100 %)",
-          "wind_speed_sensor_id": "Senzor de viteză a vântului (m/s) — folosiți rafalele de vânt pentru copertine/screenuri dacă sunt disponibile",
+          "wind_speed_sensor_id": "Senzor de viteză a vântului (unitatea este convertită automat); pentru copertine/screenuri folosiți rafalele dacă sunt disponibile",
           "rain_sensor_id": "Senzor de ploaie (binar pornit/oprit sau valoare numerică mm/h) – opțional"
         }
       },

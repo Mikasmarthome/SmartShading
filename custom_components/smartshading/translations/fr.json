@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Entrées météo et solaires",
-        "description": "Tout est optionnel. Une entité météo (p. ex. DWD, yr.no) fournit automatiquement les conditions, la nébulosité et le vent. Des capteurs dédiés remplacent l'entité météo pour des relevés locaux plus précis. Le rayonnement solaire doit provenir d'un capteur dédié : il n'est pas lu depuis les entités météo.",
+        "description": "Tout est optionnel. Une entité météo (p. ex. DWD, yr.no) fournit automatiquement les conditions, la nébulosité et le vent. Des capteurs dédiés remplacent l'entité météo pour des relevés locaux plus précis. Le vent fait exception : chaque source est convertie automatiquement en m/s et la valeur valide la plus élevée compte. Le rayonnement solaire doit provenir d'un capteur dédié : il n'est pas lu depuis les entités météo.",
         "data": {
           "weather_entity_id": "Entité météo",
           "solar_radiation_sensor_id": "Capteur de rayonnement solaire (W/m²)",
           "outdoor_temperature_sensor_id": "Capteur de température extérieure",
           "cloud_cover_sensor_id": "Capteur de nébulosité (0–100 %)",
-          "wind_speed_sensor_id": "Capteur de vitesse du vent (m/s) — utilisez les rafales pour les stores bannes/screens si disponible",
+          "wind_speed_sensor_id": "Capteur de vitesse du vent (unité convertie automatiquement) ; pour les stores bannes/screens, utilisez les rafales si disponibles",
           "rain_sensor_id": "Capteur de pluie (binaire marche/arrêt ou taux numérique mm/h) – facultatif",
           "wind_threshold_ms": "Seuil de protection contre le vent des stores bannes (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Vitesse du vent à partir de laquelle les stores bannes de cette zone sont rentrés ; la valeur la plus élevée entre le capteur de vent, la vitesse du vent de l'entité météo et sa rafale est utilisée. La valeur par défaut est 14 m/s et elle ne peut être qu'abaissée. Choisissez-la selon les indications du fabricant du store. Les autres types de protection et la protection contre la tempête (20 m/s) ne sont pas concernés. Un store également attribué ailleurs utilise la valeur la plus basse. Les vitesses sont converties en m/s (m/s, km/h, mph, kn, ft/s et Beaufort sont pris en charge ; Beaufort compte pour la limite haute de son degré) ; une valeur d'entité météo sans unité prise en charge est ignorée."
+          "wind_threshold_ms": "Vitesse du vent à partir de laquelle les stores bannes de cette zone sont rentrés ; la valeur la plus élevée entre le capteur de vent, la vitesse du vent de l'entité météo et sa rafale est utilisée. La valeur par défaut est 14 m/s et elle ne peut être qu'abaissée. Choisissez-la selon les indications du fabricant du store. Les autres types de protection et la protection contre la tempête (20 m/s) ne sont pas concernés. Un store également attribué ailleurs utilise la valeur la plus basse. Les vitesses sont converties en m/s (m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s et Beaufort sont pris en charge ; Beaufort compte pour la limite haute de son degré) ; une valeur d'entité météo sans unité prise en charge est ignorée."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Entrées météo et solaires (optionnel)",
-        "description": "Tout est optionnel. Une entité météo (p. ex. DWD, yr.no) fournit automatiquement les conditions, la nébulosité et le vent. Des capteurs dédiés la remplacent pour des relevés locaux plus précis. Le rayonnement solaire nécessite un capteur dédié. Vous pouvez ignorer cette étape et ajouter des entrées plus tard.",
+        "description": "Tout est optionnel. Une entité météo (p. ex. DWD, yr.no) fournit automatiquement les conditions, la nébulosité et le vent. Des capteurs dédiés la remplacent pour des relevés locaux plus précis. Le vent fait exception : chaque source est convertie automatiquement en m/s et la valeur valide la plus élevée compte. Le rayonnement solaire nécessite un capteur dédié. Vous pouvez ignorer cette étape et ajouter des entrées plus tard.",
         "data": {
           "weather_entity_id": "Entité météo",
           "solar_radiation_sensor_id": "Capteur de rayonnement solaire (W/m²)",
           "outdoor_temperature_sensor_id": "Capteur de température extérieure",
           "cloud_cover_sensor_id": "Capteur de nébulosité (0–100 %)",
-          "wind_speed_sensor_id": "Capteur de vitesse du vent (m/s) — utilisez les rafales pour les stores bannes/screens si disponible",
+          "wind_speed_sensor_id": "Capteur de vitesse du vent (unité convertie automatiquement) ; pour les stores bannes/screens, utilisez les rafales si disponibles",
           "rain_sensor_id": "Capteur de pluie (binaire marche/arrêt ou taux numérique mm/h) – facultatif"
         }
       },

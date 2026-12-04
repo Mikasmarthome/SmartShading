@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Entrades meteorològiques i solars",
-        "description": "Tot opcional. Una entitat meteorològica (p. ex. DWD, yr.no) proporciona automàticament condició, nuvolositat i vent. Els sensors dedicats substitueixen l'entitat meteorològica per a lectures locals més precises. La radiació solar ha de provenir d'un sensor dedicat: no es llegeix de les entitats meteorològiques.",
+        "description": "Tot opcional. Una entitat meteorològica (p. ex. DWD, yr.no) proporciona automàticament condició, nuvolositat i vent. Els sensors dedicats substitueixen l'entitat meteorològica per a lectures locals més precises. El vent n'és l'excepció: totes les fonts es converteixen automàticament a m/s i compta el valor vàlid més alt. La radiació solar ha de provenir d'un sensor dedicat: no es llegeix de les entitats meteorològiques.",
         "data": {
           "weather_entity_id": "Entitat meteorològica",
           "solar_radiation_sensor_id": "Sensor de radiació solar (W/m²)",
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nuvolositat (0–100 %)",
-          "wind_speed_sensor_id": "Sensor de velocitat del vent (m/s) — fes servir la ratxa de vent per a tendals/screens si està disponible",
+          "wind_speed_sensor_id": "Sensor de velocitat del vent (la unitat es converteix automàticament); per a tendals/screens fes servir la ratxa si està disponible",
           "rain_sensor_id": "Sensor de pluja (binari encès/apagat o valor numèric mm/h) – opcional",
           "wind_threshold_ms": "Llindar de protecció contra el vent per a tendals (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocitat del vent a partir de la qual es recullen els tendals d'aquesta zona; s'utilitza el valor més alt entre el sensor de vent, la velocitat del vent de l'entitat meteorològica i la seva ratxa. El valor per defecte és 14 m/s i només es pot reduir. Trieu-lo segons les indicacions del fabricant del tendal. Els altres tipus de tancament i la protecció contra tempestes (20 m/s) no es veuen afectats. Un tendal assignat també en un altre lloc fa servir el valor més baix. Les velocitats es converteixen a m/s (s'admeten m/s, km/h, mph, kn, ft/s i Beaufort; Beaufort es compta com el límit superior de la seva escala); un valor d'una entitat meteorològica sense unitat admesa s'ignora."
+          "wind_threshold_ms": "Velocitat del vent a partir de la qual es recullen els tendals d'aquesta zona; s'utilitza el valor més alt entre el sensor de vent, la velocitat del vent de l'entitat meteorològica i la seva ratxa. El valor per defecte és 14 m/s i només es pot reduir. Trieu-lo segons les indicacions del fabricant del tendal. Els altres tipus de tancament i la protecció contra tempestes (20 m/s) no es veuen afectats. Un tendal assignat també en un altre lloc fa servir el valor més baix. Les velocitats es converteixen a m/s (s'admeten m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s i Beaufort; Beaufort es compta com el límit superior de la seva escala); un valor d'una entitat meteorològica sense unitat admesa s'ignora."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Entrades meteorològiques i solars (opcional)",
-        "description": "Tot opcional. Una entitat meteorològica (p. ex. DWD, yr.no) proporciona automàticament condició, nuvolositat i vent. Els sensors dedicats la substitueixen per a lectures locals més precises. La radiació solar requereix un sensor dedicat. Pots ometre aquest pas i afegir entrades més tard.",
+        "description": "Tot opcional. Una entitat meteorològica (p. ex. DWD, yr.no) proporciona automàticament condició, nuvolositat i vent. Els sensors dedicats la substitueixen per a lectures locals més precises. El vent n'és l'excepció: totes les fonts es converteixen automàticament a m/s i compta el valor vàlid més alt. La radiació solar requereix un sensor dedicat. Pots ometre aquest pas i afegir entrades més tard.",
         "data": {
           "weather_entity_id": "Entitat meteorològica",
           "solar_radiation_sensor_id": "Sensor de radiació solar (W/m²)",
           "outdoor_temperature_sensor_id": "Sensor de temperatura exterior",
           "cloud_cover_sensor_id": "Sensor de nuvolositat (0–100 %)",
-          "wind_speed_sensor_id": "Sensor de velocitat del vent (m/s) — fes servir la ratxa de vent per a tendals/screens si està disponible",
+          "wind_speed_sensor_id": "Sensor de velocitat del vent (la unitat es converteix automàticament); per a tendals/screens fes servir la ratxa si està disponible",
           "rain_sensor_id": "Sensor de pluja (binari encès/apagat o valor numèric mm/h) – opcional"
         }
       },

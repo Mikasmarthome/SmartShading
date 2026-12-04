@@ -70,6 +70,35 @@ def test_a_reading_just_below_a_threshold_stays_below(value, unit, threshold) ->
 
 
 # ---------------------------------------------------------------------------
+# in/s, m/min and mm/s around the 3, 14 and 20 m/s thresholds
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("unit, value, expected", [
+    ("in/s", 100.0, 2.54), ("m/min", 60.0, 1.0), ("mm/s", 1000.0, 1.0),
+    ("IN/S", 100.0, 2.54), (" m/min ", 90.0, 1.5), ("mm/s", 0.0, 0.0),
+    ("m/min", 100.0, 1.666667),                          # six decimals, like every unit
+])
+def test_the_additional_units_are_converted(unit, value, expected) -> None:
+    assert norm(value, unit) == (expected, WIND_MEASURED)
+    assert norm(value, unit, implicit_ms=True) == (expected, WIND_MEASURED)
+
+
+@pytest.mark.parametrize("unit, below, at_or_above, threshold", [
+    ("in/s", 118.11, 118.12, 3.0), ("in/s", 551.18, 551.19, 14.0), ("in/s", 787.40, 787.41, 20.0),
+    ("m/min", 179.99, 180.0, 3.0), ("m/min", 839.99, 840.0, 14.0), ("m/min", 1199.99, 1200.0, 20.0),
+    ("mm/s", 2999.99, 3000.0, 3.0), ("mm/s", 13999.99, 14000.0, 14.0), ("mm/s", 19999.99, 20000.0, 20.0),
+])
+def test_the_additional_units_cross_the_thresholds_exactly(unit, below, at_or_above, threshold) -> None:
+    assert norm(below, unit)[0] < threshold <= norm(at_or_above, unit)[0]
+
+
+@pytest.mark.parametrize("unit", ["in/s", "m/min", "mm/s"])
+@pytest.mark.parametrize("value", [-1.0, float("nan"), float("inf")])
+def test_the_additional_units_validate_like_the_others(unit, value) -> None:
+    assert norm(value, unit) == (None, WIND_INVALID_VALUE)
+
+
+# ---------------------------------------------------------------------------
 # Beaufort: documented upper-bound convention
 # ---------------------------------------------------------------------------
 
@@ -107,7 +136,7 @@ def test_beaufort_outside_zero_to_twelve_is_invalid(force) -> None:
 # Units that are missing, empty or not supported
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("unit", ["furlongs/fortnight", "m/min", "mm/s", "in/s", "°C", "%", "ms", "bf0"])
+@pytest.mark.parametrize("unit", ["furlongs/fortnight", "ft/min", "cm/s", "in/min", "°C", "%", "ms", "bf0"])
 @pytest.mark.parametrize("implicit", [False, True])
 def test_an_explicit_unsupported_unit_is_never_assumed_to_be_ms(unit, implicit) -> None:
     assert norm(30.0, unit, implicit_ms=implicit) == (None, WIND_INVALID_UNIT)

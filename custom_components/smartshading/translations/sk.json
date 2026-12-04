@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Vstupy počasia a slnka",
-        "description": "Všetko voliteľné. Entita počasia (napr. DWD, yr.no) automaticky poskytuje podmienky, oblačnosť a vietor. Vyhradené senzory nahrádzajú entitu počasia pre presnejšie miestne hodnoty. Slnečné žiarenie musí pochádzať z vyhradeného senzora: z entít počasia sa nečíta.",
+        "description": "Všetko voliteľné. Entita počasia (napr. DWD, yr.no) automaticky poskytuje podmienky, oblačnosť a vietor. Vyhradené senzory nahrádzajú entitu počasia pre presnejšie miestne hodnoty. Výnimkou je vietor: každý zdroj sa automaticky prevádza na m/s a platí najvyššia platná hodnota. Slnečné žiarenie musí pochádzať z vyhradeného senzora: z entít počasia sa nečíta.",
         "data": {
           "weather_entity_id": "Entita počasia",
           "solar_radiation_sensor_id": "Senzor slnečného žiarenia (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor vonkajšej teploty",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
-          "wind_speed_sensor_id": "Senzor rýchlosti vetra (m/s) — pre markízy/screeny použite nárazy vetra, ak sú k dispozícii",
+          "wind_speed_sensor_id": "Senzor rýchlosti vetra (jednotka sa prevádza automaticky); pre markízy/screeny použite nárazy vetra, ak sú k dispozícii",
           "rain_sensor_id": "Snímač dažďa (binárny zap/vyp alebo číselná hodnota mm/h) – voliteľné",
           "wind_threshold_ms": "Prah ochrany markíz pred vetrom (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Rýchlosť vetra, pri ktorej sa markízy v tejto zóne zatiahnu; použije sa najvyššia hodnota z veterného senzora, rýchlosti vetra entity počasia a jej nárazov. Predvolená hodnota je 14 m/s a možno ju len znížiť. Zvoľte ju podľa pokynov výrobcu markízy. Ostatné typy tienenia a ochrana pred búrkou (20 m/s) nie sú dotknuté. Markíza priradená aj inde používa najnižšiu hodnotu. Rýchlosti sa prevádzajú na m/s (podporované sú m/s, km/h, mph, kn, ft/s a Beaufort; Beaufort sa berie ako horná hranica stupňa); hodnota entity počasia bez podporovanej jednotky sa ignoruje."
+          "wind_threshold_ms": "Rýchlosť vetra, pri ktorej sa markízy v tejto zóne zatiahnu; použije sa najvyššia hodnota z veterného senzora, rýchlosti vetra entity počasia a jej nárazov. Predvolená hodnota je 14 m/s a možno ju len znížiť. Zvoľte ju podľa pokynov výrobcu markízy. Ostatné typy tienenia a ochrana pred búrkou (20 m/s) nie sú dotknuté. Markíza priradená aj inde používa najnižšiu hodnotu. Rýchlosti sa prevádzajú na m/s (podporované sú m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s a Beaufort; Beaufort sa berie ako horná hranica stupňa); hodnota entity počasia bez podporovanej jednotky sa ignoruje."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Vstupy počasia a slnka (voliteľné)",
-        "description": "Všetko voliteľné. Entita počasia (napr. DWD, yr.no) automaticky poskytuje podmienky, oblačnosť a vietor. Vyhradené senzory ju nahrádzajú pre presnejšie miestne hodnoty. Slnečné žiarenie vyžaduje vyhradený senzor. Tento krok môžete preskočiť a vstupy pridať neskôr.",
+        "description": "Všetko voliteľné. Entita počasia (napr. DWD, yr.no) automaticky poskytuje podmienky, oblačnosť a vietor. Vyhradené senzory ju nahrádzajú pre presnejšie miestne hodnoty. Výnimkou je vietor: každý zdroj sa automaticky prevádza na m/s a platí najvyššia platná hodnota. Slnečné žiarenie vyžaduje vyhradený senzor. Tento krok môžete preskočiť a vstupy pridať neskôr.",
         "data": {
           "weather_entity_id": "Entita počasia",
           "solar_radiation_sensor_id": "Senzor slnečného žiarenia (W/m²)",
           "outdoor_temperature_sensor_id": "Senzor vonkajšej teploty",
           "cloud_cover_sensor_id": "Senzor oblačnosti (0–100 %)",
-          "wind_speed_sensor_id": "Senzor rýchlosti vetra (m/s) — pre markízy/screeny použite nárazy vetra, ak sú k dispozícii",
+          "wind_speed_sensor_id": "Senzor rýchlosti vetra (jednotka sa prevádza automaticky); pre markízy/screeny použite nárazy vetra, ak sú k dispozícii",
           "rain_sensor_id": "Snímač dažďa (binárny zap/vyp alebo číselná hodnota mm/h) – voliteľné"
         }
       },

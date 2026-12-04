@@ -79,6 +79,32 @@ def test_the_english_degraded_texts_say_what_still_works_and_what_is_kept() -> N
     assert "cannot end" not in plain["description"]
 
 
+@pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)
+def test_the_wind_sensor_label_and_help_no_longer_demand_ms(path) -> None:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    labels = {data[flow]["step"]["weather"]["data"]["wind_speed_sensor_id"] for flow in ("config", "options")}
+    assert len(labels) == 1
+    label = labels.pop()
+    assert "(m/s)" not in label and "(м/с)" not in label and "（m/s）" not in label
+    help_text = data["options"]["step"]["weather"]["data_description"]["wind_threshold_ms"]
+    for unit in ("km/h", "mph", "kn", "ft/s", "in/s", "m/min", "mm/s"):
+        assert unit in help_text or (unit == "km/h" and "км/год" in help_text) \
+            or (unit == "km/h" and "км/ч" in help_text)
+    for flow in ("config", "options"):
+        description = data[flow]["step"]["weather"]["description"]
+        assert "m/s" in description or "м/с" in description
+
+
+def test_the_english_weather_step_explains_conversion_and_the_highest_value() -> None:
+    data = json.loads(TEXT_FILES[0].read_text(encoding="utf-8"))
+    for flow in ("config", "options"):
+        description = data[flow]["step"]["weather"]["description"]
+        assert "Wind is the exception" in description
+        assert "converted to m/s automatically" in description or "converted to m/s" in description
+        assert "highest valid value counts" in description
+    assert "converted automatically" in data["config"]["step"]["weather"]["data"]["wind_speed_sensor_id"]
+
+
 def test_the_repair_takes_no_part_in_decisions_holds_or_dispatch() -> None:
     imported = {
         node.module or "" for node in ast.walk(ast.parse(RUNTIME)) if isinstance(node, ast.ImportFrom)

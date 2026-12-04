@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Wetter und Solareingaben",
-        "description": "Alles optional. Eine Wetter-Entität (z. B. DWD, yr.no) liefert automatisch Wetterzustand, Bewölkungsgrad und Wind. Dedizierte Sensoren überschreiben die Wetter-Entität für präzisere lokale Messwerte. Sonnenstrahlung erfordert einen dedizierten Sensor – sie wird nicht aus Wetter-Entitäten gelesen.",
+        "description": "Alles optional. Eine Wetter-Entität (z. B. DWD, yr.no) liefert automatisch Wetterzustand, Bewölkungsgrad und Wind. Dedizierte Sensoren überschreiben die Wetter-Entität für präzisere lokale Messwerte. Ausnahme ist der Wind: Alle Quellen werden automatisch in m/s umgerechnet, und der höchste gültige Wert zählt. Sonnenstrahlung erfordert einen dedizierten Sensor – sie wird nicht aus Wetter-Entitäten gelesen.",
         "data": {
           "weather_entity_id": "Wetter-Entität",
           "solar_radiation_sensor_id": "Solarstrahlungssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Außentemperatursensor",
           "cloud_cover_sensor_id": "Bewölkungsgrad (0–100 %)",
-          "wind_speed_sensor_id": "Windgeschwindigkeit (m/s) – bei Markisen/Screens möglichst Böengeschwindigkeit verwenden",
+          "wind_speed_sensor_id": "Windgeschwindigkeitssensor (Einheit wird automatisch umgerechnet); bei Markisen/Screens möglichst Böengeschwindigkeit verwenden",
           "rain_sensor_id": "Regensensor (binär oder mm/h) – optional",
           "wind_threshold_ms": "Windschutz-Schwelle für Markisen (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Windgeschwindigkeit, ab der Markisen dieser Zone eingefahren werden; verwendet wird der höchste Wert aus Windsensor, Dauerwind der Wetter-Entität und deren Böen. Standard ist 14 m/s, der Wert kann nur niedriger eingestellt werden. Wähle ihn nach den Angaben des Markisenherstellers. Andere Behangarten und der Sturmschutz (20 m/s) bleiben unberührt. Eine Markise, die auch an anderer Stelle zugeordnet ist, verwendet den niedrigsten Wert. Geschwindigkeiten werden in m/s umgerechnet (unterstützt: m/s, km/h, mph, kn, ft/s und Beaufort; Beaufort zählt als obere Grenze der Stufe); ein Wert einer Wetter-Entität ohne unterstützte Einheit wird ignoriert."
+          "wind_threshold_ms": "Windgeschwindigkeit, ab der Markisen dieser Zone eingefahren werden; verwendet wird der höchste Wert aus Windsensor, Dauerwind der Wetter-Entität und deren Böen. Standard ist 14 m/s, der Wert kann nur niedriger eingestellt werden. Wähle ihn nach den Angaben des Markisenherstellers. Andere Behangarten und der Sturmschutz (20 m/s) bleiben unberührt. Eine Markise, die auch an anderer Stelle zugeordnet ist, verwendet den niedrigsten Wert. Geschwindigkeiten werden in m/s umgerechnet (unterstützt: m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s und Beaufort; Beaufort zählt als obere Grenze der Stufe); ein Wert einer Wetter-Entität ohne unterstützte Einheit wird ignoriert."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Wetter- und Solareingaben (optional)",
-        "description": "Alles optional. Eine Wetter-Entität (z. B. DWD, yr.no) liefert automatisch Wetterzustand, Bewölkungsgrad und Wind. Dedizierte Sensoren überschreiben sie für präzisere lokale Messwerte. Sonnenstrahlung erfordert einen dedizierten Sensor. Dieser Schritt kann übersprungen und später nachgeholt werden.",
+        "description": "Alles optional. Eine Wetter-Entität (z. B. DWD, yr.no) liefert automatisch Wetterzustand, Bewölkungsgrad und Wind. Dedizierte Sensoren überschreiben sie für präzisere lokale Messwerte. Ausnahme ist der Wind: Alle Quellen werden automatisch in m/s umgerechnet, und der höchste gültige Wert zählt. Sonnenstrahlung erfordert einen dedizierten Sensor. Dieser Schritt kann übersprungen und später nachgeholt werden.",
         "data": {
           "weather_entity_id": "Wetter-Entität",
           "solar_radiation_sensor_id": "Solarstrahlungssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Außentemperatursensor",
           "cloud_cover_sensor_id": "Bewölkungsgrad (0–100 %)",
-          "wind_speed_sensor_id": "Windgeschwindigkeit (m/s) – bei Markisen/Screens möglichst Böengeschwindigkeit verwenden",
+          "wind_speed_sensor_id": "Windgeschwindigkeitssensor (Einheit wird automatisch umgerechnet); bei Markisen/Screens möglichst Böengeschwindigkeit verwenden",
           "rain_sensor_id": "Regensensor (binär oder mm/h) – optional"
         }
       },

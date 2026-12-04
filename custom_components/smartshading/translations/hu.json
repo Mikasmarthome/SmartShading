@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Időjárási és napsugárzási bemenetek",
-        "description": "Minden opcionális. Egy időjárás-entitás (pl. DWD, yr.no) automatikusan biztosítja az állapotot, a felhőzetet és a szelet. A dedikált érzékelők felülírják az időjárás-entitást a pontosabb helyi értékekért. A napsugárzásnak dedikált érzékelőből kell érkeznie: az időjárás-entitásokból nem olvasható ki.",
+        "description": "Minden opcionális. Egy időjárás-entitás (pl. DWD, yr.no) automatikusan biztosítja az állapotot, a felhőzetet és a szelet. A dedikált érzékelők felülírják az időjárás-entitást a pontosabb helyi értékekért. Kivétel a szél: minden forrás automatikusan m/s-ra van átszámítva, és a legmagasabb érvényes érték számít. A napsugárzásnak dedikált érzékelőből kell érkeznie: az időjárás-entitásokból nem olvasható ki.",
         "data": {
           "weather_entity_id": "Időjárás-entitás",
           "solar_radiation_sensor_id": "Napsugárzás-érzékelő (W/m²)",
           "outdoor_temperature_sensor_id": "Kültéri hőmérséklet-érzékelő",
           "cloud_cover_sensor_id": "Felhőzet-érzékelő (0–100 %)",
-          "wind_speed_sensor_id": "Szélsebesség-érzékelő (m/s) — napellenzőkhöz/screenekhez használjon széllökést, ha elérhető",
+          "wind_speed_sensor_id": "Szélsebesség-érzékelő (a mértékegység átszámítása automatikus); napellenzőkhöz/screenekhez használjon széllökést, ha elérhető",
           "rain_sensor_id": "Esőérzékelő (bináris be/ki vagy numerikus mm/h érték) – opcionális",
           "wind_threshold_ms": "Napellenzők szélvédelmi küszöbe (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Az a szélsebesség, amelynél a zóna napellenzői behúzódnak; a szélérzékelő, az időjárás-entitás szélsebessége és széllökése közül a legmagasabb értéket használja. Az alapérték 14 m/s, és csak ennél alacsonyabbra állítható. A napellenző gyártójának útmutatása szerint válassza meg. Más árnyékolótípusokat és a viharvédelmet (20 m/s) nem érinti. A máshol is hozzárendelt napellenző a legalacsonyabb értéket használja. A sebességek m/s-ra vannak átszámítva (támogatott: m/s, km/h, mph, kn, ft/s és Beaufort; a Beaufort a fokozat felső határának számít); a támogatott mértékegység nélküli időjárás-entitás-érték figyelmen kívül marad."
+          "wind_threshold_ms": "Az a szélsebesség, amelynél a zóna napellenzői behúzódnak; a szélérzékelő, az időjárás-entitás szélsebessége és széllökése közül a legmagasabb értéket használja. Az alapérték 14 m/s, és csak ennél alacsonyabbra állítható. A napellenző gyártójának útmutatása szerint válassza meg. Más árnyékolótípusokat és a viharvédelmet (20 m/s) nem érinti. A máshol is hozzárendelt napellenző a legalacsonyabb értéket használja. A sebességek m/s-ra vannak átszámítva (támogatott: m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s és Beaufort; a Beaufort a fokozat felső határának számít); a támogatott mértékegység nélküli időjárás-entitás-érték figyelmen kívül marad."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Időjárási és napsugárzási bemenetek (opcionális)",
-        "description": "Minden opcionális. Egy időjárás-entitás (pl. DWD, yr.no) automatikusan biztosítja az állapotot, a felhőzetet és a szelet. A dedikált érzékelők felülírják a pontosabb helyi értékekért. A napsugárzás dedikált érzékelőt igényel. Ezt a lépést kihagyhatja, és a bemeneteket később adhatja hozzá.",
+        "description": "Minden opcionális. Egy időjárás-entitás (pl. DWD, yr.no) automatikusan biztosítja az állapotot, a felhőzetet és a szelet. A dedikált érzékelők felülírják a pontosabb helyi értékekért. Kivétel a szél: minden forrás automatikusan m/s-ra van átszámítva, és a legmagasabb érvényes érték számít. A napsugárzás dedikált érzékelőt igényel. Ezt a lépést kihagyhatja, és a bemeneteket később adhatja hozzá.",
         "data": {
           "weather_entity_id": "Időjárás-entitás",
           "solar_radiation_sensor_id": "Napsugárzás-érzékelő (W/m²)",
           "outdoor_temperature_sensor_id": "Kültéri hőmérséklet-érzékelő",
           "cloud_cover_sensor_id": "Felhőzet-érzékelő (0–100 %)",
-          "wind_speed_sensor_id": "Szélsebesség-érzékelő (m/s) — napellenzőkhöz/screenekhez használjon széllökést, ha elérhető",
+          "wind_speed_sensor_id": "Szélsebesség-érzékelő (a mértékegység átszámítása automatikus); napellenzőkhöz/screenekhez használjon széllökést, ha elérhető",
           "rain_sensor_id": "Esőérzékelő (bináris be/ki vagy numerikus mm/h érték) – opcionális"
         }
       },

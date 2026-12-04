@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Hava durumu ve güneş girdileri",
-        "description": "Tümü isteğe bağlı. Bir hava durumu varlığı (ör. DWD, yr.no) durumu, bulutluluğu ve rüzgârı otomatik olarak sağlar. Özel sensörler, daha hassas yerel okumalar için hava durumu varlığının yerini alır. Güneş radyasyonu özel bir sensörden gelmelidir: hava durumu varlıklarından okunmaz.",
+        "description": "Tümü isteğe bağlı. Bir hava durumu varlığı (ör. DWD, yr.no) durumu, bulutluluğu ve rüzgârı otomatik olarak sağlar. Özel sensörler, daha hassas yerel okumalar için hava durumu varlığının yerini alır. Rüzgâr istisnadır: her kaynak otomatik olarak m/s'ye çevrilir ve en yüksek geçerli değer sayılır. Güneş radyasyonu özel bir sensörden gelmelidir: hava durumu varlıklarından okunmaz.",
         "data": {
           "weather_entity_id": "Hava durumu varlığı",
           "solar_radiation_sensor_id": "Güneş radyasyonu sensörü (W/m²)",
           "outdoor_temperature_sensor_id": "Dış mekân sıcaklık sensörü",
           "cloud_cover_sensor_id": "Bulutluluk sensörü (0–100 %)",
-          "wind_speed_sensor_id": "Rüzgâr hızı sensörü (m/s) — tente/screenler için varsa rüzgâr hamlesini kullanın",
+          "wind_speed_sensor_id": "Rüzgâr hızı sensörü (birim otomatik dönüştürülür); tente/screenler için varsa rüzgâr hamlesini kullanın",
           "rain_sensor_id": "Yağmur sensörü (ikili açık/kapalı veya sayısal mm/sa değeri) – isteğe bağlı",
           "wind_threshold_ms": "Tenteler için rüzgâr koruma eşiği (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Bu bölgedeki tentelerin toplandığı rüzgâr hızı; rüzgâr sensörü, hava durumu varlığının rüzgâr hızı ve hamle değeri arasından en yüksek değer kullanılır. Varsayılan 14 m/s'dir ve yalnızca daha düşük ayarlanabilir. Tente üreticisinin yönlendirmesine göre seçin. Diğer örtü türleri ve fırtına koruması (20 m/s) etkilenmez. Başka bir yere de atanmış bir tente en düşük değeri kullanır. Hızlar m/s'ye çevrilir (m/s, km/h, mph, kn, ft/s ve Beaufort desteklenir; Beaufort, kademenin üst sınırı sayılır); desteklenen birimi olmayan bir hava durumu varlığı değeri yok sayılır."
+          "wind_threshold_ms": "Bu bölgedeki tentelerin toplandığı rüzgâr hızı; rüzgâr sensörü, hava durumu varlığının rüzgâr hızı ve hamle değeri arasından en yüksek değer kullanılır. Varsayılan 14 m/s'dir ve yalnızca daha düşük ayarlanabilir. Tente üreticisinin yönlendirmesine göre seçin. Diğer örtü türleri ve fırtına koruması (20 m/s) etkilenmez. Başka bir yere de atanmış bir tente en düşük değeri kullanır. Hızlar m/s'ye çevrilir (m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s ve Beaufort desteklenir; Beaufort, kademenin üst sınırı sayılır); desteklenen birimi olmayan bir hava durumu varlığı değeri yok sayılır."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Hava durumu ve güneş girdileri (isteğe bağlı)",
-        "description": "Tümü isteğe bağlı. Bir hava durumu varlığı (ör. DWD, yr.no) durumu, bulutluluğu ve rüzgârı otomatik olarak sağlar. Özel sensörler, daha hassas yerel okumalar için bunun yerini alır. Güneş radyasyonu özel bir sensör gerektirir. Bu adımı atlayıp girdileri daha sonra ekleyebilirsiniz.",
+        "description": "Tümü isteğe bağlı. Bir hava durumu varlığı (ör. DWD, yr.no) durumu, bulutluluğu ve rüzgârı otomatik olarak sağlar. Özel sensörler, daha hassas yerel okumalar için bunun yerini alır. Rüzgâr istisnadır: her kaynak otomatik olarak m/s'ye çevrilir ve en yüksek geçerli değer sayılır. Güneş radyasyonu özel bir sensör gerektirir. Bu adımı atlayıp girdileri daha sonra ekleyebilirsiniz.",
         "data": {
           "weather_entity_id": "Hava durumu varlığı",
           "solar_radiation_sensor_id": "Güneş radyasyonu sensörü (W/m²)",
           "outdoor_temperature_sensor_id": "Dış mekân sıcaklık sensörü",
           "cloud_cover_sensor_id": "Bulutluluk sensörü (0–100 %)",
-          "wind_speed_sensor_id": "Rüzgâr hızı sensörü (m/s) — tente/screenler için varsa rüzgâr hamlesini kullanın",
+          "wind_speed_sensor_id": "Rüzgâr hızı sensörü (birim otomatik dönüştürülür); tente/screenler için varsa rüzgâr hamlesini kullanın",
           "rain_sensor_id": "Yağmur sensörü (ikili açık/kapalı veya sayısal mm/sa değeri) – isteğe bağlı"
         }
       },

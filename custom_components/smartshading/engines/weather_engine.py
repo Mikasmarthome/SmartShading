@@ -76,6 +76,9 @@ _WIND_UNIT_FACTORS_MS: dict[str, float] = {
     "kn": 1852.0 / 3600.0, "kt": 1852.0 / 3600.0, "kts": 1852.0 / 3600.0,
     "knot": 1852.0 / 3600.0, "knots": 1852.0 / 3600.0,
     "ft/s": 0.3048,
+    "in/s": 0.0254,
+    "m/min": 1.0 / 60.0,
+    "mm/s": 0.001,
 }
 _BEAUFORT_UNITS = frozenset({"beaufort", "bft"})
 MAX_BEAUFORT = 12.0
@@ -239,8 +242,8 @@ class WeatherEngine:
         """Normalize an already-parsed numeric wind-speed reading to m/s.
 
         Returns ``(value_ms, status)``; ``value_ms`` is None unless status is
-        WIND_MEASURED.  Supported units: m/s, km/h, mph, knots, ft/s and
-        Beaufort (upper bound, see beaufort_to_ms; 0..12 only).
+        WIND_MEASURED.  Supported units: m/s, km/h, mph, knots, ft/s, in/s,
+        m/min, mm/s and Beaufort (upper bound, see beaufort_to_ms; 0..12 only).
 
         * An explicit unit that is not supported is WIND_INVALID_UNIT: it is
           never assumed to be m/s.

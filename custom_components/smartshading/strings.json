@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Weather and solar inputs",
-        "description": "All optional. A weather entity (e.g. DWD, yr.no) provides condition, cloud cover, and wind data automatically. Dedicated sensors override the weather entity for more precise local readings. Solar radiation must come from a dedicated sensor — it is not read from weather entities.",
+        "description": "All optional. A weather entity (e.g. DWD, yr.no) provides condition, cloud cover, and wind data automatically. Dedicated sensors override the weather entity for more precise local readings. Wind is the exception: every source is converted to m/s automatically and the highest valid value counts. Solar radiation must come from a dedicated sensor — it is not read from weather entities.",
         "data": {
           "weather_entity_id": "Weather entity",
           "solar_radiation_sensor_id": "Solar radiation sensor (W/m²)",
           "outdoor_temperature_sensor_id": "Outdoor temperature sensor",
           "cloud_cover_sensor_id": "Cloud cover sensor (0–100 %)",
-          "wind_speed_sensor_id": "Wind speed sensor (m/s) — use wind gust for awnings/screens if available",
+          "wind_speed_sensor_id": "Wind speed sensor (unit converted automatically); for awnings/screens use a wind gust value if available",
           "rain_sensor_id": "Rain sensor (binary on/off or numeric mm/h rate) — optional",
           "wind_threshold_ms": "Awning wind protection threshold (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Wind speed at which awnings of this zone are retracted; the highest of the wind sensor, the weather entity's wind speed and its gust reading is used. The default is 14 m/s and it can only be set lower. Choose it according to the awning manufacturer's guidance. Other cover types and storm protection (20 m/s) are not affected. An awning that is also assigned elsewhere uses the lowest value. Wind speeds are converted to m/s (m/s, km/h, mph, kn, ft/s and Beaufort are supported; Beaufort counts as the top of its range); a weather entity value without a supported unit is ignored."
+          "wind_threshold_ms": "Wind speed at which awnings of this zone are retracted; the highest of the wind sensor, the weather entity's wind speed and its gust reading is used. The default is 14 m/s and it can only be set lower. Choose it according to the awning manufacturer's guidance. Other cover types and storm protection (20 m/s) are not affected. An awning that is also assigned elsewhere uses the lowest value. Wind speeds are converted to m/s (m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s and Beaufort are supported; Beaufort counts as the top of its range); a weather entity value without a supported unit is ignored."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Weather and solar inputs (optional)",
-        "description": "All optional. A weather entity (e.g. DWD, yr.no) provides condition, cloud cover, and wind data automatically. Dedicated sensors override it for more precise local readings. Solar radiation requires a dedicated sensor. You can skip this step and add inputs later.",
+        "description": "All optional. A weather entity (e.g. DWD, yr.no) provides condition, cloud cover, and wind data automatically. Dedicated sensors override it for more precise local readings. Wind is the exception: every source is converted to m/s automatically and the highest valid value counts. Solar radiation requires a dedicated sensor. You can skip this step and add inputs later.",
         "data": {
           "weather_entity_id": "Weather entity",
           "solar_radiation_sensor_id": "Solar radiation sensor (W/m²)",
           "outdoor_temperature_sensor_id": "Outdoor temperature sensor",
           "cloud_cover_sensor_id": "Cloud cover sensor (0–100 %)",
-          "wind_speed_sensor_id": "Wind speed sensor (m/s) — use wind gust for awnings/screens if available",
+          "wind_speed_sensor_id": "Wind speed sensor (unit converted automatically); for awnings/screens use a wind gust value if available",
           "rain_sensor_id": "Rain sensor (binary on/off or numeric mm/h rate) — optional"
         }
       },

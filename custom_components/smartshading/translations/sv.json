@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Väder- och solindata",
-        "description": "Allt är valfritt. En väderentitet (t.ex. DWD, yr.no) ger automatiskt förhållande, molnighet och vind. Dedikerade sensorer ersätter väderentiteten för mer exakta lokala avläsningar. Solstrålning måste komma från en dedikerad sensor: den läses inte från väderentiteter.",
+        "description": "Allt är valfritt. En väderentitet (t.ex. DWD, yr.no) ger automatiskt förhållande, molnighet och vind. Dedikerade sensorer ersätter väderentiteten för mer exakta lokala avläsningar. Vinden är undantaget: alla källor räknas automatiskt om till m/s och det högsta giltiga värdet gäller. Solstrålning måste komma från en dedikerad sensor: den läses inte från väderentiteter.",
         "data": {
           "weather_entity_id": "Väderentitet",
           "solar_radiation_sensor_id": "Solstrålningssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Utomhustemperatursensor",
           "cloud_cover_sensor_id": "Molnighetssensor (0–100 %)",
-          "wind_speed_sensor_id": "Vindhastighetssensor (m/s) — använd vindbyar för markiser/screens om tillgängligt",
+          "wind_speed_sensor_id": "Vindhastighetssensor (enheten räknas om automatiskt); använd vindbyar för markiser/screens om tillgängligt",
           "rain_sensor_id": "Regnsensor (binär på/av eller numeriskt mm/h-värde) – valfritt",
           "wind_threshold_ms": "Vindgräns för markiser (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Vindhastighet då markiserna i denna zon körs in; det högsta värdet av vindsensorn, väderentitetens vindhastighet och dess vindbyar används. Standard är 14 m/s och värdet kan endast sättas lägre. Välj det enligt markistillverkarens anvisningar. Andra typer av solskydd och stormskyddet (20 m/s) påverkas inte. En markis som även är tilldelad på annat håll använder det lägsta värdet. Hastigheter räknas om till m/s (m/s, km/h, mph, kn, ft/s och Beaufort stöds; Beaufort räknas som övre gräns för graden); ett värde från en väderentitet utan stödd enhet ignoreras."
+          "wind_threshold_ms": "Vindhastighet då markiserna i denna zon körs in; det högsta värdet av vindsensorn, väderentitetens vindhastighet och dess vindbyar används. Standard är 14 m/s och värdet kan endast sättas lägre. Välj det enligt markistillverkarens anvisningar. Andra typer av solskydd och stormskyddet (20 m/s) påverkas inte. En markis som även är tilldelad på annat håll använder det lägsta värdet. Hastigheter räknas om till m/s (m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s och Beaufort stöds; Beaufort räknas som övre gräns för graden); ett värde från en väderentitet utan stödd enhet ignoreras."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Väder- och solindata (valfritt)",
-        "description": "Allt är valfritt. En väderentitet (t.ex. DWD, yr.no) ger automatiskt förhållande, molnighet och vind. Dedikerade sensorer ersätter den för mer exakta lokala avläsningar. Solstrålning kräver en dedikerad sensor. Du kan hoppa över det här steget och lägga till indata senare.",
+        "description": "Allt är valfritt. En väderentitet (t.ex. DWD, yr.no) ger automatiskt förhållande, molnighet och vind. Dedikerade sensorer ersätter den för mer exakta lokala avläsningar. Vinden är undantaget: alla källor räknas automatiskt om till m/s och det högsta giltiga värdet gäller. Solstrålning kräver en dedikerad sensor. Du kan hoppa över det här steget och lägga till indata senare.",
         "data": {
           "weather_entity_id": "Väderentitet",
           "solar_radiation_sensor_id": "Solstrålningssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Utomhustemperatursensor",
           "cloud_cover_sensor_id": "Molnighetssensor (0–100 %)",
-          "wind_speed_sensor_id": "Vindhastighetssensor (m/s) — använd vindbyar för markiser/screens om tillgängligt",
+          "wind_speed_sensor_id": "Vindhastighetssensor (enheten räknas om automatiskt); använd vindbyar för markiser/screens om tillgängligt",
           "rain_sensor_id": "Regnsensor (binär på/av eller numeriskt mm/h-värde) – valfritt"
         }
       },

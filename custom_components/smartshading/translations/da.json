@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Vejr- og solinput",
-        "description": "Alt er valgfrit. En vejrentitet (f.eks. DWD, yr.no) leverer automatisk forhold, skydække og vind. Dedikerede sensorer tilsidesætter vejrentiteten for mere præcise lokale aflæsninger. Solstråling skal komme fra en dedikeret sensor: den læses ikke fra vejrentiteter.",
+        "description": "Alt er valgfrit. En vejrentitet (f.eks. DWD, yr.no) leverer automatisk forhold, skydække og vind. Dedikerede sensorer tilsidesætter vejrentiteten for mere præcise lokale aflæsninger. Vinden er undtagelsen: alle kilder omregnes automatisk til m/s, og den højeste gyldige værdi gælder. Solstråling skal komme fra en dedikeret sensor: den læses ikke fra vejrentiteter.",
         "data": {
           "weather_entity_id": "Vejrentitet",
           "solar_radiation_sensor_id": "Solstrålingssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Udendørstemperatursensor",
           "cloud_cover_sensor_id": "Skydækkesensor (0–100 %)",
-          "wind_speed_sensor_id": "Vindhastighedssensor (m/s) — brug vindstød til markiser/screens, hvis tilgængeligt",
+          "wind_speed_sensor_id": "Vindhastighedssensor (enheden omregnes automatisk); brug vindstød til markiser/screens, hvis tilgængeligt",
           "rain_sensor_id": "Regnsensor (binær til/fra eller numerisk mm/t-værdi) – valgfri",
           "wind_threshold_ms": "Vindgrænse for markiser (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Vindhastighed, hvor markiserne i denne zone køres ind; den højeste værdi af vindsensoren, vejrentitetens vindhastighed og dens vindstød bruges. Standard er 14 m/s, og værdien kan kun sættes lavere. Vælg den efter markiseproducentens anvisninger. Andre afskærmningstyper og stormbeskyttelsen (20 m/s) påvirkes ikke. En markise, der også er tildelt et andet sted, bruger den laveste værdi. Hastigheder omregnes til m/s (m/s, km/h, mph, kn, ft/s og Beaufort understøttes; Beaufort regnes som øvre grænse for trinnet); en værdi fra en vejrentitet uden understøttet enhed ignoreres."
+          "wind_threshold_ms": "Vindhastighed, hvor markiserne i denne zone køres ind; den højeste værdi af vindsensoren, vejrentitetens vindhastighed og dens vindstød bruges. Standard er 14 m/s, og værdien kan kun sættes lavere. Vælg den efter markiseproducentens anvisninger. Andre afskærmningstyper og stormbeskyttelsen (20 m/s) påvirkes ikke. En markise, der også er tildelt et andet sted, bruger den laveste værdi. Hastigheder omregnes til m/s (m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s og Beaufort understøttes; Beaufort regnes som øvre grænse for trinnet); en værdi fra en vejrentitet uden understøttet enhed ignoreres."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Vejr- og solinput (valgfrit)",
-        "description": "Alt er valgfrit. En vejrentitet (f.eks. DWD, yr.no) leverer automatisk forhold, skydække og vind. Dedikerede sensorer tilsidesætter den for mere præcise lokale aflæsninger. Solstråling kræver en dedikeret sensor. Du kan springe dette trin over og tilføje input senere.",
+        "description": "Alt er valgfrit. En vejrentitet (f.eks. DWD, yr.no) leverer automatisk forhold, skydække og vind. Dedikerede sensorer tilsidesætter den for mere præcise lokale aflæsninger. Vinden er undtagelsen: alle kilder omregnes automatisk til m/s, og den højeste gyldige værdi gælder. Solstråling kræver en dedikeret sensor. Du kan springe dette trin over og tilføje input senere.",
         "data": {
           "weather_entity_id": "Vejrentitet",
           "solar_radiation_sensor_id": "Solstrålingssensor (W/m²)",
           "outdoor_temperature_sensor_id": "Udendørstemperatursensor",
           "cloud_cover_sensor_id": "Skydækkesensor (0–100 %)",
-          "wind_speed_sensor_id": "Vindhastighedssensor (m/s) — brug vindstød til markiser/screens, hvis tilgængeligt",
+          "wind_speed_sensor_id": "Vindhastighedssensor (enheden omregnes automatisk); brug vindstød til markiser/screens, hvis tilgængeligt",
           "rain_sensor_id": "Regnsensor (binær til/fra eller numerisk mm/t-værdi) – valgfri"
         }
       },

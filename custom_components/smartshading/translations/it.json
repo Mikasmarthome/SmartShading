@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Ingressi meteo e solari",
-        "description": "Tutto facoltativo. Un'entità meteo (es. DWD, yr.no) fornisce automaticamente condizioni, nuvolosità e vento. Sensori dedicati sostituiscono l'entità meteo per letture locali più precise. La radiazione solare deve provenire da un sensore dedicato: non viene letta dalle entità meteo.",
+        "description": "Tutto facoltativo. Un'entità meteo (es. DWD, yr.no) fornisce automaticamente condizioni, nuvolosità e vento. Sensori dedicati sostituiscono l'entità meteo per letture locali più precise. Fa eccezione il vento: ogni fonte viene convertita automaticamente in m/s e conta il valore valido più alto. La radiazione solare deve provenire da un sensore dedicato: non viene letta dalle entità meteo.",
         "data": {
           "weather_entity_id": "Entità meteo",
           "solar_radiation_sensor_id": "Sensore di radiazione solare (W/m²)",
           "outdoor_temperature_sensor_id": "Sensore di temperatura esterna",
           "cloud_cover_sensor_id": "Sensore di nuvolosità (0–100 %)",
-          "wind_speed_sensor_id": "Sensore di velocità del vento (m/s) — usa le raffiche per tende da sole/screen se disponibili",
+          "wind_speed_sensor_id": "Sensore di velocità del vento (unità convertita automaticamente); per tende da sole/screen usa le raffiche se disponibili",
           "rain_sensor_id": "Sensore di pioggia (binario on/off o valore numerico mm/h) – opzionale",
           "wind_threshold_ms": "Soglia di protezione dal vento per tende da sole (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Velocità del vento oltre la quale le tende da sole di questa zona vengono ritirate; viene usato il valore più alto tra sensore del vento, velocità del vento dell'entità meteo e relativa raffica. Il valore predefinito è 14 m/s e può solo essere ridotto. Sceglierlo secondo le indicazioni del produttore della tenda. Gli altri tipi di copertura e la protezione dalle tempeste (20 m/s) non sono interessati. Una tenda assegnata anche altrove usa il valore più basso. Le velocità vengono convertite in m/s (supportati m/s, km/h, mph, kn, ft/s e Beaufort; Beaufort conta come limite superiore del grado); un valore di un'entità meteo senza unità supportata viene ignorato."
+          "wind_threshold_ms": "Velocità del vento oltre la quale le tende da sole di questa zona vengono ritirate; viene usato il valore più alto tra sensore del vento, velocità del vento dell'entità meteo e relativa raffica. Il valore predefinito è 14 m/s e può solo essere ridotto. Sceglierlo secondo le indicazioni del produttore della tenda. Gli altri tipi di copertura e la protezione dalle tempeste (20 m/s) non sono interessati. Una tenda assegnata anche altrove usa il valore più basso. Le velocità vengono convertite in m/s (supportati m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s e Beaufort; Beaufort conta come limite superiore del grado); un valore di un'entità meteo senza unità supportata viene ignorato."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Ingressi meteo e solari (facoltativo)",
-        "description": "Tutto facoltativo. Un'entità meteo (es. DWD, yr.no) fornisce automaticamente condizioni, nuvolosità e vento. Sensori dedicati la sostituiscono per letture locali più precise. La radiazione solare richiede un sensore dedicato. Puoi saltare questo passaggio e aggiungere gli ingressi in seguito.",
+        "description": "Tutto facoltativo. Un'entità meteo (es. DWD, yr.no) fornisce automaticamente condizioni, nuvolosità e vento. Sensori dedicati la sostituiscono per letture locali più precise. Fa eccezione il vento: ogni fonte viene convertita automaticamente in m/s e conta il valore valido più alto. La radiazione solare richiede un sensore dedicato. Puoi saltare questo passaggio e aggiungere gli ingressi in seguito.",
         "data": {
           "weather_entity_id": "Entità meteo",
           "solar_radiation_sensor_id": "Sensore di radiazione solare (W/m²)",
           "outdoor_temperature_sensor_id": "Sensore di temperatura esterna",
           "cloud_cover_sensor_id": "Sensore di nuvolosità (0–100 %)",
-          "wind_speed_sensor_id": "Sensore di velocità del vento (m/s) — usa le raffiche per tende da sole/screen se disponibili",
+          "wind_speed_sensor_id": "Sensore di velocità del vento (unità convertita automaticamente); per tende da sole/screen usa le raffiche se disponibili",
           "rain_sensor_id": "Sensore di pioggia (binario on/off o valore numerico mm/h) – opzionale"
         }
       },

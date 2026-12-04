@@ -65,6 +65,7 @@ def _retracted(rec, cover=_AWNING) -> bool:
 _UNIT_CASES = [
     ("m/s", 13.9, 14.0), ("km/h", 50.0, 51.0), ("mph", 31.0, 32.0), ("kn", 27.0, 28.0),
     ("ft/s", 45.0, 47.0), ("Beaufort", 6, 7),
+    ("in/s", 551.0, 552.0), ("m/min", 839.0, 840.0), ("mm/s", 13999.0, 14000.0),
 ]
 
 
@@ -121,6 +122,7 @@ async def test_a_zone_threshold_below_the_default_uses_the_converted_value(hass)
 @pytest.mark.parametrize("unit, wind_value, storm_value", [
     ("km/h", 71.0, 72.0), ("mph", 44.0, 45.0), ("kn", 38.0, 39.0), ("ft/s", 65.0, 66.0),
     ("m/s", 19.9, 20.0), ("Beaufort", 7, 8),
+    ("in/s", 787.0, 788.0), ("m/min", 1199.0, 1200.0), ("mm/s", 19999.0, 20000.0),
 ])
 async def test_storm_protection_starts_at_20_ms_in_every_unit(hass, unit, wind_value, storm_value) -> None:
     with freeze_time(_NOON, real_asyncio=True):
@@ -142,7 +144,7 @@ async def test_storm_protection_starts_at_20_ms_in_every_unit(hass, unit, wind_v
 # Units that cannot be trusted are not a measurement (and not "calm")
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("unit", [None, "", "furlongs/h", "m/min", "mm/s", "in/s", "Bft0"])
+@pytest.mark.parametrize("unit", [None, "", "furlongs/h", "ft/min", "cm/s", "in/min", "Bft0"])
 async def test_a_weather_unit_that_is_missing_or_unsupported_is_never_read_as_ms(hass, unit) -> None:
     with freeze_time(_NOON, real_asyncio=True):
         rec = await _prepare(hass)
@@ -214,7 +216,7 @@ async def test_the_dedicated_sensor_unit_is_converted(hass, unit, state, retract
 
 
 @pytest.mark.parametrize("unit, state", [
-    ("furlongs/h", "30"), ("m/min", "30"), ("m/s", "nan"), ("m/s", "-4"), ("Beaufort", "13"),
+    ("furlongs/h", "30"), ("ft/min", "30"), ("m/s", "nan"), ("m/s", "-4"), ("Beaufort", "13"),
 ])
 async def test_a_dedicated_sensor_with_an_unusable_reading_is_unknown_not_clear(hass, unit, state) -> None:
     with freeze_time(_NOON, real_asyncio=True):

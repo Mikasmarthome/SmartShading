@@ -89,7 +89,7 @@ async def test_a_complete_loss_is_reported_once_it_has_lasted(hass) -> None:
 @pytest.mark.parametrize("sensor_state, sensor_unit, weather_kwargs, sensor_status, weather_status", [
     ("unavailable", None, {"speed": None, "gust": None}, "missing", "missing"),
     ("30", "furlongs/h", {"speed": 30, "gust": 30, "unit": "furlongs/h"}, "invalid_unit", "invalid_unit"),
-    ("30", "m/min", {"speed": 30, "gust": 30, "unit": None}, "invalid_unit", "invalid_unit"),
+    ("30", "ft/min", {"speed": 30, "gust": 30, "unit": None}, "invalid_unit", "invalid_unit"),
     ("nan", "m/s", {"speed": -1, "gust": "inf"}, "invalid_value", "invalid_value"),
     ("broken", "m/s", {"speed": "broken", "gust": "broken"}, "invalid_value", "invalid_value"),
 ])

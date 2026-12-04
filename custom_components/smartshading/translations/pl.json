@@ -16,18 +16,18 @@
       },
       "weather": {
         "title": "Dane pogodowe i słoneczne",
-        "description": "Wszystko opcjonalne. Encja pogodowa (np. DWD, yr.no) automatycznie dostarcza warunki, zachmurzenie i wiatr. Dedykowane czujniki zastępują encję pogodową, zapewniając dokładniejsze odczyty lokalne. Promieniowanie słoneczne musi pochodzić z dedykowanego czujnika: nie jest odczytywane z encji pogodowych.",
+        "description": "Wszystko opcjonalne. Encja pogodowa (np. DWD, yr.no) automatycznie dostarcza warunki, zachmurzenie i wiatr. Dedykowane czujniki zastępują encję pogodową, zapewniając dokładniejsze odczyty lokalne. Wyjątkiem jest wiatr: każde źródło jest automatycznie przeliczane na m/s i liczy się najwyższa prawidłowa wartość. Promieniowanie słoneczne musi pochodzić z dedykowanego czujnika: nie jest odczytywane z encji pogodowych.",
         "data": {
           "weather_entity_id": "Encja pogodowa",
           "solar_radiation_sensor_id": "Czujnik promieniowania słonecznego (W/m²)",
           "outdoor_temperature_sensor_id": "Czujnik temperatury zewnętrznej",
           "cloud_cover_sensor_id": "Czujnik zachmurzenia (0–100 %)",
-          "wind_speed_sensor_id": "Czujnik prędkości wiatru (m/s) — w przypadku markiz/rolet zewnętrznych użyj porywów wiatru, jeśli są dostępne",
+          "wind_speed_sensor_id": "Czujnik prędkości wiatru (jednostka przeliczana automatycznie); dla markiz/rolet zewnętrznych użyj porywów, jeśli są dostępne",
           "rain_sensor_id": "Czujnik deszczu (binarny wł./wył. lub wartość liczbowa mm/h) – opcjonalnie",
           "wind_threshold_ms": "Próg ochrony markiz przed wiatrem (m/s)"
         },
         "data_description": {
-          "wind_threshold_ms": "Prędkość wiatru, przy której markizy w tej strefie są zwijane; używana jest najwyższa wartość z czujnika wiatru, prędkości wiatru encji pogodowej i jej porywów. Domyślnie 14 m/s i można ustawić tylko niższą wartość. Dobierz ją zgodnie z zaleceniami producenta markizy. Inne typy osłon i ochrona przed burzą (20 m/s) pozostają bez zmian. Markiza przypisana także gdzie indziej używa najniższej wartości. Prędkości są przeliczane na m/s (obsługiwane: m/s, km/h, mph, kn, ft/s i Beaufort; Beaufort liczy się jako górna granica stopnia); wartość encji pogodowej bez obsługiwanej jednostki jest ignorowana."
+          "wind_threshold_ms": "Prędkość wiatru, przy której markizy w tej strefie są zwijane; używana jest najwyższa wartość z czujnika wiatru, prędkości wiatru encji pogodowej i jej porywów. Domyślnie 14 m/s i można ustawić tylko niższą wartość. Dobierz ją zgodnie z zaleceniami producenta markizy. Inne typy osłon i ochrona przed burzą (20 m/s) pozostają bez zmian. Markiza przypisana także gdzie indziej używa najniższej wartości. Prędkości są przeliczane na m/s (obsługiwane: m/s, km/h, mph, kn, ft/s, in/s, m/min, mm/s i Beaufort; Beaufort liczy się jako górna granica stopnia); wartość encji pogodowej bez obsługiwanej jednostki jest ignorowana."
         }
       },
       "lifecycle": {
@@ -462,13 +462,13 @@
       },
       "weather": {
         "title": "Dane pogodowe i słoneczne (opcjonalne)",
-        "description": "Wszystko opcjonalne. Encja pogodowa (np. DWD, yr.no) automatycznie dostarcza warunki, zachmurzenie i wiatr. Dedykowane czujniki zastępują ją, zapewniając dokładniejsze odczyty lokalne. Promieniowanie słoneczne wymaga dedykowanego czujnika. Możesz pominąć ten krok i dodać dane później.",
+        "description": "Wszystko opcjonalne. Encja pogodowa (np. DWD, yr.no) automatycznie dostarcza warunki, zachmurzenie i wiatr. Dedykowane czujniki zastępują ją, zapewniając dokładniejsze odczyty lokalne. Wyjątkiem jest wiatr: każde źródło jest automatycznie przeliczane na m/s i liczy się najwyższa prawidłowa wartość. Promieniowanie słoneczne wymaga dedykowanego czujnika. Możesz pominąć ten krok i dodać dane później.",
         "data": {
           "weather_entity_id": "Encja pogodowa",
           "solar_radiation_sensor_id": "Czujnik promieniowania słonecznego (W/m²)",
           "outdoor_temperature_sensor_id": "Czujnik temperatury zewnętrznej",
           "cloud_cover_sensor_id": "Czujnik zachmurzenia (0–100 %)",
-          "wind_speed_sensor_id": "Czujnik prędkości wiatru (m/s) — w przypadku markiz/rolet zewnętrznych użyj porywów wiatru, jeśli są dostępne",
+          "wind_speed_sensor_id": "Czujnik prędkości wiatru (jednostka przeliczana automatycznie); dla markiz/rolet zewnętrznych użyj porywów, jeśli są dostępne",
           "rain_sensor_id": "Czujnik deszczu (binarny wł./wył. lub wartość liczbowa mm/h) – opcjonalnie"
         }
       },

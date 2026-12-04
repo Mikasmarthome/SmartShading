@@ -107,7 +107,10 @@ async def _sun_in_sector(hass, frozen):
 
 
 def _issues(hass):
-    return {k for k in ir.async_get(hass).issues if k[0] == "smartshading"}
+    """The cover ownership repairs.  These zones move awnings without a wind source,
+    which has its own repair (tests/real_ha/test_real_ha_wind_availability.py)."""
+    return {k for k in ir.async_get(hass).issues
+            if k[0] == "smartshading" and not k[1].startswith("wind_source_missing_")}
 
 
 class TestDuplicateCoverInRealHomeAssistant:

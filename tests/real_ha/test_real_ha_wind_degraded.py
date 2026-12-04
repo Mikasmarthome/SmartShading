@@ -217,6 +217,36 @@ async def test_a_roller_shutter_zone_without_a_hold_gets_nothing(hass) -> None:
     assert _degraded(hass) is None and rec.calls == []
 
 
+async def test_a_kept_storm_hold_without_active_control_is_not_reported(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _running(hass, covers=((_SHUTTER, _RS),), state="lightning")
+        await _sensor(hass, "unavailable", None)
+        await _weather(hass, speed=2, gust=3)
+        await _at(hass, frozen, 12, entry)
+        assert _degraded(hass) is not None
+        await entry.runtime_data.coordinator.async_set_zone_active_control_enabled("z_a", False)
+        await hass.async_block_till_done()
+        await _at(hass, frozen, 13, entry)
+        assert _diag(entry).storm_hold_active is True and _degraded(hass) is None
+        await _at(hass, frozen, 40, entry)
+        assert _degraded(hass) is None
+
+
+async def test_a_shared_roller_shutter_with_a_kept_storm_hold_is_reported_once(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec = await _prepare(hass)
+        await _weather(hass, speed=2, gust=3, state="lightning")
+        sender = _entry("a_sender", covers=((_SHUTTER, _RS),), weather_entity_id=_WEATHER)
+        other = _entry("b_other", covers=((_SHUTTER, _RS),), weather_entity_id=_WEATHER)
+        await _start(hass, rec, sender, other)
+        await _sensor(hass, "unavailable", None)
+        await _weather(hass, speed=2, gust=3)
+        await _at(hass, frozen, 1, sender, other)
+        await _at(hass, frozen, 12, sender, other)
+        assert _diag(other).storm_hold_active is True
+    assert _degraded(hass, "a_sender") is not None and _degraded(hass, "b_other") is None
+
+
 # ---------------------------------------------------------------------------
 # Precedence against the complete loss
 # ---------------------------------------------------------------------------

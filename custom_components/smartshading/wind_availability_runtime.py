@@ -141,7 +141,7 @@ def async_sync_wind_degraded_issue(
     elif hold_blocked is None:
         return
     else:
-        obsolete = not (relies or hold_blocked)
+        obsolete = False
     if obsolete:
         if existing is not None:
             ir.async_delete_issue(hass, DOMAIN, issue_id)

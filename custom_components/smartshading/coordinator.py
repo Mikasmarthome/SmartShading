@@ -1766,6 +1766,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # In memory only: since when an unusable dedicated wind sensor has mattered.
         self._wind_degraded_since: datetime | None = None
         self._wind_degraded_failing = False
+        # In memory only: the dismissed warning was already made visible again
+        # during this incident (an escalation resurfaces it at most once).
+        self._wind_degraded_escalated = False
         self._wind_listener_stats: dict[str, Any] = {
             "events": 0, "band_changes": 0, "refreshes_requested": 0,
             "plan_invalidations": 0, "last_band": None, "last_trigger": None,
@@ -3384,14 +3387,17 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 self._wind_degraded_since = self._wind_degraded_since or now
             elif not unusable or hold_blocked is not None:
                 self._wind_degraded_since = None
-            async_sync_wind_degraded_issue(
+                self._wind_degraded_escalated = False
+            escalated = async_sync_wind_degraded_issue(
                 self.hass, self.config_entry.entry_id,
                 zone_name=self.config_entry.title, unusable=unusable,
                 since=self._wind_degraded_since, now=now, relies=relies,
                 measured=(weather_inputs.wind_speed is not None
                           or weather_inputs.wind_gust is not None),
                 hold_blocked=hold_blocked,
+                may_resurface=not self._wind_degraded_escalated,
             )
+            self._wind_degraded_escalated = self._wind_degraded_escalated or escalated
         except Exception:  # visibility only: must never disturb safety
             log = _LOGGER.debug if self._wind_degraded_failing else _LOGGER.warning
             self._wind_degraded_failing = True

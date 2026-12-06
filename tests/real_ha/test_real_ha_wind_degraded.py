@@ -179,15 +179,161 @@ async def test_the_wording_follows_the_evaluated_hold_and_keeps_the_identity(has
         await _at(hass, frozen, 11, entry)
         assert _degraded(hass).translation_key == _PLAIN          # not the sensor that keeps it
         assert _diag(entry).wind_hold_active is True
-        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
         before = _degraded(hass)
         await _weather(hass, speed=2, gust=3)                     # calm: now only the sensor does
         await _at(hass, frozen, 16, entry)
         after = _degraded(hass)
         await hass.async_block_till_done()
     assert after.translation_key == _HOLD
-    assert after.created == before.created and after.dismissed_version == before.dismissed_version
-    assert "remove" not in changes
+    assert after.created == before.created and after.active is True
+    assert "remove" not in changes and changes.count("create") == 1
+
+
+# ---------------------------------------------------------------------------
+# An escalation of a dismissed warning is made visible, once
+# ---------------------------------------------------------------------------
+
+async def _dismissed_plain(hass, frozen):
+    """The ordinary warning is open and dismissed while the other source keeps the hold."""
+    rec, entry = await _running(hass)
+    await _weather(hass, speed=2, gust=16)
+    await _sensor(hass, "unavailable", None)
+    await _at(hass, frozen, 11, entry)
+    assert _degraded(hass).translation_key == _PLAIN
+    ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+    assert _degraded(hass).dismissed_version is not None
+    return rec, entry
+
+
+async def _calm_down(hass, frozen, entry, minutes):
+    await _weather(hass, speed=2, gust=3)
+    await _at(hass, frozen, minutes, entry)
+
+
+async def test_a_dismissed_ordinary_warning_resurfaces_when_it_escalates(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        before = _degraded(hass)
+        await _calm_down(hass, frozen, entry, 16)
+        issue = _degraded(hass)
+        assert _diag(entry).wind_hold_active is True              # the hold itself is untouched
+    assert issue.translation_key == _HOLD and issue.active is True
+    assert issue.dismissed_version is None                        # visible again
+    assert issue.created == before.created                        # same identity
+
+
+async def test_an_undismissed_warning_is_never_touched_by_the_escalation(hass) -> None:
+    changes = _record_changes(hass)
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _running(hass)
+        await _weather(hass, speed=2, gust=16)
+        await _sensor(hass, "unavailable", None)
+        await _at(hass, frozen, 11, entry)
+        await _calm_down(hass, frozen, entry, 16)
+        await hass.async_block_till_done()
+    assert _degraded(hass).dismissed_version is None
+    assert changes == ["create", "update"]                        # one rewording, nothing else
+
+
+async def test_repeated_cycles_do_not_resurface_a_dismissed_warning_again(hass) -> None:
+    changes = _record_changes(hass)
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        await _calm_down(hass, frozen, entry, 16)
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)        # the user dismisses it
+        dismissed = _degraded(hass).dismissed_version
+        count = len(changes)
+        for minutes in (17, 21, 26, 40, 90):
+            await _at(hass, frozen, minutes, entry)
+            assert _degraded(hass).dismissed_version == dismissed
+        await hass.async_block_till_done()
+    assert len(changes) == count                                  # no registry change at all
+
+
+async def test_a_dismissed_hold_warning_stays_dismissed_while_the_incident_lasts(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        await _calm_down(hass, frozen, entry, 16)
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+        dismissed = _degraded(hass).dismissed_version
+        await _weather(hass, speed=2, gust=16)                    # the other source takes over again
+        await _at(hass, frozen, 21, entry)
+        assert _degraded(hass).translation_key == _PLAIN
+        await _calm_down(hass, frozen, entry, 26)                 # and the sensor alone again
+        issue = _degraded(hass)
+    assert issue.translation_key == _HOLD and issue.dismissed_version == dismissed
+
+
+async def test_a_reload_keeps_a_dismissed_hold_warning_dismissed(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        await _calm_down(hass, frozen, entry, 16)
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+        dismissed = _degraded(hass).dismissed_version
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        await _at(hass, frozen, 17, entry)
+        issue = _degraded(hass)
+    assert issue.translation_key == _HOLD and issue.dismissed_version == dismissed
+
+
+async def test_a_restart_does_not_resurface_a_dismissed_warning(hass, hass_storage) -> None:
+    # The restored stub knows no wording, so nothing counts as an escalation: the dismissal is respected.
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        before = _degraded(hass)
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        await _restart_issue_registry(hass, hass_storage, _DEGRADED)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await _calm_down(hass, frozen, entry, 12)
+        await _at(hass, frozen, 23, entry)
+        issue = _degraded(hass)
+    assert issue.active is True and issue.dismissed_version == before.dismissed_version is not None
+
+
+async def test_recovery_ends_the_incident_and_a_new_one_starts_visible(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        _, entry = await _dismissed_plain(hass, frozen)
+        await _calm_down(hass, frozen, entry, 16)
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+        await _sensor(hass, 2)                                    # the sensor is back
+        assert _degraded(hass) is None
+        await _weather(hass, speed=2, gust=16)
+        await _sensor(hass, "unavailable", None)                  # a new incident
+        await _at(hass, frozen, 30, entry)
+        await _at(hass, frozen, 41, entry)
+        issue = _degraded(hass)
+        assert issue.translation_key == _PLAIN and issue.dismissed_version is None
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+        await _calm_down(hass, frozen, entry, 46)                 # escalates again: visible again
+        issue = _degraded(hass)
+    assert issue.translation_key == _HOLD and issue.dismissed_version is None
+
+
+async def test_an_escalation_nobody_had_dismissed_does_not_use_up_the_resurfacing(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _running(hass)
+        await _weather(hass, speed=2, gust=16)
+        await _sensor(hass, "unavailable", None)
+        await _at(hass, frozen, 11, entry)
+        await _calm_down(hass, frozen, entry, 16)                 # escalates, nothing was dismissed
+        assert _degraded(hass).translation_key == _HOLD
+        await _weather(hass, speed=2, gust=16)
+        await _at(hass, frozen, 21, entry)
+        assert _degraded(hass).translation_key == _PLAIN
+        ir.async_ignore_issue(hass, DOMAIN, _DEGRADED + "a", True)
+        await _calm_down(hass, frozen, entry, 26)
+        issue = _degraded(hass)
+    assert issue.translation_key == _HOLD and issue.dismissed_version is None
+
+
+async def test_the_escalation_never_changes_the_hold_or_the_commands(hass) -> None:
+    with freeze_time(_NOON, real_asyncio=True) as frozen:
+        rec, entry = await _dismissed_plain(hass, frozen)
+        await _calm_down(hass, frozen, entry, 16)
+        assert _diag(entry).wind_hold_active is True
+        assert _retracted(rec)                                    # only ever the safe position
 
 
 async def test_a_roller_shutter_zone_is_told_only_about_a_kept_storm_hold(hass) -> None:

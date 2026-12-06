@@ -114,8 +114,16 @@ def async_sync_wind_degraded_issue(
     relies: bool,
     measured: bool,
     hold_blocked: bool | None,
-) -> None:
+    may_resurface: bool = False,
+) -> bool:
     """A dedicated wind sensor is unusable while another source still measures.
+
+    Returns True when this call made a dismissed warning visible again.  That
+    happens when the open warning escalates from the ordinary wording to the one
+    about a safety hold that cannot end (the user dismissed something less
+    serious) and ``may_resurface`` allows it; the caller allows it once per
+    incident.  A restored stub (no wording known) and a repeated cycle never
+    resurface it.
 
     ``since`` is when this began to matter, None when it does not.
     ``hold_blocked`` says whether a safety hold evaluated just now is being kept
@@ -130,30 +138,39 @@ def async_sync_wind_degraded_issue(
     issue_id = ISSUE_PREFIX_WIND_DEGRADED + entry_id
     existing = registry.async_get_issue(DOMAIN, issue_id)
     if unusable and since is None and hold_blocked is None:
-        return                                  # not yet known whether it matters
+        return False                            # not yet known whether it matters
     if not unusable or since is None:
         obsolete = True
     elif not measured:
         loss = registry.async_get_issue(DOMAIN, wind_issue_id(entry_id))
         if relies and not (loss is not None and loss.active):
-            return
+            return False
         obsolete = True
     elif hold_blocked is None:
-        return
+        return False
     else:
         obsolete = False
     if obsolete:
         if existing is not None:
             ir.async_delete_issue(hass, DOMAIN, issue_id)
-        return
+        return False
     still_open = existing is not None and existing.active
-    if still_open or (now - since).total_seconds() >= WIND_LOSS_ISSUE_DELAY_S:
-        ir.async_create_issue(
-            hass, DOMAIN, issue_id,
-            is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
-            translation_key=KEY_WIND_DEGRADED_HOLD if hold_blocked else KEY_WIND_DEGRADED,
-            translation_placeholders={"zone": zone_name, "entities": ", ".join(unusable)},
-        )
+    if not (still_open or (now - since).total_seconds() >= WIND_LOSS_ISSUE_DELAY_S):
+        return False
+    escalated = bool(
+        hold_blocked and may_resurface and still_open
+        and existing.translation_key == KEY_WIND_DEGRADED
+        and existing.dismissed_version is not None
+    )
+    ir.async_create_issue(
+        hass, DOMAIN, issue_id,
+        is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+        translation_key=KEY_WIND_DEGRADED_HOLD if hold_blocked else KEY_WIND_DEGRADED,
+        translation_placeholders={"zone": zone_name, "entities": ", ".join(unusable)},
+    )
+    if escalated:
+        ir.async_ignore_issue(hass, DOMAIN, issue_id, False)
+    return escalated
 
 
 def async_remove_wind_availability_issue(hass: "HomeAssistant", entry_id: str) -> None:

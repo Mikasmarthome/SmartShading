@@ -1575,9 +1575,30 @@ def _no_zone_support_export(now, integration_version) -> dict:
     }
 
 
+def _entry_id_of(coordinator):
+    return getattr(getattr(coordinator, "config_entry", None), "entry_id", None)
+
+
+def _selected_refs(selected_entry_id, coords, zones) -> dict:
+    """``selected_entry_ref`` / ``selected_zone_ref`` of the zone whose config entry
+    was selected for the download, taken from that zone's own already pseudonymized
+    block (never recomputed, never a raw id).  ``None`` when the selected entry is
+    not an exported zone (for example the System entry) or its block failed."""
+    refs = {"selected_entry_ref": None, "selected_zone_ref": None}
+    for c, z in zip(coords, zones):
+        if _entry_id_of(c) == selected_entry_id and isinstance(z, dict):
+            system = z.get("system")
+            if isinstance(system, dict):
+                refs["selected_entry_ref"] = system.get("entry_ref")
+                refs["selected_zone_ref"] = system.get("zone_ref")
+            break
+    return refs
+
+
 def iter_support_export_all_zones(coordinators, *, now=None, integration_version="unknown",
                                   byte_cap: int | None = MAX_SUPPORT_EXPORT_BYTES,
-                                  history_factor: float | None = None):
+                                  history_factor: float | None = None,
+                                  selected_entry_id: str | None = None):
     """Generator form of :func:`build_support_export_all_zones`.
 
     Yields once after every zone so an asynchronous caller can hand control back
@@ -1585,11 +1606,18 @@ def iter_support_export_all_zones(coordinators, *, now=None, integration_version
     With ``byte_cap=None`` the export is returned assembled but not yet trimmed
     or sanitised: the caller shares one byte budget with another payload and then
     finishes it with :func:`support_history_groups` / :func:`finalize_support_all_zones`.
+
+    ``selected_entry_id`` (the config entry whose diagnostics are downloaded) adds
+    ``selected_entry_ref`` / ``selected_zone_ref`` at the top level so the selected
+    zone can be found among ``zones``; without it the export is unchanged.
     """
     now = now or datetime.now(timezone.utc)
     coords = [c for c in (coordinators or []) if c is not None]
     if not coords:
-        return _no_zone_support_export(now, integration_version)
+        empty = _no_zone_support_export(now, integration_version)
+        if selected_entry_id is not None:
+            empty.update(_selected_refs(selected_entry_id, [], []))
+        return empty
     if history_factor is None:
         history_factor = _history_factor(byte_cap, len(coords)) if byte_cap is not None else 1.0
     zones: list = []
@@ -1643,6 +1671,8 @@ def iter_support_export_all_zones(coordinators, *, now=None, integration_version
         "section_errors": ({} if not degraded
                            else {"zones": {"count": 1, "reason_codes": ["zone_degraded"]}}),
     }
+    if selected_entry_id is not None:
+        contract.update(_selected_refs(selected_entry_id, coords, zones))
     if byte_cap is None:
         return contract
     report = trim_to_cap(contract, support_history_groups(contract), byte_cap,

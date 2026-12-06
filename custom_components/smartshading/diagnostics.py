@@ -260,7 +260,9 @@ def _active_zone_coordinators(hass: HomeAssistant) -> list:
     return coords
 
 
-async def _build_support_and_research_sections(hass: HomeAssistant) -> dict:
+async def _build_support_and_research_sections(
+    hass: HomeAssistant, selected_entry_id: str | None = None
+) -> dict:
     """Aggregate the Support/Research Export payloads for the official HA
     diagnostics download — the only place they are exposed.  They used to be
     written to an unauthenticated public file by /config/www export buttons, later
@@ -281,6 +283,11 @@ async def _build_support_and_research_sections(hass: HomeAssistant) -> dict:
     executor so this genuinely async HA hook never blocks the event loop
     on synchronous file I/O.
 
+    ``selected_entry_id`` is the config entry whose diagnostics are downloaded; both
+    exports then state ``selected_entry_ref`` / ``selected_zone_ref`` (pseudonymized,
+    ``None`` for the System entry) so the selected zone is identifiable among all
+    zones.  The exports still cover every zone.
+
     Never raises: any failure degrades to a section_error, exactly like
     every other section in this module.
     """
@@ -296,9 +303,11 @@ async def _build_support_and_research_sections(hass: HomeAssistant) -> dict:
         support = await _drain(iter_support_export_all_zones(
             coordinators, now=now, integration_version=version, byte_cap=None,
             history_factor=support_history_factor(len(coordinators)),
+            selected_entry_id=selected_entry_id,
         ))
         research = await _drain(iter_research_export_all_zones(
             coordinators, now=now, integration_version=version, byte_cap=None,
+            selected_entry_id=selected_entry_id,
         ))
         await asyncio.sleep(0)
         support, research, _reports = fit_embedded_exports(support, research, now=now)
@@ -329,5 +338,7 @@ async def async_get_config_entry_diagnostics(
     return {
         **_build_consolidated(runtime_data),
         "forecast_learning": build_forecast_diagnostics(runtime_data),
-        **await _build_support_and_research_sections(hass),
+        **await _build_support_and_research_sections(
+            hass, getattr(entry, "entry_id", None)
+        ),
     }

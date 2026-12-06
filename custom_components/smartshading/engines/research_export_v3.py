@@ -445,7 +445,8 @@ def _no_zone_research_export(now, integration_version) -> dict:
 
 
 def iter_research_export_all_zones(coordinators, *, now=None, integration_version="unknown",
-                                   byte_cap: int | None = MAX_RESEARCH_EXPORT_BYTES):
+                                   byte_cap: int | None = MAX_RESEARCH_EXPORT_BYTES,
+                                   selected_entry_id: str | None = None):
     """Generator form of :func:`build_research_export_all_zones`.
 
     Yields after every zone so an asynchronous caller can hand control back to the
@@ -453,12 +454,19 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
     is returned assembled but not yet trimmed or sanitised, for a caller that
     shares one byte budget with another payload (see
     :func:`research_history_groups` / :func:`finalize_research_all_zones`).
+
+    ``selected_entry_id`` (the config entry whose diagnostics are downloaded) adds
+    ``selected_entry_ref`` / ``selected_zone_ref`` at the top level, taken from the
+    matching ``per_zone`` block; without it the export is unchanged.
     """
     now = now or datetime.now(timezone.utc)
     coords = [c for c in (coordinators or []) if c is not None]
     errors: dict = {}
     if not coords:
-        return _no_zone_research_export(now, integration_version)
+        empty = _no_zone_research_export(now, integration_version)
+        if selected_entry_id is not None:
+            empty.update({"selected_entry_ref": None, "selected_zone_ref": None})
+        return empty
     # Stable shared pseudonymizer seed (first zone entry id → deterministic).
     seed = getattr(getattr(coords[0], "config_entry", None), "entry_id", None)
     pz = Pseudonymizer(seed)
@@ -495,6 +503,12 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
             "eligible": len(recs),
         })
         yield
+    selected = {"selected_entry_ref": None, "selected_zone_ref": None}
+    for c, block in zip(coords, per_zone):
+        if getattr(getattr(c, "config_entry", None), "entry_id", None) == selected_entry_id:
+            selected = {"selected_entry_ref": block["entry_ref"],
+                        "selected_zone_ref": block["zone_ref"]}
+            break
     all_records.sort(key=_record_sort_key)
     # F24: stable chronological ordinal across the aggregated all-zones set.
     for _i, _r in enumerate(all_records):
@@ -562,6 +576,8 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
         },
         "section_errors": errors,
     }
+    if selected_entry_id is not None:
+        contract.update(selected)
     if byte_cap is None:
         return contract
     groups, commit = research_history_groups(contract)

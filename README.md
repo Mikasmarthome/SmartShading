@@ -136,6 +136,12 @@ Safety conditions take priority over normal automatic shading decisions:
   Home Assistant at that moment and for safety commands that were queued before it.
 - For wind and storm an awning is retracted to position `0`, while exterior screens, roller shutters and
   venetian blinds are raised to position `100`.
+- The wind protection of awnings starts at 14 m/s by default. The Weather page of a zone can lower this to
+  between 3 and 14 m/s; a cover assigned more than once uses the lowest value, and storm protection (20 m/s)
+  is not affected.
+- A cover that belongs to several windows or zones receives safety commands from one zone only. If the
+  assigned hardware types conflict, the cover is quarantined: SmartShading sends it no safety commands and
+  reports it in Repairs.
 - An active safety condition remains latched for a release period rather than clearing the instant the
   triggering value drops.
 - Wind is compared in m/s. A dedicated wind sensor may report m/s, km/h, mph, knots, ft/s, in/s, m/min,

@@ -1,5 +1,126 @@
 # Changelog
 
+## Unreleased (changes since v1.2.0-rc.1)
+
+These changes are on the development branch only. The published release
+candidate v1.2.0-rc.1 below is unchanged, and the integration version has not
+been raised. Please take a full Home Assistant backup before trying a build that
+contains them.
+
+### Compatibility and safety notices
+
+- **Wind from a weather entity is now compared in m/s.** Before, the value was
+  compared as delivered, so a weather entity that reports km/h (the Home
+  Assistant default for metric systems) started wind and storm protection far
+  too early: 14 km/h was treated like 14 m/s. Protection now starts at the real
+  threshold, 14 m/s (about 50 km/h) for awnings and 20 m/s for storm. On an
+  existing installation that relied on a weather entity in km/h, awnings and
+  other covers will therefore retract later than before. If you want earlier
+  protection, lower the new awning wind threshold of the zone.
+- **A zone that moves awnings on wind protection without any wind source now
+  says so.** An existing zone with Active Control, awnings and neither a wind
+  sensor nor a weather entity shows a Repairs warning immediately after the
+  update. It closes by itself once a source is configured. Nothing is moved
+  because of it.
+- SmartShading is one protection layer. It cannot guarantee the safety of your
+  hardware and should not be your only wind protection. Keep the protections of
+  the cover itself.
+- No stored configuration is migrated by these changes, and the manifest version
+  is unchanged.
+
+### Morning and presence
+
+- **A scheduled morning time wins over a night held only by the sun.** From the
+  scheduled morning time until noon, the sun-elevation part of the night trigger
+  no longer applies, so the morning opening is not delayed while the sun is
+  still below the night elevation. A configured night time that is itself due
+  still applies. Nothing changes when the morning is disabled, has no time, or
+  the month is inactive.
+- **Presence that cannot be read no longer delays the scheduled morning.** An
+  unknown or unavailable presence state does not hold the opening back on its
+  own.
+- **A confirmed absence is kept while presence cannot be read.** Once an absence
+  has been confirmed, the morning opening waits until presence is read
+  definitively: a definite "home" ends the wait, a definite "away" continues the
+  absence, and there is no timeout.
+- **A confirmed absence survives a reload and a restart,** including one during
+  the night. The state is stored as one optional value in the learning data. Data
+  written without it is read as no pending absence, and an unreadable value is
+  read as still pending, never as a verified return.
+
+### Wind protection
+
+- **Per-zone wind threshold for awnings.** The Weather page of a zone takes an
+  optional threshold from 3 to 14 m/s (default 14). It can only be set lower than
+  the default. A cover assigned more than once uses the lowest threshold. Other
+  cover types and the storm threshold (20 m/s) are not affected.
+- **Every wind source is converted to m/s** before any comparison:
+  m/s, km/h, mph, knots, ft/s and Beaufort (the upper bound of the force). The
+  dedicated wind sensor additionally accepts in/s, m/min and mm/s. Home
+  Assistant weather entities expose only m/s, km/h, mph, knots, ft/s and
+  Beaufort. A dedicated sensor without a unit is read as m/s as before; a
+  missing or unsupported unit, an invalid number or a negative speed is not a
+  measurement, is shown as unknown in the diagnostics and is never taken as calm.
+- **The highest valid value counts.** The wind sensor, the weather entity's wind
+  speed and its gust are compared, and the highest valid one decides. A lower
+  gust no longer hides a stronger sustained wind.
+- **A lost wind sensor keeps an active wind or storm protection.** While a
+  configured wind sensor delivers no usable value, an active wind or storm state
+  does not end, even if the weather entity reports calm conditions. It ends after
+  its usual release period once the sensor delivers again.
+- **Shared covers.** A cover that belongs to several windows or zones receives
+  safety commands from one zone only. Where the assigned hardware types
+  conflict, the cover is quarantined: SmartShading sends it no safety commands
+  and says so in Repairs.
+
+### Repairs warnings for wind
+
+Three warnings, all information only: they move nothing and change no protection.
+They are not persistent; they close by themselves when the cause is gone, when
+the zone no longer depends on wind protection and when the zone is removed.
+
+- **No wind measurement** after about ten minutes without any usable wind source.
+- **No wind source configured** for a zone that moves awnings on wind protection
+  (immediately).
+- **Wind sensor not usable** after about ten minutes while another source still
+  delivers. A second wording says that an active protection state cannot end
+  until that sensor delivers again. If the first wording was dismissed and the
+  warning then becomes this more serious one, it is shown once more; a dismissal
+  of the serious wording is respected.
+
+The texts and the new settings are available in all 25 text files. The
+translations of the new texts have not been reviewed by native speakers.
+
+### Diagnostics
+
+- The diagnostics download names the selected zone: the support and research
+  export state `selected_entry_ref` and `selected_zone_ref`, pseudonymized like
+  every other reference. The exports still cover every zone, the System entry
+  selects none, and no raw identifier is added.
+- The wind diagnostics show per source whether it is measured, missing or
+  invalid, and report the latch of every window.
+
+### Known limitations
+
+- A scheduled morning ends the sun-elevation night only until noon. Where the sun
+  never rises above the configured night elevation, the night starts again at
+  noon instead of in the evening.
+- The night boundary after midnight is fixed.
+- After a confirmed absence, permanently unknown presence keeps the absence
+  hold with no timeout until presence is read definitively.
+- If the whole learning store is lost, a confirmed absence cannot be recovered.
+- Covers with conflicting hardware are quarantined and receive no safety
+  commands from SmartShading.
+- A permanently unavailable dedicated wind sensor can keep an existing wind or
+  storm hold; the Repairs warning says so.
+- A wind warning can be briefly out of date: its wording may lag by up to ten
+  minutes, a warning dismissed before a restart stays dismissed after it, and
+  disabling a zone that is not loaded leaves an open warning until the next
+  restart.
+- Home Assistant does not reveal when a weather entity last received data, so the
+  freshness of weather data cannot be guaranteed.
+- The internal gust sensor of a zone cannot be configured in the interface.
+
 ## v1.2.0-rc.1
 
 **This is a release candidate, published as a pre-release. It is not a stable

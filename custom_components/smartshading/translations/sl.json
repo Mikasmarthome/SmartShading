@@ -909,11 +909,11 @@
     },
     "wind_source_degraded": {
       "title": "Senzorja vetra ni mogoče uporabiti",
-      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). Drugi podatki o vetru so še na voljo in SmartShading zanje še naprej uporablja zaščito pred vetrom in nevihto, lahko pa se razlikujejo od razmer na mestu senzorja. Preverite, ali je senzor na voljo in sporoča podprto enoto. Obvestilo se samo zapre, ko senzor spet da uporabno vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
+      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). SmartShading uporablja zaščito pred vetrom in nevihto za druge podatke o vetru, ki jih še lahko prebere; ti se lahko razlikujejo od razmer na mestu senzorja. Če tudi drugih podatkov o vetru ni, popolno izgubo sporoči ločeno obvestilo. Preverite, ali je senzor na voljo in sporoča podprto enoto. Obvestilo se samo zapre, ko senzor spet da uporabno vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
     },
     "wind_source_degraded_hold": {
       "title": "Senzor vetra neuporaben, zaščita ostaja",
-      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). Drugi podatki o vetru so še na voljo, vendar se aktivno zaščitno stanje pred vetrom ali nevihto ohranja: ne more se končati, dokler ta senzor ne daje uporabne vrednosti, tudi če drugi viri poročajo o mirnem vremenu. Senčila lahko zato ostanejo v zaščitnem položaju. Preverite, ali je senzor na voljo in sporoča podprto enoto. Ko spet daje vrednosti, se zaščita konča po običajnem času sprostitve. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
+      "description": "Senzor vetra, nastavljen za cono {zone}, že nekaj minut ne daje uporabne vrednosti ({entities}). Aktivno zaščitno stanje pred vetrom ali nevihto se ohranja: ne more se končati, dokler ta senzor ne daje uporabne vrednosti, tudi če drugi viri poročajo o mirnem vremenu, zato lahko senčila ostanejo v zaščitnem položaju. SmartShading uporablja druge podatke o vetru, ki jih še lahko prebere; ti se lahko razlikujejo od razmer na mestu senzorja. Preverite, ali je senzor na voljo in sporoča podprto enoto. Ko spet daje vrednosti, se zaščita konča po običajnem času sprostitve. SmartShading ne more zagotoviti varnosti vaše opreme in ne sme biti vaša edina zaščita pred vetrom."
     },
     "duplicate_cover_conflict": {
       "title": "Senčilo dodeljeno večkrat",

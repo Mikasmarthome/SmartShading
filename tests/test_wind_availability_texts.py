@@ -73,8 +73,12 @@ def test_the_english_degraded_texts_say_what_still_works_and_what_is_kept() -> N
     plain, hold = issues["wind_source_degraded"], issues["wind_source_degraded_hold"]
     assert plain["title"] != hold["title"]
     for issue in (plain, hold):
-        assert "Other wind data is still available" in issue["description"]
-        assert "cannot guarantee the safety of your hardware" in issue["description"]
+        description = issue["description"]
+        assert "other wind data it can still read" in description
+        assert "cannot guarantee the safety of your hardware" in description
+        assert "should not be your only wind protection" in description
+        assert "still available" not in description and "remains available" not in description
+    assert "If no other wind data is available either" in plain["description"]
     assert "cannot end while this sensor delivers no usable value" in hold["description"]
     assert "cannot end" not in plain["description"]
 

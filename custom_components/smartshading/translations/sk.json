@@ -909,11 +909,11 @@
     },
     "wind_source_degraded": {
       "title": "Senzor vetra nemožno použiť",
-      "description": "Senzor vetra nastavený pre zónu {zone} už niekoľko minút nedodáva použiteľnú hodnotu ({entities}). Ostatné údaje o vetre sú stále k dispozícii a SmartShading na ne naďalej uplatňuje ochranu pred vetrom a búrkou, môžu sa však líšiť od podmienok v mieste senzora. Skontrolujte, či je senzor dostupný a udáva podporovanú jednotku. Oznámenie sa samo zatvorí, keď senzor opäť dodá použiteľnú hodnotu. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
+      "description": "Senzor vetra nastavený pre zónu {zone} už niekoľko minút nedodáva použiteľnú hodnotu ({entities}). SmartShading uplatňuje ochranu pred vetrom a búrkou na ostatné údaje o vetre, ktoré ešte dokáže prečítať a ktoré sa môžu líšiť od podmienok v mieste senzora. Ak nie sú k dispozícii ani iné údaje o vetre, úplnú stratu ohlási samostatné oznámenie. Skontrolujte, či je senzor dostupný a udáva podporovanú jednotku. Oznámenie sa samo zatvorí, keď senzor opäť dodá použiteľnú hodnotu. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
     },
     "wind_source_degraded_hold": {
       "title": "Senzor vetra nemožno použiť, ochrana trvá",
-      "description": "Senzor vetra nastavený pre zónu {zone} už niekoľko minút nedodáva použiteľnú hodnotu ({entities}). Ostatné údaje o vetre sú stále k dispozícii, ale aktívny ochranný stav pred vetrom alebo búrkou zostáva zachovaný: nemôže sa skončiť, kým tento senzor nedodáva použiteľnú hodnotu, ani keď ostatné zdroje hlásia pokoj. Tienenie preto môže zostať v ochrannej polohe. Skontrolujte, či je senzor dostupný a udáva podporovanú jednotku. Keď opäť dodáva hodnoty, ochranný stav sa skončí po obvyklom čase uvoľnenia. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
+      "description": "Senzor vetra nastavený pre zónu {zone} už niekoľko minút nedodáva použiteľnú hodnotu ({entities}). Aktívny ochranný stav pred vetrom alebo búrkou zostáva zachovaný: nemôže sa skončiť, kým tento senzor nedodáva použiteľnú hodnotu, ani keď ostatné zdroje hlásia pokoj, takže tienenie môže zostať v ochrannej polohe. SmartShading používa ostatné údaje o vetre, ktoré ešte dokáže prečítať a ktoré sa môžu líšiť od podmienok v mieste senzora. Skontrolujte, či je senzor dostupný a udáva podporovanú jednotku. Keď opäť dodáva hodnoty, ochranný stav sa skončí po obvyklom čase uvoľnenia. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
     },
     "duplicate_cover_conflict": {
       "title": "Zakrytie priradené viackrát",

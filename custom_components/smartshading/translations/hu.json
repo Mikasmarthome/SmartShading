@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "A szélmérés nem elérhető",
-      "description": "A SmartShading percek óta nem kap használható szélmérést a(z) {zone} zónához (ellenőrizve: {entities}). Amíg ez tart, a szélhatár nem alkalmazható a zóna napellenzőire, így az erős szél esetleg nem húzza be őket. A már aktív szélvédelem megmarad, amíg újra nincs mérés. Ellenőrizze, hogy ezek az entitások elérhetők-e, és támogatott szél-mértékegységet jeleznek-e. Az értesítés magától bezárul, amint ismét van használható érték. A SmartShading nem tudja garantálni a berendezés biztonságát, és ne ez legyen az egyetlen szélvédelem."
+      "description": "A SmartShading percek óta nem kap használható szélmérést a(z) {zone} zónához (ellenőrizve: {entities}). Amíg ez tart, a szélhatár nem alkalmazható a zóna napellenzőire, így az erős szél esetleg nem húzza be őket. A korábban bekapcsolt védelemre se hagyatkozzon: a beállított forrásoktól és attól függően, amit még jeleznek, a szél- vagy viharvédelem akkor is véget érhet, amikor a szél ismeretlen, és ezután ismét a szokásos automatikus vezérlés érvényes. Ellenőrizze, hogy ezek az entitások elérhetők-e, és támogatott szél-mértékegységet jeleznek-e. Az értesítés magától bezárul, amint ismét van használható érték. A SmartShading nem tudja garantálni a berendezés biztonságát, és ne ez legyen az egyetlen szélvédelem."
     },
     "wind_source_missing": {
       "title": "Nincs beállított szélforrás",

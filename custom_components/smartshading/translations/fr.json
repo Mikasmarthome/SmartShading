@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Mesure du vent indisponible",
-      "description": "SmartShading n'a plus de mesure de vent exploitable pour la zone {zone} depuis plusieurs minutes (vérifiées : {entities}). Tant que cela dure, le seuil de vent ne peut pas être appliqué aux stores bannes de cette zone et un vent fort pourrait ne pas les faire rentrer. Une protection contre le vent déjà active est maintenue jusqu'au retour d'une mesure. Vérifiez que ces entités sont disponibles et indiquent une unité de vent prise en charge. Cet avis se ferme de lui-même dès qu'une valeur exploitable revient. SmartShading ne peut pas garantir la sécurité de votre équipement et ne devrait pas être votre seule protection contre le vent."
+      "description": "SmartShading n'a plus de mesure de vent exploitable pour la zone {zone} depuis plusieurs minutes (vérifiées : {entities}). Tant que cela dure, le seuil de vent ne peut pas être appliqué aux stores bannes de cette zone et un vent fort pourrait ne pas les faire rentrer. Ne comptez pas non plus sur une protection déclenchée auparavant : selon les sources configurées et ce qu'elles indiquent encore, une protection contre le vent ou la tempête peut prendre fin alors que le vent est inconnu, après quoi la commande automatique normale s'applique à nouveau. Vérifiez que ces entités sont disponibles et indiquent une unité de vent prise en charge. Cet avis se ferme de lui-même dès qu'une valeur exploitable revient. SmartShading ne peut pas garantir la sécurité de votre équipement et ne devrait pas être votre seule protection contre le vent."
     },
     "wind_source_missing": {
       "title": "Aucune source de vent configurée",

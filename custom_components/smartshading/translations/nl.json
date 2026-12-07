@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Geen windmeting beschikbaar",
-      "description": "SmartShading heeft voor de zone {zone} al enkele minuten geen bruikbare windmeting (gecontroleerd: {entities}). Zolang dit duurt, kan de winddrempel niet op de zonneschermen van deze zone worden toegepast en trekt harde wind ze mogelijk niet in. Een al actieve windbeveiliging blijft bestaan tot er weer een meting is. Controleer of deze entiteiten beschikbaar zijn en een ondersteunde windeenheid melden. De melding sluit vanzelf zodra er weer een bruikbare waarde is. SmartShading kan de veiligheid van uw installatie niet garanderen en mag niet uw enige windbeveiliging zijn."
+      "description": "SmartShading heeft voor de zone {zone} al enkele minuten geen bruikbare windmeting (gecontroleerd: {entities}). Zolang dit duurt, kan de winddrempel niet op de zonneschermen van deze zone worden toegepast en trekt harde wind ze mogelijk niet in. Vertrouw ook niet op een eerder geactiveerde beveiliging: afhankelijk van de geconfigureerde bronnen en wat die nog melden, kan een wind- of stormbeveiliging eindigen terwijl de wind onbekend is, waarna de normale automatische besturing weer geldt. Controleer of deze entiteiten beschikbaar zijn en een ondersteunde windeenheid melden. De melding sluit vanzelf zodra er weer een bruikbare waarde is. SmartShading kan de veiligheid van uw installatie niet garanderen en mag niet uw enige windbeveiliging zijn."
     },
     "wind_source_missing": {
       "title": "Geen windbron geconfigureerd",

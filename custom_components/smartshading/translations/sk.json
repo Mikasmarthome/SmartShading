@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Meranie vetra nie je dostupné",
-      "description": "SmartShading už niekoľko minút nemá pre zónu {zone} použiteľné meranie vetra (kontrolované: {entities}). Kým to trvá, hranicu vetra nemožno uplatniť na markízy v tejto zóne a silný vietor ich preto nemusí zatiahnuť. Už aktívna ochrana pred vetrom zostane, kým sa meranie nevráti. Skontrolujte, či sú tieto entity dostupné a uvádzajú podporovanú jednotku vetra. Upozornenie sa samo zatvorí, keď bude opäť dostupná použiteľná hodnota. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
+      "description": "SmartShading už niekoľko minút nemá pre zónu {zone} použiteľné meranie vetra (kontrolované: {entities}). Kým to trvá, hranicu vetra nemožno uplatniť na markízy v tejto zóne a silný vietor ich preto nemusí zatiahnuť. Nespoliehajte sa ani na skôr aktivovanú ochranu: podľa nastavených zdrojov a toho, čo ešte hlásia, sa ochrana pred vetrom alebo búrkou môže skončiť, aj keď vietor nie je známy, a potom opäť platí bežné automatické riadenie. Skontrolujte, či sú tieto entity dostupné a uvádzajú podporovanú jednotku vetra. Upozornenie sa samo zatvorí, keď bude opäť dostupná použiteľná hodnota. SmartShading nemôže zaručiť bezpečnosť vášho zariadenia a nemal by byť jedinou ochranou pred vetrom."
     },
     "wind_source_missing": {
       "title": "Nie je nastavený žiadny zdroj vetra",

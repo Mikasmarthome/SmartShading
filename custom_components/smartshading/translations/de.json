@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Keine Windmessung verfügbar",
-      "description": "SmartShading hat für die Zone {zone} seit mehreren Minuten keine verwertbare Windmessung (geprüft: {entities}). Solange das anhält, kann die Windschwelle nicht auf die Markisen dieser Zone angewendet werden, starker Wind fährt sie dann möglicherweise nicht ein. Ein bereits aktiver Windschutz bleibt bestehen, bis wieder eine Messung vorliegt. Bitte prüfe, ob diese Entitäten verfügbar sind und eine unterstützte Windeinheit melden. Der Hinweis schließt sich von selbst, sobald wieder ein verwertbarer Wert vorliegt. SmartShading kann die Sicherheit deiner Anlage nicht garantieren und sollte nicht dein einziger Windschutz sein."
+      "description": "SmartShading hat für die Zone {zone} seit mehreren Minuten keine verwertbare Windmessung (geprüft: {entities}). Solange das anhält, kann die Windschwelle nicht auf die Markisen dieser Zone angewendet werden, starker Wind fährt sie dann möglicherweise nicht ein. Verlasse dich auch nicht auf einen zuvor ausgelösten Schutz: Je nach konfigurierten Quellen und dem, was sie noch melden, kann ein Wind- oder Sturmschutz enden, während der Wind unbekannt ist; danach gilt wieder die normale Automatik. Bitte prüfe, ob diese Entitäten verfügbar sind und eine unterstützte Windeinheit melden. Der Hinweis schließt sich von selbst, sobald wieder ein verwertbarer Wert vorliegt. SmartShading kann die Sicherheit deiner Anlage nicht garantieren und sollte nicht dein einziger Windschutz sein."
     },
     "wind_source_missing": {
       "title": "Keine Windquelle konfiguriert",

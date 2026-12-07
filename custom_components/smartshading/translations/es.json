@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Medición de viento no disponible",
-      "description": "SmartShading lleva varios minutos sin una medición de viento utilizable para la zona {zone} (comprobadas: {entities}). Mientras dure, el umbral de viento no puede aplicarse a los toldos de esta zona y un viento fuerte podría no recogerlos. Una protección contra el viento ya activa se mantiene hasta que vuelva una medición. Compruebe que estas entidades estén disponibles e indiquen una unidad de viento admitida. Este aviso se cierra solo cuando vuelve un valor utilizable. SmartShading no puede garantizar la seguridad de su equipamiento y no debería ser su única protección contra el viento."
+      "description": "SmartShading lleva varios minutos sin una medición de viento utilizable para la zona {zone} (comprobadas: {entities}). Mientras dure, el umbral de viento no puede aplicarse a los toldos de esta zona y un viento fuerte podría no recogerlos. Tampoco confíe en una protección activada antes: según las fuentes configuradas y lo que aún indiquen, una protección contra viento o tormenta puede terminar mientras se desconoce el viento, y entonces vuelve a actuar el control automático normal. Compruebe que estas entidades estén disponibles e indiquen una unidad de viento admitida. Este aviso se cierra solo cuando vuelve un valor utilizable. SmartShading no puede garantizar la seguridad de su equipamiento y no debería ser su única protección contra el viento."
     },
     "wind_source_missing": {
       "title": "No hay ninguna fuente de viento configurada",

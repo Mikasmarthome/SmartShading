@@ -43,7 +43,27 @@ def test_the_english_text_makes_no_safety_promise() -> None:
     assert "cannot guarantee the safety of your hardware" in text
     assert "should not be your only wind protection" in text
     assert "strong wind may not retract them" in text
-    assert "kept until a measurement returns" in text
+    # No promise that an earlier protection lasts: a storm hold that rests on the
+    # weather condition alone can end while the wind speed is unknown.
+    assert "kept until" not in text
+    assert "Do not rely on an earlier protective state" in text
+    assert "can end while the wind is unknown" in text
+
+
+# The sentence that claimed an active protection lasts until a measurement returns.
+_FORMER_HOLD_PROMISES = (
+    "is kept until", "се запазва, докато", "es manté fins", "zůstane, dokud", "bevares, indtil",
+    "bleibt bestehen, bis", "διατηρείται έως", "se mantiene hasta", "säilyy, kunnes", "est maintenue jusqu",
+    "megmarad, amíg", "viene mantenuta finché", "beholdes til", "blijft bestaan tot", "pozostaje do powrotu",
+    "mantém-se até", "se păstrează până", "сохраняется, пока", "zostane, kým", "ostane, dokler",
+    "behålls tills", "gelene kadar korunur", "зберігається, доки", "保持到测量值恢复",
+)
+
+
+@pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)
+def test_no_language_promises_that_a_protection_lasts(path) -> None:
+    text = json.loads(path.read_text(encoding="utf-8"))["issues"][KEY]["description"]
+    assert not [phrase for phrase in _FORMER_HOLD_PROMISES if phrase in text]
 
 
 @pytest.mark.parametrize("path", TEXT_FILES, ids=lambda p: p.name)

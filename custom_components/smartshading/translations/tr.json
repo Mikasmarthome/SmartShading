@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Rüzgâr ölçümü kullanılamıyor",
-      "description": "SmartShading birkaç dakikadır {zone} bölgesi için kullanılabilir bir rüzgâr ölçümü alamıyor (denetlenen: {entities}). Bu sürdükçe rüzgâr eşiği bu bölgedeki tentelere uygulanamaz ve kuvvetli rüzgâr onları toplatmayabilir. Zaten etkin olan rüzgâr koruması, ölçüm geri gelene kadar korunur. Bu varlıkların kullanılabilir olduğunu ve desteklenen bir rüzgâr birimi bildirdiğini denetleyin. Kullanılabilir bir değer geri geldiğinde bu bildirim kendiliğinden kapanır. SmartShading donanımınızın güvenliğini garanti edemez ve tek rüzgâr korumanız olmamalıdır."
+      "description": "SmartShading birkaç dakikadır {zone} bölgesi için kullanılabilir bir rüzgâr ölçümü alamıyor (denetlenen: {entities}). Bu sürdükçe rüzgâr eşiği bu bölgedeki tentelere uygulanamaz ve kuvvetli rüzgâr onları toplatmayabilir. Daha önce devreye giren korumaya da güvenmeyin: yapılandırılan kaynaklara ve hâlâ bildirdiklerine bağlı olarak rüzgâr veya fırtına koruması, rüzgâr bilinmezken sona erebilir ve ardından normal otomatik kontrol yeniden geçerli olur. Bu varlıkların kullanılabilir olduğunu ve desteklenen bir rüzgâr birimi bildirdiğini denetleyin. Kullanılabilir bir değer geri geldiğinde bu bildirim kendiliğinden kapanır. SmartShading donanımınızın güvenliğini garanti edemez ve tek rüzgâr korumanız olmamalıdır."
     },
     "wind_source_missing": {
       "title": "Rüzgâr kaynağı yapılandırılmamış",

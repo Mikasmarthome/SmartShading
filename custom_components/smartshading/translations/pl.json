@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Brak pomiaru wiatru",
-      "description": "SmartShading od kilku minut nie ma użytecznego pomiaru wiatru dla strefy {zone} (sprawdzone: {entities}). Dopóki to trwa, próg wiatru nie może być stosowany do markiz w tej strefie i silny wiatr może ich nie zwinąć. Aktywna już ochrona przed wiatrem pozostaje do powrotu pomiaru. Sprawdź, czy te encje są dostępne i podają obsługiwaną jednostkę wiatru. Powiadomienie zamknie się samo, gdy wróci użyteczna wartość. SmartShading nie może zagwarantować bezpieczeństwa urządzeń i nie powinien być jedyną ochroną przed wiatrem."
+      "description": "SmartShading od kilku minut nie ma użytecznego pomiaru wiatru dla strefy {zone} (sprawdzone: {entities}). Dopóki to trwa, próg wiatru nie może być stosowany do markiz w tej strefie i silny wiatr może ich nie zwinąć. Nie polegaj też na włączonej wcześniej ochronie: zależnie od skonfigurowanych źródeł i tego, co jeszcze podają, ochrona przed wiatrem lub burzą może się zakończyć, gdy wiatr jest nieznany, po czym znów działa zwykłe sterowanie automatyczne. Sprawdź, czy te encje są dostępne i podają obsługiwaną jednostkę wiatru. Powiadomienie zamknie się samo, gdy wróci użyteczna wartość. SmartShading nie może zagwarantować bezpieczeństwa urządzeń i nie powinien być jedyną ochroną przed wiatrem."
     },
     "wind_source_missing": {
       "title": "Nie skonfigurowano źródła wiatru",

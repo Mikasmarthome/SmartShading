@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Vindmåling ikke tilgjengelig",
-      "description": "SmartShading har i flere minutter ikke hatt en brukbar vindmåling for sonen {zone} (kontrollert: {entities}). Så lenge dette varer, kan vindgrensen ikke brukes på markisene i sonen, og sterk vind kjører dem kanskje ikke inn. En allerede aktiv vindbeskyttelse beholdes til det kommer en måling igjen. Kontroller at disse entitetene er tilgjengelige og oppgir en støttet vindenhet. Meldingen lukkes av seg selv når en brukbar verdi er tilbake. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være den eneste vindbeskyttelsen."
+      "description": "SmartShading har i flere minutter ikke hatt en brukbar vindmåling for sonen {zone} (kontrollert: {entities}). Så lenge dette varer, kan vindgrensen ikke brukes på markisene i sonen, og sterk vind kjører dem kanskje ikke inn. Stol heller ikke på en tidligere utløst beskyttelse: avhengig av de konfigurerte kildene og hva de fortsatt melder, kan en vind- eller stormbeskyttelse opphøre mens vinden er ukjent, og deretter gjelder den vanlige automatikken igjen. Kontroller at disse entitetene er tilgjengelige og oppgir en støttet vindenhet. Meldingen lukkes av seg selv når en brukbar verdi er tilbake. SmartShading kan ikke garantere sikkerheten til utstyret ditt og bør ikke være den eneste vindbeskyttelsen."
     },
     "wind_source_missing": {
       "title": "Ingen vindkilde konfigurert",

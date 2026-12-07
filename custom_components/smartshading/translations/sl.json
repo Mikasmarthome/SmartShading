@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Meritev vetra ni na voljo",
-      "description": "SmartShading že nekaj minut nima uporabne meritve vetra za cono {zone} (preverjeno: {entities}). Dokler to traja, praga vetra ni mogoče uporabiti za markize v tej coni in močan veter jih morda ne bo uvlekel. Že dejavna zaščita pred vetrom ostane, dokler se meritev ne vrne. Preverite, ali so te entitete na voljo in sporočajo podprto enoto vetra. Obvestilo se zapre samo, ko je spet na voljo uporabna vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in naj ne bo edina zaščita pred vetrom."
+      "description": "SmartShading že nekaj minut nima uporabne meritve vetra za cono {zone} (preverjeno: {entities}). Dokler to traja, praga vetra ni mogoče uporabiti za markize v tej coni in močan veter jih morda ne bo uvlekel. Ne zanašajte se niti na prej sproženo zaščito: glede na nastavljene vire in na to, kar še sporočajo, se lahko zaščita pred vetrom ali nevihto konča, medtem ko veter ni znan, nato pa spet velja običajno samodejno krmiljenje. Preverite, ali so te entitete na voljo in sporočajo podprto enoto vetra. Obvestilo se zapre samo, ko je spet na voljo uporabna vrednost. SmartShading ne more zagotoviti varnosti vaše opreme in naj ne bo edina zaščita pred vetrom."
     },
     "wind_source_missing": {
       "title": "Vir vetra ni nastavljen",

@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Misura del vento non disponibile",
-      "description": "Da diversi minuti SmartShading non ha una misura del vento utilizzabile per la zona {zone} (controllate: {entities}). Finché dura, la soglia del vento non può essere applicata alle tende da sole di questa zona e un vento forte potrebbe non farle ritirare. Una protezione dal vento già attiva viene mantenuta finché non torna una misura. Verificare che queste entità siano disponibili e indichino un'unità del vento supportata. L'avviso si chiude da solo quando torna un valore utilizzabile. SmartShading non può garantire la sicurezza dell'impianto e non dovrebbe essere l'unica protezione dal vento."
+      "description": "Da diversi minuti SmartShading non ha una misura del vento utilizzabile per la zona {zone} (controllate: {entities}). Finché dura, la soglia del vento non può essere applicata alle tende da sole di questa zona e un vento forte potrebbe non farle ritirare. Non fare affidamento nemmeno su una protezione attivata in precedenza: a seconda delle fonti configurate e di ciò che ancora indicano, una protezione da vento o tempesta può terminare mentre il vento è sconosciuto, e poi torna a valere il normale controllo automatico. Verificare che queste entità siano disponibili e indichino un'unità del vento supportata. L'avviso si chiude da solo quando torna un valore utilizzabile. SmartShading non può garantire la sicurezza dell'impianto e non dovrebbe essere l'unica protezione dal vento."
     },
     "wind_source_missing": {
       "title": "Nessuna fonte del vento configurata",

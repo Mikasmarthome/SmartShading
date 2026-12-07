@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Vindmätning saknas",
-      "description": "SmartShading har i flera minuter saknat en användbar vindmätning för zonen {zone} (kontrollerade: {entities}). Så länge det pågår kan vindgränsen inte tillämpas på zonens markiser, och kraftig vind kör dem kanske inte in. Ett redan aktivt vindskydd behålls tills en mätning återkommer. Kontrollera att dessa entiteter är tillgängliga och anger en vindenhet som stöds. Meddelandet stängs av sig självt när ett användbart värde finns igen. SmartShading kan inte garantera din utrustnings säkerhet och bör inte vara ditt enda vindskydd."
+      "description": "SmartShading har i flera minuter saknat en användbar vindmätning för zonen {zone} (kontrollerade: {entities}). Så länge det pågår kan vindgränsen inte tillämpas på zonens markiser, och kraftig vind kör dem kanske inte in. Förlita dig inte heller på ett tidigare utlöst skydd: beroende på de konfigurerade källorna och vad de fortfarande rapporterar kan ett vind- eller stormskydd upphöra medan vinden är okänd, varefter den vanliga automatiska styrningen gäller igen. Kontrollera att dessa entiteter är tillgängliga och anger en vindenhet som stöds. Meddelandet stängs av sig självt när ett användbart värde finns igen. SmartShading kan inte garantera din utrustnings säkerhet och bör inte vara ditt enda vindskydd."
     },
     "wind_source_missing": {
       "title": "Ingen vindkälla konfigurerad",

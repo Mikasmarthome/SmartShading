@@ -901,7 +901,7 @@
   "issues": {
     "wind_measurement_unavailable": {
       "title": "Tuulimittaus ei ole saatavilla",
-      "description": "SmartShadingilla ei ole ollut useaan minuuttiin käyttökelpoista tuulimittausta vyöhykkeelle {zone} (tarkistettu: {entities}). Niin kauan kuin tämä jatkuu, tuulirajaa ei voida soveltaa tämän vyöhykkeen markiiseihin, eikä kova tuuli välttämättä vedä niitä sisään. Jo aktiivinen tuulisuojaus säilyy, kunnes mittaus palaa. Tarkista, että nämä entiteetit ovat saatavilla ja ilmoittavat tuetun tuulen yksikön. Ilmoitus sulkeutuu itsestään, kun käyttökelpoinen arvo palaa. SmartShading ei voi taata laitteistosi turvallisuutta, eikä sen pidä olla ainoa tuulisuojasi."
+      "description": "SmartShadingilla ei ole ollut useaan minuuttiin käyttökelpoista tuulimittausta vyöhykkeelle {zone} (tarkistettu: {entities}). Niin kauan kuin tämä jatkuu, tuulirajaa ei voida soveltaa tämän vyöhykkeen markiiseihin, eikä kova tuuli välttämättä vedä niitä sisään. Älä luota myöskään aiemmin käynnistyneeseen suojaukseen: määritetyistä lähteistä ja niiden yhä ilmoittamista tiedoista riippuen tuuli- tai myrskysuojaus voi päättyä, vaikka tuuli on tuntematon, minkä jälkeen tavallinen automaattiohjaus on taas voimassa. Tarkista, että nämä entiteetit ovat saatavilla ja ilmoittavat tuetun tuulen yksikön. Ilmoitus sulkeutuu itsestään, kun käyttökelpoinen arvo palaa. SmartShading ei voi taata laitteistosi turvallisuutta, eikä sen pidä olla ainoa tuulisuojasi."
     },
     "wind_source_missing": {
       "title": "Tuulen lähdettä ei ole määritetty",

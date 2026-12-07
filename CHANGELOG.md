@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased (changes since v1.2.0-rc.1)
+## v1.2.0-rc.2
 
-These changes are on the development branch only. The published release
-candidate v1.2.0-rc.1 below is unchanged, and the integration version has not
-been raised. Please take a full Home Assistant backup before trying a build that
-contains them.
+**This is a release candidate, published as a pre-release. It is not a stable
+release.** The current stable release remains v1.1.13; installing the release
+candidate requires deliberately opting into a pre-release.
+
+Please take a full Home Assistant backup before upgrading. Home Assistant
+2026.8.0 or newer is required.
+
+Practical verification of this exact release candidate on real devices in a live
+installation has not been confirmed yet. The sections below describe the changes
+since v1.2.0-rc.1.
 
 ### Compatibility and safety notices
 
@@ -25,8 +31,7 @@ contains them.
 - SmartShading is one protection layer. It cannot guarantee the safety of your
   hardware and should not be your only wind protection. Keep the protections of
   the cover itself.
-- No stored configuration is migrated by these changes, and the manifest version
-  is unchanged.
+- No stored configuration is migrated by these changes.
 
 ### Morning and presence
 
@@ -112,7 +117,13 @@ translations of the new texts have not been reviewed by native speakers.
 - Covers with conflicting hardware are quarantined and receive no safety
   commands from SmartShading.
 - A permanently unavailable dedicated wind sensor can keep an existing wind or
-  storm hold; the Repairs warning says so.
+  storm hold. The *Wind sensor not usable* warning says so only while another
+  source still delivers wind data.
+- When every wind source is lost, only a zone that moves awnings on wind
+  protection gets the *Wind measurement unavailable* warning. A zone without such
+  awnings, for example with roller shutters only, then shows no wind warning, and
+  an open *Wind sensor not usable* warning is closed, although a held storm
+  protection can keep its covers in the protective position.
 - A wind warning can be briefly out of date: its wording may lag by up to ten
   minutes, a warning dismissed before a restart stays dismissed after it, and
   disabling a zone that is not loaded leaves an open warning until the next

@@ -1,5 +1,206 @@
 # Changelog
 
+## v1.2.0
+
+SmartShading 1.2.0 is a stable release. It is the last release with new
+features: from here on the project is maintained (fixes for reproducible
+defects, safety corrections and Home Assistant compatibility updates). This
+section lists every net change since the previous stable release, v1.1.13, and
+does not rely on the descriptions of the earlier pre-releases.
+
+**Requires Home Assistant 2026.8.0 or newer** (v1.1.13: 2024.6). Please take a
+full Home Assistant backup before upgrading.
+
+### Read before upgrading
+
+- **Check the hardware type of every window before you enable Active Control.**
+  Wind, storm and rain protection move a cover to the position that is
+  protective for its configured hardware type. An awning that is configured as
+  another cover type is not retracted by wind protection and can be extended
+  during a storm. SmartShading does not detect the hardware type and does not
+  change an existing assignment.
+- **Wind protection below the storm threshold acts on awnings only.** Storm
+  protection (a storm weather condition or wind of 20 m/s and more) acts on every
+  supported hardware type. The optional awning wind threshold (3 to 14 m/s,
+  default 14) does not change the storm threshold or other hardware types.
+- **Wind from a weather entity is now compared in m/s.** Before, a weather entity
+  reporting km/h (the Home Assistant metric default) started wind and storm
+  protection far too early. Protection now starts at the real threshold: 14 m/s
+  (about 50 km/h) for awnings and 20 m/s for storm. If you want awnings to
+  retract earlier, lower the zone's awning wind threshold.
+- **Physical hardware validation was skipped.** The planned extended validation
+  on real shading hardware was not carried out, by decision of the maintainer.
+  1.2.0 is covered by automated tests, including tests against a real Home
+  Assistant core; these are not tests on physical devices. Enable Active Control
+  zone by zone and watch the first days.
+- **SmartShading cannot guarantee the physical safety of your hardware** and must
+  not be your only wind protection. Keep the protections of the cover itself.
+- **Going back is not validated.** Returning to v1.1.13 or another earlier version
+  after upgrading may need a restore of the backup. A Learning Store written by
+  1.2.0 drops the retired strategy sections that v1.1.13 could contain.
+
+### Zones and upgrade from v1.1.13
+
+- SmartShading is zone-only: each zone holds its own settings and there is no
+  system-wide entry, device or entity. At start, a zone that still takes its
+  Manual Override or presence settings from the old System entry gets the values
+  it runs with written into its own configuration. A zone whose stored values
+  cannot be verified is left as it was, and the System entry stays until no zone
+  depends on it. Zone configuration and zone entity IDs are kept.
+- The System entry is removed automatically with the last zone, so the
+  integration can be uninstalled cleanly (GitHub issue #5). The reporter has
+  confirmed uninstalling through the Marketplace; the removal of the System entry
+  with the last zone has not been confirmed by the reporter with this version.
+- The *Create Support Export* and *Create Research Export* buttons and the
+  *Debug logging* switch of the System entry are removed, together with their
+  entities and the System device. Their content stays in the standard Home
+  Assistant diagnostics download. Detailed logging follows the Home Assistant
+  logger configuration (`logger: logs: custom_components.smartshading: debug`).
+- A damaged Manual Override setting can be repaired from the zone's options
+  instead of preventing the zone from starting.
+- Old public export files in `/config/www` are cleaned up at every start.
+
+### Cover dispatch
+
+- Normal movements run zone by zone as one uninterrupted package per zone, in the
+  order in which the zones became ready. The pacing options are gone; the stored
+  values are ignored.
+- Intermediate positions (1 to 99 %) move one cover at a time, each followed by a
+  fixed 2 s settle pause once the end of the travel is detected from the cover's
+  own state (a travel-time estimate is used for covers without feedback). A
+  timeout is never treated as success. Fully open and fully closed commands start
+  at least 2 s apart without waiting for the end of travel.
+- Every cover is judged by its own state. A cover that is at its target, already
+  travelling there, unavailable or not controlled by this zone is skipped
+  without waiting time.
+- A cover can only be controlled by one assignment. A cover assigned several
+  times with conflicting hardware types is quarantined: it receives no safety
+  commands from SmartShading and is reported in Repairs.
+- Safety is served first by one global, priority-aware admission and ends running
+  waits and settle pauses of normal movements. Interrupted movements are not
+  replayed.
+- **A safety command for one cover no longer holds back the other covers.** In a
+  zone with a persistent safety protection, for example an awning kept in during
+  rain, the normal control of the covers that safety does not touch continues in
+  the same evaluation. Safety is sent first, a cover with a safety target never
+  receives a conflicting normal command, and an event that arrives while the
+  safety commands are sent drops the normal plan of that evaluation.
+
+### Safety
+
+- Rain, wind and storm protection run without usable `sun.sun` data, and wind
+  and storm events trigger an immediate evaluation.
+- Wind sources: every wind value is converted to m/s (m/s, km/h, mph, knots,
+  ft/s and Beaufort; a dedicated wind sensor also accepts in/s, m/min and mm/s),
+  and the highest valid value of the wind sensor, the weather entity's wind speed
+  and its gust decides. Missing, unsupported or invalid values are unknown, never
+  calm.
+- While a configured wind sensor delivers no usable value, an active wind or
+  storm protection is kept.
+- Repairs warnings, information only and never persistent: no wind source
+  configured, no wind measurement for about ten minutes, and wind sensor not
+  usable while other data remains.
+- The rain protection corrections released in v1.1.12 (rain as Tier-1 safety,
+  rain-safe targets, exterior screen positions, immediate refresh on rain
+  changes) are part of v1.1.13 and are not new in this release.
+
+### Manual override
+
+- The release of a manual override is configurable: after a fixed duration, at a
+  fixed time, at the next schedule transition, at the next matching comfort or
+  protection decision (any, comfort only or protection only), or only when you
+  clear it.
+- A manual stop of one cover of a group is recognised more reliably and keeps
+  protecting that cover, also across a restart, until it is released like an
+  override. A cover's own movement that was not reported in time is no longer read
+  as a manual override.
+- `smartshading.clear_manual_override` works on current Home Assistant releases.
+
+### Scheduling, morning, night and presence
+
+- A scheduled morning time ends a night that is only held by the sun elevation
+  (from the scheduled time until noon), so dark mornings no longer delay the
+  opening.
+- An unknown or unavailable presence state does not delay the scheduled morning on
+  its own. A confirmed absence is kept while presence cannot be read, also across
+  a reload or restart, until presence is read definitively.
+- The absence delay ends exactly when it has elapsed instead of at the next
+  periodic update. When everyone is home again, a cover closed for absence is
+  released on the first evaluation, also inside its solar sector. An absence
+  position of 0 % is kept.
+- The schedule options are split into one page per enabled phase; the stored
+  schedule format is unchanged.
+- The morning position is part of the shared dispatch pipeline, and a crash for a
+  morning position that resolved to nothing was fixed.
+
+### Shading and comfort
+
+- The minimum exposure for glare protection is no longer a setting: SmartShading
+  uses 100 W/m². A value you configured earlier no longer takes effect and is
+  removed the next time the comfort options are saved.
+- Shading still uses the fixed three intensities (light, normal, strong). There
+  are no other changes to the solar, heat or weather decisions.
+
+### Adaptive learning
+
+- Outcome scores are one composite derived from a multi-objective outcome, and
+  one confidence authority replaces several overlapping computations.
+- The assumed position of covers without reliable position feedback, including
+  its confidence and drift state, is stored across restarts and shown in
+  diagnostics.
+- The unused strategy-adoption subsystem was removed. A Learning Store written by
+  v1.1.13 is restored with all compatible learned data; the retired strategy
+  sections are ignored and are not written again. Malformed records are skipped
+  individually, an unknown newer storage format is neither loaded nor
+  overwritten, and a restore never writes by itself.
+
+### Diagnostics and support
+
+- One diagnostics download with the Support and Research sections under one
+  shared size budget. It names the selected zone (`selected_zone_ref`), reports
+  the installed version in the outer block as well, lists the latest decision of
+  every window of a zone (`current_window_decisions`) and reports lifecycle and
+  wind state. Identifiers stay pseudonymized.
+- The learning-authority summary of the diagnostics no longer fails.
+
+### Configuration and translations
+
+- Clearer weather settings texts, wind sensor labels and Manual Override pages in
+  all 25 text files. The translations of the new texts have not been reviewed by
+  native speakers.
+- The Advanced menu names what it contains. Presence and Manual Override pages of
+  a zone that owns its settings no longer refer to a System default.
+
+### Reliability and compatibility
+
+- Home Assistant 2026.8.0 or newer is required; CI runs the full test suite and a
+  suite against a real Home Assistant core (2026.8.1), and the tests were also
+  run against 2026.8.0.
+- Unload, reload and recovery were hardened, background tasks are tracked and
+  cancelled on unload, and a start-up that could wait for Home Assistant's 300 s
+  setup timeout after a failed System-entry removal was fixed.
+
+### Known limitations
+
+- The extended physical hardware validation was skipped (see above).
+- A wind or storm protection does not always last while wind data is missing: a
+  storm protection that rests on the weather condition alone can end while the
+  wind speed is unknown.
+- A permanently unavailable dedicated wind sensor can keep a protection active.
+- When every wind source is lost, only zones that move awnings on wind protection
+  show a warning; a zone with, for example, roller shutters only shows none even
+  if a storm protection is still held.
+- A dismissed wind warning stays dismissed after a restart, even if it returns in
+  a more serious form.
+- A scheduled morning ends the sun-elevation night only until noon; where the sun
+  never rises above the configured night elevation, the night restarts at noon.
+- After a confirmed absence, permanently unknown presence keeps the absence hold
+  without timeout until presence is read definitively.
+- Covers without reliable position feedback (for example radio-controlled covers)
+  work with estimated positions.
+- Recognising a manual stop needs usable cover state feedback and can happen in a
+  later evaluation.
+
 ## v1.2.0-rc.2
 
 **This is a release candidate, published as a pre-release. It is not a stable

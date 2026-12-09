@@ -95,11 +95,16 @@ full Home Assistant backup before upgrading.
   and the highest valid value of the wind sensor, the weather entity's wind speed
   and its gust decides. Missing, unsupported or invalid values are unknown, never
   calm.
-- While a configured wind sensor delivers no usable value, an active wind or
-  storm protection is kept.
-- Repairs warnings, information only and never persistent: no wind source
-  configured, no wind measurement for about ten minutes, and wind sensor not
-  usable while other data remains.
+- While wind data is missing, an existing protection is held in most cases, not
+  in all: a wind protection is kept while the configured wind sensor delivers no
+  usable value or no source reports a wind speed. A storm protection is kept while
+  the dedicated sensor is lost, and, when no source reports a wind speed, only if
+  the weather condition is unavailable as well; a storm protection that rests on
+  the weather condition alone can end while the wind speed is unknown.
+- Repairs warnings, information only and never persistent: *No wind source
+  configured*, *Wind measurement unavailable* (about ten minutes without any
+  usable source) and *Wind sensor not usable* (a configured sensor without a
+  usable value while other data remains).
 - The rain protection corrections released in v1.1.12 (rain as Tier-1 safety,
   rain-safe targets, exterior screen positions, immediate refresh on rain
   changes) are part of v1.1.13 and are not new in this release.
@@ -285,7 +290,7 @@ Three warnings, all information only: they move nothing and change no protection
 They are not persistent; they close by themselves when the cause is gone, when
 the zone no longer depends on wind protection and when the zone is removed.
 
-- **No wind measurement** after about ten minutes without any usable wind source.
+- **Wind measurement unavailable** after about ten minutes without any usable wind source.
 - **No wind source configured** for a zone that moves awnings on wind protection
   (immediately).
 - **Wind sensor not usable** after about ten minutes while another source still
@@ -869,3 +874,171 @@ HACS/stable installation.
 ### Notes
 
 No breaking changes to configuration are intended in this release.
+
+## Earlier stable releases (v1.0.0 to v1.1.13)
+
+The notes below summarize the published release descriptions of the earlier
+stable releases, which are kept here because the individual GitHub release pages
+are being retired. Dates are the publication dates of the GitHub releases.
+
+## v1.1.13 (2026-11-01)
+
+- **Fixed:** downloading the diagnostics could block Home Assistant for a long
+  time when the decision and learning histories were large. The size limiting of
+  the embedded support and research data removed records one by one and measured
+  the whole payload each time, inside the event loop.
+- **Fixed:** the size limit of the multi-zone diagnostics now applies to the
+  history kept under the individual zones.
+- The embedded support and research data share one budget of about 2 MB.
+  Overviews, current state, error counters, learning status and metadata are
+  always kept; only history lists are shortened, fairly between zones, newest
+  records first. The truncation information states what was removed. The data is
+  built in small steps and hands control back to Home Assistant between zones,
+  and decision histories are no longer embedded twice.
+- Stored learning, forecast and history data is only read, never changed. No
+  migration or re-setup is required.
+
+## v1.1.12 (2026-10-22)
+
+- **Fixed (issue #4):** rain protection could drive awnings to fully extended
+  (HA 100) instead of retracting. Awnings now retract to HA 0. The rain-safe
+  target is resolved once, in the internal position convention, and is no longer
+  altered by the daytime-minimum or anti-heat-buildup limits.
+- **Fixed:** exterior screens are raised (HA 100) instead of lowered in wind and
+  storm. This is a visible change in behavior; rain protection keeps raising
+  screens.
+- Rain has the same safety priority as wind and storm: it overrides an active
+  manual override and is not delayed by the startup grace period, the minimum
+  action interval or a stale assumed position.
+- Rain is evaluated as soon as the rain sensor changes status, not only in the
+  periodic cycle. Planned but not yet sent normal commands of the same zone are
+  discarded; commands other zones already queued are still sent first.
+- Diagnostics: the support export reports the real hardware type, `next_action`
+  shows the target that is actually sent for a safety state, and rain protection
+  is reported with the reason `RAIN`.
+- With Active Control off, safety decisions are recommendations only and no cover
+  is moved. Rain protection for roller shutters and venetian blinds is off by
+  default and cannot be enabled from the UI. No migration is required.
+
+## v1.1.11 (2026-09-07)
+
+- The integration is declared as a "device" type instead of "helper" in
+  `manifest.json`; its entities already declare a real device.
+- The README describes the diagnostics download instead of the former export
+  files, and the installation from the HACS default store.
+- Metadata and documentation only: no migration, no entity or device removal and
+  no config-entry change.
+
+## v1.1.10 (2026-08-28)
+
+- HACS stable-conformance fixes: the real Home Assistant minimum version (2024.6.0)
+  is declared in `hacs.json` and the README badge, and the integration is
+  declared as a "helper" type.
+- The Support and Research export data moved out of an unauthenticated file under
+  `/config/www/` into the standard, authenticated Home Assistant diagnostics
+  download; the export buttons point to that download.
+- Fixed a blocking file read on the event loop when building diagnostics.
+
+## v1.1.9 (2026-07-17)
+
+- Debounced fallback-open release after comfort shading and safer manual override
+  handling after a timeout release.
+- 2-second global dispatch spacing with preserved zone order.
+- Clearer support-export debug details, clarified advanced settings and schedule
+  wording, and a test-isolation fix for the lifecycle boundary timer tests.
+
+## v1.1.8 (2026-07-10)
+
+- Fixed a case where covers could stay fully open after the morning cycle although
+  glare, heat or solar protection had already calculated a lower protective
+  target.
+
+## v1.1.7 (2026-07-09)
+
+- Fixed a false manual override detection right after SmartShading dispatched a
+  command to a cover without reliable position feedback, such as RTS-style covers
+  with delayed or optimistic position updates.
+
+## v1.1.6 (2026-07-09)
+
+- More reliable morning release for windows vented overnight through contact-based
+  night handling.
+- New optional per-window night position override.
+- Richer time context in the Support Export (local time, decision age, time since
+  the last dispatch) and improved time bucketing in the Research Export.
+- Translation parity restored across all shipped languages, better error
+  visibility around forecast handling, storage, exports and dispatch, and more
+  regression tests.
+- No breaking configuration changes.
+
+## v1.1.5 (2026-07-06)
+
+- A guarded, direction-safe recovery path for behavior modes: absence-only and
+  absence-and-schedule windows can recover to open when the internal state says
+  open but the reported position is still clearly below open (after a restart,
+  reload, upgrade or state/position desynchronization). It can only allow an
+  open/release command, never an additional closing command.
+- Safety, manual override, night contact handling, rain/wind/storm protection,
+  active absence close and nighttime lifecycle guards stay authoritative.
+- Recovery diagnostics in recommendation attributes and support exports.
+
+## v1.1.4 (2026-07-05)
+
+- Fixed the absence release after a Home Assistant restart or reload by restoring
+  the last runtime shading state, so absence windows release when presence returns.
+- Manual overrides: daytime overrides expire after a time-based hold, nighttime
+  overrides stay until the morning transition, and safety protection still
+  overrides a manual override immediately.
+- Manual-override diagnostics in recommendation attributes and support exports.
+
+## v1.1.3 (2026-07-05)
+
+- Fixed an observability crash when NIGHT_VENT was used by Night Contact handling
+  and added robust next-action handling for NIGHT_VENT, RAIN_SAFE and unknown
+  states, so observability can no longer crash a coordinator refresh.
+- Stabilized the comfort movement hold: STRONG_SHADE no longer bypasses it
+  unconditionally, fallback/open decisions no longer reset its context, and a
+  confirmed solar-sector exit lets covers open again.
+- Morning behavior is unchanged; safety, manual override, night handling, Night
+  Contact and absence handling remain priority paths.
+
+## v1.1.2 (2026-07-03)
+
+- Added a Comfort Movement Stability Hold: solar, heat and glare comfort decisions
+  hold the last dispatched comfort position for 60 minutes before another normal
+  comfort movement is sent, preventing rapid switching between evaluators.
+- Diagnostics: the `comfort_position_hold` block reason and comfort-hold timing.
+- Safety, wind/storm/rain, night/morning behavior, night-contact ventilation,
+  absence handling and manual override are exempt from the hold.
+
+## v1.1.1 (2026-07-03)
+
+- Night Contact Option B: repeated open/close/open sequences can immediately
+  trigger night ventilation again.
+- A stronger exit hysteresis for strong glare reduces flapping between normal and
+  strong shading.
+- Fixed the support timeline after falling back to open from a strong shading
+  state.
+- Diagnostics: `measured_solar_may_be_locally_shaded` in recommendation attributes
+  and support exports. It is diagnostic only and changes no decision.
+
+## v1.1.0 (2026-07-02)
+
+- Separated Learning Mode and Active Control runtime behavior, and refined
+  behavior modes including Absence and Schedule.
+- Improved morning release after night or schedule states and presence handling
+  after restarts.
+- Solar source handling: valid measured solar sensors stay authoritative, forecast
+  data only adds a bounded threshold bias, and the normal solar exposure threshold
+  was calibrated.
+- More conservative Learning Progress reporting, a richer Support Export with a
+  critical event timeline, Research Export improvements, and improved command
+  filtering and release diagnostics.
+
+## v1.0.0 (2026-06-21)
+
+- First stable release: a local integration that produces per-window shading
+  recommendations from sun exposure, weather and solar inputs, comfort goals,
+  safety conditions, manual overrides and adaptive learning, and can optionally
+  control covers per zone. It observes and recommends until Active Control is
+  enabled, and runs entirely locally.

@@ -1488,9 +1488,10 @@ class TestRainSensorListener:
         asyncio.run(main())
         assert s.calls_for("cover.x1") == [0]               # awning retracted, no old command
         assert s.calls_for("cover.x2") == [100]             # screen raised, never lowered to 10
-        # Not rain-protected: its normal plan was discarded, and the cycle that
-        # carries a safety command defers comfort dispatch to a later cycle.
-        assert s.calls_for("cover.x3") == []
+        # Not rain-protected: the old plan was discarded and never sent, and the
+        # fresh cycle that follows (rain still active) shades it once -- an
+        # unrelated safety protection must not starve normal control (STABLE-B1).
+        assert s.calls_for("cover.x3") == [10]
 
     @pytest.mark.parametrize("zones", [2, 3])
     def test_every_zone_invalidates_its_own_plan(self, zones):
@@ -4266,3 +4267,165 @@ class TestA6StuckCycleAtUnload:
         stats = s.coord.lifecycle_diagnostics()
         assert stats["running_cycles"] == 0
         assert stats["lifecycle"]["cycles_waited"] >= 1 and stats["lifecycle"]["cycles_hard_cancelled"] == 1
+
+
+# ---------------------------------------------------------------------------
+# STABLE-B1: an executable safety command for one cover must not starve the
+# normal control of the other covers of the zone.
+# ---------------------------------------------------------------------------
+class TestSafetyDoesNotStarveNormalControl:
+    @staticmethod
+    def _mixed(**kw):
+        return _Scenario(
+            AWNING, cover_position=100, covers=["cover.awning"],
+            extra=[_Win("w2", ROLLER, ["cover.roller"], cover_position=40)], **kw)
+
+    def test_rain_retracts_awning_and_shades_the_roller_in_the_same_cycle(self):
+        s = self._mixed()
+        s.set_rain(True)
+        s.cycle()
+        assert s.calls_for("cover.awning") == [0]
+        assert s.calls_for("cover.roller") == [10]
+
+    def test_safety_is_dispatched_before_the_normal_command(self):
+        s = self._mixed()
+        s.set_rain(True)
+        s.cycle()
+        order = [ent for ent, _ in s.calls]
+        assert order.index("cover.awning") < order.index("cover.roller")
+
+    def test_persistent_rain_over_several_cycles_does_not_starve_normal(self):
+        s = self._mixed()
+        s.set_rain(True)
+        s.cycle(0)
+        # The awning is now retracted; the roller reached its shading target.
+        s.set_cover_position(0, cover="cover.awning")
+        s.set_cover_position(90, cover="cover.roller")   # 10 % internal -> HA 90
+        for minutes in (5, 10, 15):
+            s.cycle(minutes)
+        assert set(s.calls_for("cover.awning")) == {0}    # protection never leaves 0
+        assert s.calls_for("cover.roller")[0] == 10
+
+    def test_repeated_safety_command_every_cycle_still_lets_normal_through(self):
+        # The awning never reports the retracted position (hardware lag): the
+        # safety command repeats every cycle, normal control must still run.
+        s = self._mixed()
+        s.set_rain(True)
+        for minutes in (0, 5, 10):
+            s.cycle(minutes)
+        assert len(s.calls_for("cover.awning")) >= 2
+        assert 10 in s.calls_for("cover.roller")
+
+    def test_persistent_wind_protects_every_hardware_type_of_the_zone(self):
+        # Wind is zone-wide Tier-1 safety: each cover gets its own protective
+        # position (awning in, roller open); the dispatch stays intact.
+        s = self._mixed()
+        s.set_wind(_WIND_MS)
+        s.cycle()
+        assert s.calls_for("cover.awning") == [0]
+        assert s.calls_for("cover.roller") == [100]
+
+    def test_night_rain_awning_retracts_and_roller_follows_its_night_plan(self):
+        s = self._mixed()
+        s.night()
+        s.set_rain(True)
+        s.cycle()
+        assert s.calls_for("cover.awning") == [0]
+        night_roller = s.calls_for("cover.roller")
+        s2 = self._mixed()
+        s2.night()
+        s2.cycle()
+        assert night_roller == s2.calls_for("cover.roller")   # same as without rain
+
+    def test_night_wind_keeps_the_hardware_specific_protective_positions(self):
+        s = self._mixed()
+        s.night()
+        s.set_wind(_WIND_MS)
+        s.cycle()
+        assert s.calls_for("cover.awning") == [0]
+        assert s.calls_for("cover.roller") == [100]
+
+    def test_unavailable_wind_sensor_keeps_protection_and_normal_runs(self):
+        s = self._mixed()
+        s.set_wind(_WIND_MS)
+        s.cycle(0)
+        s.set_cover_position(0, cover="cover.awning")
+        s.set_wind("unavailable")
+        s.cycle(5)
+        assert set(s.calls_for("cover.awning")) <= {0}
+        assert set(s.calls_for("cover.roller")) == {100}    # hold: never leaves it
+
+    def test_protection_release_returns_the_awning_to_normal_control(self):
+        s = self._mixed()
+        s.set_rain(True)
+        s.cycle(0)
+        s.set_cover_position(0, cover="cover.awning")
+        s.set_rain(False)
+        for minutes in (10, 20, 45, 60):
+            s.cycle(minutes)
+        assert s.calls_for("cover.awning")[0] == 0
+        assert s.calls_for("cover.roller")[0] == 10
+
+    def test_same_cover_never_gets_a_conflicting_normal_command(self):
+        # Two windows share one physical awning: the safety target must win, no
+        # normal command may be sent to that cover in the same cycle.
+        s = _Scenario(
+            AWNING, cover_position=100, covers=["cover.shared"],
+            extra=[_Win("w2", AWNING, ["cover.shared"], cover_position=100,
+                        rain_protection_enabled=False)])
+        s.set_rain(True)
+        for minutes in (0, 5):
+            s.cycle(minutes)
+        assert set(s.calls_for("cover.shared")) <= {0}
+
+    def test_every_normal_window_of_the_zone_stays_eligible(self):
+        s = _Scenario(
+            AWNING, cover_position=100, covers=["cover.awning"],
+            extra=[_Win("w2", ROLLER, ["cover.r1"], cover_position=40),
+                   _Win("w3", ROLLER, ["cover.r2"], cover_position=40)])
+        s.set_rain(True)
+        s.cycle()
+        assert s.calls_for("cover.r1") == [10]
+        assert s.calls_for("cover.r2") == [10]
+
+    def test_separate_zones_are_independent(self):
+        hass = _make_hass()
+        serial = GlobalSerialDispatch(min_interval=timedelta(milliseconds=1))
+        a = _Scenario(AWNING, hass=hass, serial=serial, cover_position=100,
+                      covers=["cover.a"], zone_id="za", entry_id="ea")
+        b = _Scenario(ROLLER, hass=hass, serial=serial, cover_position=40,
+                      covers=["cover.b"], window_id="wb", zone_id="zb", entry_id="eb")
+        a.set_rain(True)
+        a.cycle()
+        b.cycle()
+        assert a.calls_for("cover.a") == [0]
+        assert b.calls_for("cover.b") == [10]
+
+    def test_safety_stays_first_when_pacing_is_active(self):
+        serial = GlobalSerialDispatch(min_interval=timedelta(milliseconds=150))
+        s = self._mixed(serial=serial)
+        s.set_rain(True)
+        s.cycle()
+        order = [ent for ent, _ in s.calls]
+        assert order[0] == "cover.awning"
+
+    def test_event_during_safety_dispatch_drops_the_stale_normal_plan(self):
+        serial = _GenerationBumpingSerial(min_interval=timedelta(milliseconds=1))
+        s = _Scenario(AWNING, serial=serial, cover_position=100, covers=["cover.awning"],
+                      extra=[_Win("w2", ROLLER, ["cover.roller"])])
+        serial.coordinator = s.coord
+        s.set_rain(True)
+        s.cycle()
+        assert s.calls_for("cover.awning") == [0]
+        assert s.calls_for("cover.roller") == []          # stale: decided afresh next cycle
+
+    def test_filter_of_unaffected_windows_pure_function(self):
+        ns = SimpleNamespace
+        def st(wid, safety, cover):
+            return wid, ns(is_safety=safety, window=ns(id=wid), exec_entity_id=cover)
+        ordered = [st("a", True, "cover.x"), st("b", False, "cover.y"),
+                   st("c", False, "Cover.X")]
+        kept = _coord_mod._comfort_states_unaffected_by_safety(
+            ordered, lambda w, safety: [{"a": "cover.x", "b": "cover.y", "c": "cover.x"}[w.id]])
+        assert [w for w, _ in kept] == ["b"]
+

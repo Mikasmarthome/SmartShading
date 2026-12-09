@@ -1345,6 +1345,36 @@ def _cycle_has_executable_safety_intent(ordered_window_states) -> bool:
     )
 
 
+def _comfort_states_unaffected_by_safety(ordered_window_states, cover_ids_for):
+    """STABLE-B1: the normal-control windows of a cycle that carries an
+    executable safety intent and whose covers safety does not touch.
+
+    A window is left out when it is a safety window itself, or when it shares a
+    physical cover with any safety window (same normalized entity id) -- a
+    normal command must never meet a safety target on the same cover.  Windows
+    kept here dispatch through the normal plan after the safety commands.  Pure
+    function of already-computed Pass-1 data; ``cover_ids_for(window,
+    is_safety)`` is the coordinator's ownership-aware cover lookup."""
+    safety_covers: set[str] = set()
+    for _, st in ordered_window_states:
+        if st.is_safety:
+            for cover in cover_ids_for(st.window, True):
+                safety_covers.add(_normalize_cover_id(cover))
+            if st.exec_entity_id:
+                safety_covers.add(_normalize_cover_id(st.exec_entity_id))
+    kept = []
+    for window_id, st in ordered_window_states:
+        if st.is_safety:
+            continue
+        covers = {_normalize_cover_id(c) for c in cover_ids_for(st.window, False)}
+        if st.exec_entity_id:
+            covers.add(_normalize_cover_id(st.exec_entity_id))
+        if covers & safety_covers:
+            continue
+        kept.append((window_id, st))
+    return kept
+
+
 def _harmonized_filter_for_dispatch(exec_filter_result, harm, exec_cap):
     """Return the harmonization-adjusted CommandFilterResult to dispatch
     from, or the unmodified exec_filter_result when this window's target was
@@ -7803,8 +7833,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         #
         # B3-013: unconditional — no longer gated on config.mode.
         _sequential_results: dict[tuple[str, str], object] = {}
+        # STABLE-B1: a cycle with an executable safety intent still serves the
+        # covers that safety does not touch.  Safety is dispatched first (it
+        # sorts ahead of every normal window in the loop below); the normal
+        # plan for the unaffected covers then runs lazily, at the first
+        # non-safety window, through the same executor, package and pacing.
+        _deferred_comfort_states: list | None = None
+        _deferred_comfort_gen = -1
         if _cycle_has_executable_safety:
-            await self._preempt_active_comfort_plan()
+            _deferred_comfort_gen = await self._preempt_active_comfort_plan()
+            _deferred_comfort_states = _comfort_states_unaffected_by_safety(
+                _ordered_window_states, self._dispatchable_cover_ids,
+            )
         else:
             _sequential_results = await self._run_comfort_dispatch_for_cycle(
                 _ordered_window_states, _harmonization, now,
@@ -7814,6 +7854,22 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # For harmonized windows, the filter result is replaced with a new one
         # carrying the group's harmonized target_position_ha before plan building.
         for window_id, s in _ordered_window_states:
+            if _deferred_comfort_states is not None and not s.is_safety:
+                # Every safety window of this cycle has been dispatched by now.
+                _pending_comfort = _deferred_comfort_states
+                _deferred_comfort_states = None
+                # An event (presence, contact, lifecycle) that arrived while the
+                # safety commands were sent makes this cycle's data stale: the
+                # normal plan is not started from it, the next evaluation
+                # decides afresh (exactly as a stale plan is dropped).
+                if (
+                    _pending_comfort
+                    and self._dispatch_generation == _deferred_comfort_gen
+                ):
+                    _sequential_results = await self._run_comfort_dispatch_for_cycle(
+                        _pending_comfort, _harmonization, now,
+                        _zone_order, _window_order_in_zone,
+                    )
             harm = _harmonization[window_id]
             _exec_filter_for_dispatch = _harmonized_filter_for_dispatch(
                 s.exec_filter_result, harm, s.exec_cap,

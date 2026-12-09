@@ -608,8 +608,10 @@ class TestUnconditionalSafetyVsComfortGuard:
         ).read_text(encoding="utf-8")
         pattern = re.compile(
             r"_sequential_results: dict\[tuple\[str, str\], object\] = \{\}\s*\n"
+            r"(?:.*\n){0,8}?"
             r"\s*if _cycle_has_executable_safety:\s*\n"
-            r"\s*await self\._preempt_active_comfort_plan\(\)\s*\n"
+            r"\s*(?:_deferred_comfort_gen = )?await self\._preempt_active_comfort_plan\(\)\s*\n"
+            r"(?:.*\n){0,4}?"
             r"\s*else:\s*\n"
             r"(?:.*\n){0,4}?\s*_sequential_results = await self\._run_comfort_dispatch_for_cycle\(",
         )

@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "schema_version": 2,
+ "exported_at": "2026-11-20T12:00:00+00:00",
+ "windows": {
+  "w2": {
+   "transitions": [
+    {
+     "timestamp": "2026-11-18T12:00:00+00:00",
+     "from_state": "open",
+     "to_state": "strong_shade",
+     "decided_by": "HeatEvaluator",
+     "lifecycle_state": "day",
+     "absence_active": false,
+     "is_in_solar_sector": true,
+     "outdoor_temp_c": null,
+     "indoor_temp_c": null,
+     "solar_radiation_wm2": null,
+     "wind_speed_ms": null,
+     "sun_azimuth": null,
+     "sun_elevation": null,
+     "solar_relative_azimuth": null,
+     "weather_condition": null,
+     "cloud_cover_pct": null,
+     "raw_solar_radiation_wm2": null,
+     "effective_exposure_wm2": null,
+     "learned_solar_impact_factor": null
+    }
+   ],
+   "overrides": [],
+   "snapshots": [],
+   "outcomes": [],
+   "decisions": []
+  },
+  "w1": {
+   "transitions": [
+    {
+     "timestamp": "2026-11-19T12:00:00+00:00",
+     "from_state": "open",
+     "to_state": "normal_shade",
+     "decided_by": "SolarEvaluator",
+     "lifecycle_state": "day",
+     "absence_active": false,
+     "is_in_solar_sector": true,
+     "outdoor_temp_c": null,
+     "indoor_temp_c": null,
+     "solar_radiation_wm2": null,
+     "wind_speed_ms": null,
+     "sun_azimuth": null,
+     "sun_elevation": null,
+     "solar_relative_azimuth": null,
+     "weather_condition": null,
+     "cloud_cover_pct": null,
+     "raw_solar_radiation_wm2": null,
+     "effective_exposure_wm2": null,
+     "learned_solar_impact_factor": null
+    },
+    {
+     "timestamp": "2026-11-18T12:00:00+00:00",
+     "from_state": "open",
+     "to_state": "normal_shade",
+     "decided_by": "SolarEvaluator",
+     "lifecycle_state": "day",
+     "absence_active": false,
+     "is_in_solar_sector": true,
+     "outdoor_temp_c": null,
+     "indoor_temp_c": null,
+     "solar_radiation_wm2": null,
+     "wind_speed_ms": null,
+     "sun_azimuth": null,
+     "sun_elevation": null,
+     "solar_relative_azimuth": null,
+     "weather_condition": null,
+     "cloud_cover_pct": null,
+     "raw_solar_radiation_wm2": null,
+     "effective_exposure_wm2": null,
+     "learned_solar_impact_factor": null
+    },
+    {
+     "timestamp": "2026-11-17T12:00:00+00:00",
+     "from_state": "open",
+     "to_state": "normal_shade",
+     "decided_by": "SolarEvaluator",
+     "lifecycle_state": "day",
+     "absence_active": false,
+     "is_in_solar_sector": true,
+     "outdoor_temp_c": null,
+     "indoor_temp_c": null,
+     "solar_radiation_wm2": null,
+     "wind_speed_ms": null,
+     "sun_azimuth": null,
+     "sun_elevation": null,
+     "solar_relative_azimuth": null,
+     "weather_condition": null,
+     "cloud_cover_pct": null,
+     "raw_solar_radiation_wm2": null,
+     "effective_exposure_wm2": null,
+     "learned_solar_impact_factor": null
+    }
+   ],
+   "overrides": [],
+   "snapshots": [],
+   "outcomes": [],
+   "decisions": []
+  }
+ },
+ "pending_outcomes": [],
+ "config_generations": {
+  "fingerprint_version": 1,
+  "windows": {}
+ },
+ "thermal_response": {},
+ "thermal_observations": {},
+ "window_contribution_models": {},
+ "window_contribution_evidence": {},
+ "shadow_proposals": [],
+ "bounded_experiments": [],
+ "persistent_adoptions": [],
+ "strategy_experiments": [
+  {
+   "experiment_id": "se1",
+   "window_id": "w1",
+   "status": "observing"
+  }
+ ],
+ "persistent_strategy_adoptions": [
+  {
+   "adoption_id": "sa1",
+   "window_id": "w1"
+  }
+ ],
+ "consumed_experiment_ledger": {},
+ "shadow_tombstones": [],
+ "active_overrides": [
+  {
+   "window_id": "w1",
+   "position": 30
+  }
+ ],
+ "current_states": {
+  "w1": "normal_shade"
+ },
+ "config_snapshot": {},
+ "owner_entry_id": "entry-A",
+ "owner_zone_id": null,
+ "support_critical_events": [],
+ "research_daily_buckets": {},
+ "created_by_domain": "smartshading"
+}

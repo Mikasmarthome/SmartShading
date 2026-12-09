@@ -1185,9 +1185,11 @@ class TestPreemptionAndStaleGenerations:
         assert s.calls_for("cover.awning") == [0]
         assert s.calls_for("cover.roller") == []
         assert s.diag(data, "w2").service_call_sent is False
-        # The cancelled plan is not executed later.
+        # The cancelled plan is not executed later; the next cycle plans anew
+        # (restored hotfix assertion: the roller is shaded once, not starved).
         s.set_cover_position(0, cover="cover.awning")
         s.cycle(5)
+        assert s.calls_for("cover.roller") == [10]
         assert set(s.calls_for("cover.awning")) == {0}
 
     def test_every_cover_of_a_group_is_retracted(self):

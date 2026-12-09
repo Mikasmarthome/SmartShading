@@ -1417,9 +1417,11 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
         if recs:
             cur[pz.ref(NS_ZONE, zid)] = _pseudo_decision(recs[-1])
     contract["current_decisions"] = cur
-    # current_window_decisions: the latest record of EVERY window of the zone.
-    # current_decisions keeps one record per zone (its schema, unchanged), which
-    # in a zone with several windows is only the newest window's decision.
+    # current_window_decisions: the latest decision of EVERY window of the zone, as a
+    # compact reference (the full payload stays in recent_decisions, found via
+    # decision_ref, so no decision payload is repeated).  current_decisions keeps
+    # one record per zone (its schema, unchanged), which in a zone with several
+    # windows is only the newest window's decision.
     cur_win: dict = {}
     for zid, z in (dec_snap or {}).items():
         latest: dict = {}
@@ -1428,7 +1430,18 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
             if wid is not None:
                 latest[wid] = rec
         if latest:
-            cur_win[pz.ref(NS_ZONE, zid)] = [_pseudo_decision(r) for r in latest.values()]
+            cur_win[pz.ref(NS_ZONE, zid)] = [
+                {
+                    "window_ref": _wref(r.get("window_id")),
+                    "decision_ref": pz.ref(NS_DECISION, r.get("decision_id")),
+                    "decision_timestamp_utc": _iso_s(r.get("decision_timestamp_utc")),
+                    "resolved_state": r.get("resolved_state"),
+                    "decided_by": r.get("decided_by"),
+                    "resolved_target_ha": dr.resolve_target_ha(r),
+                    "dispatch_action": dr.resolve_dispatch_action(r),
+                }
+                for r in latest.values()
+            ]
     contract["current_window_decisions"] = cur_win
 
     # T21 Final Correction: compaction always applies — there is exactly one

@@ -9,6 +9,8 @@ involved.  Run with the real-HA suite::
 """
 from __future__ import annotations
 
+import asyncio
+
 import importlib
 from datetime import timedelta
 
@@ -179,12 +181,19 @@ async def test_the_higher_of_sustained_speed_and_gust_decides(hass) -> None:
 # ---------------------------------------------------------------------------
 
 async def test_a_mixed_zone_protects_the_awning_only(hass) -> None:
-    with freeze_time(_NOON, real_asyncio=True):
+    # The evaluation now also carries the shutter's normal plan (STABLE-B1), so
+    # the cycle is published a moment after the awning command: wait for it.
+    with freeze_time(_NOON, real_asyncio=True, tick=True):
         rec = await _prepare(hass)
         entry = _entry("a", covers=((_AWNING, _AW), (_SHUTTER, _RS)), threshold=5.0)
         await _start(hass, rec, entry)
         await _change_wind(hass, 8)
         assert rec.for_cover(_AWNING) == [0]
+        for _ in range(40):
+            if _diag(entry, 0).wind_hold_active:
+                break
+            await asyncio.sleep(0.25)
+            await hass.async_block_till_done()
         awning, shutter = _diag(entry, 0), _diag(entry, 1)
     assert awning.wind_protection_effective is True and shutter.wind_protection_effective is False
     # each window reports its own latch, not the one of the window evaluated last

@@ -13,7 +13,8 @@ and include as much of the following as you can:
 - The relevant part of your configuration (cover type, window orientation,
   selected sensors, behavior mode)
 - Relevant log lines (`Settings → System → Logs → smartshading`)
-- A Support Export, if possible
+- The **Diagnostics** download of the affected zone, if possible (Settings → Devices & Services →
+  SmartShading → the zone entry → Download diagnostics)
 
 Please do **not** post secrets, tokens, access credentials or other private
 data. Review logs and exports before sharing them.

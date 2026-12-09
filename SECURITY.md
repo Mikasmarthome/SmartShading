@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| Latest stable release (currently the v1.1.x line) | ✅ |
+| Latest stable release (currently the v1.2.x line) | ✅ |
 | Older releases | ❌ |
 
 ## Reporting a vulnerability

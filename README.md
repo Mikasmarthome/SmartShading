@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"/></a>
-  <a href="https://github.com/Mikasmarthome/SmartShading/releases/latest"><img src="https://img.shields.io/badge/stable-v1.1.13-brightgreen.svg" alt="Stable release"/></a>
+  <a href="https://github.com/Mikasmarthome/SmartShading/releases/latest"><img src="https://img.shields.io/badge/stable-v1.2.0-brightgreen.svg" alt="Stable release"/></a>
   <img src="https://img.shields.io/badge/status-stable-brightgreen.svg" alt="Stable"/>
   <img src="https://img.shields.io/badge/HA-2026.8%2B-brightgreen.svg" alt="Home Assistant 2026.8+"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"/></a>
@@ -16,6 +16,12 @@
 ---
 
 > ⚠️ **Use at your own risk.** SmartShading is not affiliated with Home Assistant or Nabu Casa. It controls physical shading devices. Verify cover direction, hardware type, and safety sensors, and review the recommended positions in Learning Mode before enabling Active Control. SmartShading is one layer alongside your covers' own protections, not a replacement for them.
+
+> ⚠️ **Check the hardware type of every window before you enable Active Control.** Wind, storm and rain
+> protection move each cover to the position that is protective *for its configured hardware type*. An awning
+> that is configured as another cover type (for example as a roller shutter or generic cover) is **not**
+> retracted by wind protection, and during a storm it can be **extended** instead of retracted. SmartShading
+> does not detect the hardware type and does not change an existing assignment for you.
 
 ---
 
@@ -126,19 +132,25 @@ uses this convention.
 Safety conditions take priority over normal automatic shading decisions:
 
 - Safety decisions have the highest priority.
-- Wind and storm behavior depends on the configured cover hardware type, so the protective position suits
-  the kind of cover.
+- The protective position depends on the configured cover hardware type, so it suits the kind of cover.
+  **Wind protection below the storm threshold acts on awnings only**; **storm protection** (a storm weather
+  condition or wind of 20 m/s and more) acts on every supported hardware type, each moved to its own
+  protective position.
 - Rain protection is on by default for awnings and exterior screens: when rain is detected an awning is
   retracted to Home Assistant position `0` and an exterior screen is raised to position `100`. Rain is
   evaluated as soon as the rain sensor changes (not only on the periodic cycle). Like wind and storm, rain
   protection overrides a manual override and is not delayed by the startup grace period or the minimum
   action interval; it never waits for normal movements, only for the one command that is being handed to
   Home Assistant at that moment and for safety commands that were queued before it.
-- For wind and storm an awning is retracted to position `0`, while exterior screens, roller shutters and
-  venetian blinds are raised to position `100`.
+- For storm an awning is retracted to position `0`, while exterior screens, roller shutters, venetian
+  blinds and generic covers are raised to position `100`. Wind protection below the storm threshold retracts
+  awnings to position `0`; other hardware types are not moved by it.
 - The wind protection of awnings starts at 14 m/s by default. The Weather page of a zone can lower this to
-  between 3 and 14 m/s; a cover assigned more than once uses the lowest value, and storm protection (20 m/s)
-  is not affected.
+  between 3 and 14 m/s; a cover assigned more than once uses the lowest value. Storm protection (20 m/s) and
+  the other hardware types are not affected by this setting.
+- A safety command for one cover does not hold back the normal control of the other covers of the zone: safety
+  is sent first and the normal movements of the unaffected covers follow in the same evaluation. A cover that
+  has a safety target is never sent a conflicting normal command.
 - A cover that belongs to several windows or zones receives safety commands from one zone only. If the
   assigned hardware types conflict, the cover is quarantined: SmartShading sends it no safety commands and
   reports it in Repairs.
@@ -282,7 +294,9 @@ open **Settings → Devices & Services → SmartShading**, open the menu (⋮) o
 integration's diagnostics — SmartShading never uploads it anywhere. (Older versions had export buttons on a
 System device; they are gone, the data is unchanged.)
 
-The diagnostics download contains two sections, the Support and the Research export:
+The diagnostics download contains two sections, the Support and the Research export. Both name the
+zone whose entry you downloaded (`selected_zone_ref`) among all zones, and the Support section lists the
+latest decision of every window of a zone (`current_window_decisions`):
 
 - **Support** — a focused snapshot intended to help with troubleshooting. Reflects recent activity.
 - **Research** — a more detailed, anonymized technical view of learning and decision relationships,
@@ -300,7 +314,7 @@ logger:
 
 Nothing in SmartShading changes your logger settings; a level you configured yourself stays as you set it.
 
-Both sections include the **installed integration version** and a **history-metadata** block so the time span
+Both sections, and the outer diagnostics block, include the **installed integration version** and a **history-metadata** block so the time span
 and coverage are explicit:
 
 - oldest and newest record timestamps,
@@ -342,15 +356,18 @@ anonymous — please review before sharing.
 
 **Requirements:** Home Assistant 2026.8.0 or newer.
 
-### Stable vs. beta
+### Releases
 
-The `main` branch always contains the current **stable** release; the `develop` branch is where
-the next version is developed and pre-released as a **beta**. The default HACS installation (and
-the "Install" button HACS shows for this repository) always installs the latest **stable**
-release from `main` — you will not end up on `develop` or a beta by accident. If you want to try a
-beta, choose its version explicitly (e.g. HACS's "Redownload" → select a specific, tagged
-pre-release version) rather than tracking `develop` directly. If you just want the stable
-experience, no extra step is needed — follow the instructions below as-is.
+SmartShading 1.2.0 is a stable release. HACS installs the latest **stable** release by default. Active
+feature development ends with 1.2.0: from here on the project is maintained, which means fixes for
+reproducible defects, safety corrections and necessary Home Assistant compatibility updates. Should a
+pre-release ever be published, HACS only offers it when you choose its version explicitly (HACS's
+"Redownload" → select a specific, tagged version).
+
+**Hardware validation:** 1.2.0 is covered by automated tests, including tests against a real Home Assistant
+core. The extended validation on physical shading hardware that had been planned for the release candidate
+was **skipped by decision of the maintainer**. Automated tests do not replace it. Start with Active Control
+off, check the hardware type of every window and verify one zone first (see *Recommended first setup*).
 
 ### HACS
 

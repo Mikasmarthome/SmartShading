@@ -211,14 +211,17 @@ def build_forecast_diagnostics(runtime_data: Any) -> dict:
 # HA entry point
 # ---------------------------------------------------------------------------
 
-def _build_consolidated(runtime_data: Any) -> dict:
-    """P11 consolidated PUBLIC_SAFE diagnostics; never raises."""
+def _build_consolidated(runtime_data: Any, version: str = "unknown") -> dict:
+    """P11 consolidated PUBLIC_SAFE diagnostics; never raises.
+
+    ``version`` is the canonical integration version, resolved by the async
+    caller in the executor (it reads manifest.json from disk)."""
     try:
         from .engines.diagnostics_builder import build_consolidated_diagnostics
         coordinator = getattr(runtime_data, "coordinator", None) or runtime_data
         if coordinator is None:
             return {"section_errors": {"no_coordinator": 1}}
-        return build_consolidated_diagnostics(coordinator)
+        return build_consolidated_diagnostics(coordinator, integration_version=version)
     except Exception:
         _LOGGER.warning("SmartShading: consolidated diagnostics failed — partial")
         return {"section_errors": {"builder": 1}}
@@ -335,8 +338,13 @@ async def async_get_config_entry_diagnostics(
     on every entry (system or zone) so the data is available regardless of
     which SmartShading entry's diagnostics a user downloads."""
     runtime_data = getattr(entry, "runtime_data", None)
+    try:
+        from .const import integration_version
+        version = await hass.async_add_executor_job(integration_version)
+    except Exception:
+        version = "unknown"
     return {
-        **_build_consolidated(runtime_data),
+        **_build_consolidated(runtime_data, version),
         "forecast_learning": build_forecast_diagnostics(runtime_data),
         **await _build_support_and_research_sections(
             hass, getattr(entry, "entry_id", None)

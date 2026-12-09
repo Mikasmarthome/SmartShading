@@ -1417,6 +1417,19 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
         if recs:
             cur[pz.ref(NS_ZONE, zid)] = _pseudo_decision(recs[-1])
     contract["current_decisions"] = cur
+    # current_window_decisions: the latest record of EVERY window of the zone.
+    # current_decisions keeps one record per zone (its schema, unchanged), which
+    # in a zone with several windows is only the newest window's decision.
+    cur_win: dict = {}
+    for zid, z in (dec_snap or {}).items():
+        latest: dict = {}
+        for rec in z.get("records", []):
+            wid = rec.get("window_id")
+            if wid is not None:
+                latest[wid] = rec
+        if latest:
+            cur_win[pz.ref(NS_ZONE, zid)] = [_pseudo_decision(r) for r in latest.values()]
+    contract["current_window_decisions"] = cur_win
 
     # T21 Final Correction: compaction always applies — there is exactly one
     # Support Export shape. Computed AFTER current_decisions so the compact

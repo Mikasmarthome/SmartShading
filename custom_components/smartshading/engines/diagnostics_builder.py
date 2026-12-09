@@ -294,20 +294,18 @@ def build_consolidated_diagnostics(coordinator, *, integration_version: str = "u
         # PUBLIC: learning-authority counts + blocking-reason histogram (no ids).
         from .learning_trace_builder import build_learning_authority
         windows = list((getattr(c, "windows", {}) or {}).keys())
-        learning_on = active_on = pos_applied = strat_applied = 0
+        learning_on = active_on = pos_applied = 0
         blocking: dict = {}
         for wid in windows:
             la = build_learning_authority(c, wid)
             learning_on += int(la["learning_enabled"])
             active_on += int(la["active_control_enabled"])
             pos_applied += int(la["position_adoption_applied"])
-            strat_applied += int(la["strategy_adoption_applied"])
             for r in la["blocking_reasons"]:
                 blocking[r] = blocking.get(r, 0) + 1
         return {"windows": len(windows), "windows_learning_on": learning_on,
                 "windows_active_control_on": active_on,
                 "position_adoption_applied": pos_applied,
-                "strategy_adoption_applied": strat_applied,
                 "blocking_reason_counts": blocking}
 
     def _decisions():

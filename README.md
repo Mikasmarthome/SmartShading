@@ -174,7 +174,13 @@ Safety conditions take priority over normal automatic shading decisions:
 - If a configured wind sensor delivers no usable value for about ten minutes while another source still does,
   Repairs says so, and also says when an active wind or storm protection state cannot end until that sensor
   delivers again.
-- A temporarily unavailable sensor does not release a safety state that is already active.
+- While wind data is missing, an active protection is kept in most cases, but not in all:
+  - If a configured wind sensor delivers no usable value, an active wind or storm protection is kept until it
+    delivers again.
+  - If no source delivers a usable wind speed at all, an active wind protection is kept. An active storm
+    protection is kept only if the weather condition is unavailable as well.
+  - A storm protection that rests on the weather condition alone follows that condition: while the weather
+    entity still reports its condition, the storm protection can end even though the wind speed is unknown.
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while
   ordinary shading, schedule and comfort actions are paused. As soon as valid sun data returns,
@@ -593,9 +599,12 @@ English when a language is unavailable.
 
 **Bugs** → [GitHub Issues](https://github.com/Mikasmarthome/SmartShading/issues): Home Assistant version, SmartShading version, what happened, relevant log lines (`Settings → System → Logs → smartshading`), and, if possible, the diagnostics download's Support section.
 
-**Features** → Issues with the `enhancement` label.
+**Project status:** SmartShading v1.2.0 is the final planned feature release. The project remains maintained for
+reproducible defects, necessary safety corrections and Home Assistant compatibility; new features are not planned.
 
-**Especially welcome:** Testing with different cover types, facade orientations, solar sensors, rain sensors, window contact setups, and translations.
+**Especially welcome:** Reproducible bug reports, hardware compatibility reports and real-world experience with
+different cover types, facade orientations, solar, rain and wind sensors and window contact setups, translation
+corrections, and help for other users in the Discussions.
 
 **Setup or behavior questions?** Open a GitHub Discussion and include your cover type, window orientation, selected sensors, behavior mode, and a short description of what you expected SmartShading to do.
 

@@ -3,6 +3,10 @@
 Thanks for your interest in SmartShading. This is a community project and
 contributions, testing and feedback are all welcome.
 
+SmartShading v1.2.0 is the final planned feature release. The project remains
+maintained for reproducible defects, necessary safety corrections and Home
+Assistant compatibility; new features are not planned.
+
 ## Reporting bugs
 
 Please open a [GitHub Issue](https://github.com/Mikasmarthome/SmartShading/issues)
@@ -28,8 +32,17 @@ happened instead.
 
 ## Pull requests
 
-Pull requests are welcome. For anything beyond a small fix, please open an issue
-or discussion first so the approach can be agreed before you invest time.
+Pull requests are welcome when they address:
+
+- A confirmed defect.
+- A necessary safety correction.
+- Compatibility with a current Home Assistant release.
+- A documentation or translation correction.
+
+New functionality, larger architectural changes or further feature development
+are not planned and will generally not be accepted. For anything beyond a small
+fix, please open an issue or discussion first so the approach can be agreed
+before you invest time.
 
 Please make sure changes:
 
@@ -40,5 +53,7 @@ Please make sure changes:
 
 ## Especially welcome
 
-Testing with different cover types, facade orientations, solar and rain sensors,
-window-contact setups, and translations into additional languages.
+Reproducible bug reports, hardware compatibility reports, real-world experience
+with different cover types, facade orientations, solar, rain and wind sensors
+and window-contact setups, translation corrections, and help for other users in
+the Discussions.

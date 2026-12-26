@@ -15,6 +15,7 @@ from datetime import timedelta
 import pytest
 from freezegun import freeze_time
 from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant_custom_component.common import flush_store
 
@@ -184,6 +185,7 @@ async def test_the_issue_closes_on_the_state_change_that_brings_a_value_back(has
 async def test_a_lasting_loss_creates_the_issue_exactly_once(hass) -> None:
     changes: list[tuple[str, str]] = []
 
+    @callback                      # runs in the loop: recorded before the firing call returns
     def _record(event) -> None:
         if str(event.data.get("issue_id", "")).startswith(_PREFIX):
             changes.append((event.data["action"], event.data["issue_id"]))
@@ -255,6 +257,7 @@ async def test_active_control_off_removes_the_issue_and_on_restores_it(hass) -> 
 async def test_a_zone_without_any_configured_wind_source_is_told_at_once(hass) -> None:
     changes: list[str] = []
 
+    @callback                      # runs in the loop: recorded before the firing call returns
     def _record(event) -> None:
         if str(event.data.get("issue_id", "")).startswith(_MISSING):
             changes.append(event.data["action"])

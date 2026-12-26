@@ -313,6 +313,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: SmartShadingConfigEntry
         coordinator.async_teardown_ownership_listener()
         coordinator.async_teardown_wind_listener()
         coordinator.async_teardown_sun_listener()
+        coordinator.async_teardown_solar_sensor_wait()
         coordinator.async_teardown_lifecycle_boundary_timer()
         await coordinator.async_flush_learning()
         await coordinator.async_flush_safety_holds()
@@ -643,6 +644,10 @@ async def _async_setup_zone_entry(
     # keeps acting without sun data, and the return of valid sun data starts a
     # fresh evaluation instead of waiting for the next periodic cycle.
     coordinator.async_setup_sun_listener(entry)
+
+    # The first solar sensor value after a start (or the end of the wait for it)
+    # is evaluated at once instead of on the next periodic cycle.
+    coordinator.async_setup_solar_sensor_wait(entry)
 
     # Time-based lifecycle boundaries (night start / morning release) must fire at
     # the configured minute, not up to a full periodic cycle later: schedule a

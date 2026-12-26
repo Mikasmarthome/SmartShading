@@ -4,6 +4,7 @@ Real config entry, coordinator, state machine, storage and entity registry:
 
 * a stored rain release hold survives an unload / setup and is not released early,
 * an unload with a running travel wait ends the plan and leaves no task behind,
+* the wait for the first solar sensor value ends with an evaluation of its own,
 * a cover renamed in the entity registry is followed by the stored zone data,
 * the official diagnostics route returns a bounded, JSON-safe payload with the
   lifecycle block, and leaves the learning store exactly as it was.
@@ -14,9 +15,13 @@ import asyncio
 import json
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from freezegun import freeze_time
 from homeassistant.helpers import entity_registry as er
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 
 from custom_components.smartshading import coordinator as coordinator_module
 from custom_components.smartshading.config_entry_data import (
@@ -185,6 +190,72 @@ class TestSafetyHoldRestart:
             await hass.config_entries.async_remove(entry.entry_id)
             await hass.async_block_till_done()
         assert not any(key.startswith("smartshading_safety_holds") for key in hass.data.get("storage", {}) if key)
+
+
+class TestSolarSensorWait:
+    """No manual refresh: the first value or the time limit alone starts the evaluation."""
+
+    _COVER, _SOLAR = "cover.a6_solar", "sensor.a6_solar"
+
+    async def _start(self, hass, monkeypatch):
+        await hass.config.async_set_time_zone("UTC")
+        # Low sun in the window's sector: glare applies, solar shading does not.
+        hass.states.async_set("sun.sun", "above_horizon", {**_SUN, "elevation": 20.0})
+        hass.states.async_set(_RAIN, "off")
+        hass.states.async_set(self._SOLAR, "unavailable")
+        sim = Sim(hass, [self._COVER])
+        sim.install()
+        sim.clock(monkeypatch)
+        entry = MockConfigEntry(
+            domain=DOMAIN, entry_id="a6",
+            data={**_entry([self._COVER]).data, "solar_radiation_sensor_id": self._SOLAR})
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert sim.calls == []
+        return sim, entry
+
+    @staticmethod
+    def _decider(entry) -> str:
+        data = entry.runtime_data.coordinator.data
+        return data.execution_diagnostics["w_a6"].tier_decided_by
+
+    @pytest.mark.parametrize("value, decider, commands", [
+        ("120", "GlareEvaluator", 1), ("0", "TierOrchestrator:fallback", 0)])
+    async def test_the_first_value_is_evaluated_at_once(
+            self, hass, monkeypatch, value, decider, commands) -> None:
+        with freeze_time(_NOON, real_asyncio=True):
+            sim, entry = await self._start(hass, monkeypatch)
+            assert self._decider(entry) == "SolarSensorPending:hold"
+            hass.states.async_set(self._SOLAR, value)
+            await hass.async_block_till_done()
+            assert self._decider(entry) == decider
+            assert len(sim.calls) == commands
+
+    async def test_without_a_value_the_time_limit_starts_the_evaluation(self, hass, monkeypatch) -> None:
+        with freeze_time(_NOON, real_asyncio=True) as frozen:
+            sim, entry = await self._start(hass, monkeypatch)
+            frozen.tick(timedelta(seconds=110))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+            assert self._decider(entry) == "SolarSensorPending:hold" and sim.calls == []
+            frozen.tick(timedelta(seconds=11))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+            assert self._decider(entry) == "GlareEvaluator"
+            assert len(sim.calls) == 1
+
+    async def test_nothing_happens_after_an_unload(self, hass, monkeypatch) -> None:
+        with freeze_time(_NOON, real_asyncio=True) as frozen:
+            sim, entry = await self._start(hass, monkeypatch)
+            coordinator = entry.runtime_data.coordinator
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            evaluations = coordinator._cycle_counter
+            hass.states.async_set(self._SOLAR, "120")
+            frozen.tick(timedelta(seconds=130))
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+            assert coordinator._cycle_counter == evaluations and sim.calls == []
 
 
 class TestRenameFollowed:

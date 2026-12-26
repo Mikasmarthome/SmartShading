@@ -780,6 +780,11 @@ _NO_DISPATCH_HOLD_DECIDERS = frozenset({
     "SolarSensorPending:hold",
 })
 
+# Holds during which a cover moved by hand is still recognised as a manual
+# override.  They have no target to compare with, so the reference is the position
+# in which the cover was last seen standing still.
+_OVERRIDE_DETECTING_HOLDS = frozenset({"PresenceUncertain:hold", "SolarSensorPending:hold"})
+
 # B3-010 R9: a winning decider supersedes a pending Morning Reconciliation
 # occurrence based on the EXISTING DecisionCategory authority (state_machine/
 # states.py) -- NEVER a numeric "is the target more shaded" comparison. The
@@ -1889,12 +1894,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # SOLAR_SENSOR_STARTUP_WAIT_S (see _update_solar_sensor_startup_wait).
         self._solar_first_value_pending: bool = True
         self._solar_wait_started_mono: float = _monotonic()
+        # Sensor listener and time limit that end that wait with an evaluation.
+        self._unsub_solar_sensor_wait: list[Callable[[], None]] = []
         # Per-window previous-cycle observed position (internal convention).
         # Used by the override-tick own-command guard when _last_commanded=None:
         # comparing observed against the PREVIOUS cycle's observed position
         # detects real user movement (delta > 0) without falsely triggering
         # on a cover that is legitimately at a non-target position at restart.
         self._prev_observed_internal: dict[str, int | None] = {}
+        # Per window: the position its observed cover last stood still at (internal),
+        # the override reference of _OVERRIDE_DETECTING_HOLDS.  A position read in the
+        # middle of a travel is no reference: the travel may be our own.
+        self._last_still_internal: dict[str, int] = {}
         # Serial dispatch (Step 10): shared asyncio.Lock + throttle across ALL
         # zone coordinators so cover commands from different zones are serialised.
         # When a GlobalSerialDispatch is provided (normal production path via
@@ -2809,6 +2820,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             return True
         return False
 
+    def _cover_reports_travel(self, cover_id: str | None) -> bool:
+        """True while Home Assistant reports the cover as opening or closing."""
+        state = self.hass.states.get(cover_id) if cover_id is not None else None
+        return state is not None and state.state in ("opening", "closing")
+
     def _silent_cover_unchanged(self, cover_id: str | None, observed_internal: int | None) -> bool:
         """True when ``cover_id`` timed out recently and still stands where it
         stood when it was commanded (internal convention in, HA baseline stored)."""
@@ -3686,6 +3702,47 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         """Cancel the rain-sensor state listener.  Idempotent."""
         unsub, self._unsub_rain_listener = self._unsub_rain_listener, None
         if unsub is not None:
+            unsub()
+
+    def async_setup_solar_sensor_wait(self, entry: ConfigEntry) -> None:
+        """Evaluate as soon as the wait for the first solar sensor value ends.
+
+        Glare (and a morning opening it could reverse) waits after a start, see
+        _update_solar_sensor_startup_wait().  The first value, or the time limit,
+        ends the wait and requests one normal evaluation instead of leaving it to
+        the next periodic cycle.  Nothing is armed when no wait is running.
+        Idempotent; teardown is also registered with entry.async_on_unload."""
+        self.async_teardown_solar_sensor_wait()
+        sensor_id = self._solar_radiation_sensor_id
+        if sensor_id is None or not self._solar_first_value_pending:
+            return
+
+        @callback
+        def _end_wait(_now: datetime | None = None) -> None:
+            self.async_teardown_solar_sensor_wait()
+            self._solar_first_value_pending = False
+            self._request_refresh(entry, "smartshading_solar_sensor_wait")
+
+        @callback
+        def _on_solar_change(_event: Event) -> None:
+            if self._read_value(sensor_id, None) is not None:
+                _end_wait()
+
+        # Catch-up: a value that arrived between the first refresh and this call.
+        if self._read_value(sensor_id, None) is not None:
+            _end_wait()
+            return
+        elapsed = _monotonic() - self._solar_wait_started_mono
+        self._unsub_solar_sensor_wait = [
+            async_track_state_change_event(self.hass, sensor_id, _on_solar_change),
+            async_call_later(self.hass, max(0.0, SOLAR_SENSOR_STARTUP_WAIT_S - elapsed), _end_wait),
+        ]
+        entry.async_on_unload(self.async_teardown_solar_sensor_wait)
+
+    def async_teardown_solar_sensor_wait(self) -> None:
+        """Cancel the solar sensor listener and its time limit.  Idempotent."""
+        unsubs, self._unsub_solar_sensor_wait = self._unsub_solar_sensor_wait, []
+        for unsub in unsubs:
             unsub()
 
     # ------------------------------------------------------------------
@@ -6729,7 +6786,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 self._override_detector.tick(
                     window_id=window_id,
                     observed_position=None if _ownership_inactive else observed_internal,
-                    smartshading_target=tier_decision.target_position,
+                    smartshading_target=(
+                        self._last_still_internal.get(window_id)
+                        if tier_decision.decided_by in _OVERRIDE_DETECTING_HOLDS
+                        else tier_decision.target_position
+                    ),
                     smartshading_assumed=_override_assumed,
                     prev_state=current_state,
                     tolerance=self._override_detection_tolerance,
@@ -6752,6 +6813,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     now_local=local_now,
                 )
                 self._prev_observed_internal[window_id] = observed_internal
+                if observed_internal is None:
+                    self._last_still_internal.pop(window_id, None)
+                elif not self._cover_reports_travel(_cov_id):
+                    self._last_still_internal[window_id] = observed_internal
                 _observed_internal_stored = observed_internal is not None
 
             proposed_state = tier_decision.shading_state

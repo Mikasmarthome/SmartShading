@@ -635,15 +635,32 @@ class TestGlareWaitsForTheFirstSolarReading:
         wdi = replace(_wdi(window, zone, comfort_config=_GLARE_ONLY), glare_awaiting_solar_sensor=True)
         assert orchestrator.evaluate_window(wdi).decided_by == "TierOrchestrator:fallback"
 
-    def test_night_morning_and_absence_are_unaffected(self, orchestrator, window, zone) -> None:
+    def test_night_and_absence_are_unaffected(self, orchestrator, window, zone) -> None:
         for kw, decider in (
             ({"lifecycle_state": LifecycleState.NIGHT}, "NightEvaluator"),
-            ({"lifecycle_state": LifecycleState.MORNING}, "MorningEvaluator"),
             ({"absence_active": True}, "AbsenceEvaluator"),
         ):
             result = orchestrator.evaluate_window(self._waiting(window, zone, **kw))
             assert result.decided_by == decider
             assert result.target_position is not None
+
+    @pytest.mark.parametrize("current, decider", [
+        (90, "SolarSensorPending:hold"),        # shaded: opening could be reversed by glare
+        (None, "SolarSensorPending:hold"),      # unknown: may be shaded
+        (0, "MorningEvaluator"),                # already open: nothing would be opened
+    ])
+    def test_a_morning_opening_waits_with_the_glare_decision(
+            self, orchestrator, window, zone, current, decider) -> None:
+        wdi = replace(self._waiting(window, zone, lifecycle_state=LifecycleState.MORNING),
+                      current_position_internal=current)
+        assert orchestrator.evaluate_window(wdi).decided_by == decider
+
+    def test_a_morning_opening_without_a_glare_candidate_does_not_wait(
+            self, orchestrator, window, zone) -> None:
+        wdi = replace(_wdi(window, zone, comfort_config=_GLARE_ONLY,
+                           lifecycle_state=LifecycleState.MORNING),
+                      glare_awaiting_solar_sensor=True, current_position_internal=90)
+        assert orchestrator.evaluate_window(wdi).decided_by == "MorningEvaluator"
 
     def test_safety_is_unaffected(self, orchestrator, window, zone) -> None:
         wdi = replace(self._waiting(window, zone), wind_speed_ms=30.0)

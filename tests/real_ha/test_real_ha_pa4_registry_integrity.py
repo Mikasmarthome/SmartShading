@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -158,7 +159,7 @@ def _removed_events(hass) -> list[str]:
     events: list[str] = []
     hass.bus.async_listen(
         er.EVENT_ENTITY_REGISTRY_UPDATED,
-        lambda e: events.append(e.data["entity_id"]) if e.data["action"] == "remove" else None)
+        callback(lambda e: events.append(e.data["entity_id"]) if e.data["action"] == "remove" else None))
     return events
 
 

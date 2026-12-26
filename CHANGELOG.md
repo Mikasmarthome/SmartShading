@@ -2,17 +2,26 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with three fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with four fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
 
 - **Glare shading after a restart waits for the solar sensor.** If a configured
   solar sensor had not reported yet, the weather estimate alone could start glare
-  shading. Glare now waits for the first sensor value; the wait ends after two
-  minutes at the latest. Meanwhile the window holds its position unless another
-  rule applies. Safety, night, morning, absence and installations without a solar
-  sensor are unchanged.
+  shading. Glare now waits for the first sensor value; the
+  wait ends after two minutes at the latest, and its end is evaluated at once
+  instead of on the next periodic cycle. Meanwhile the window holds its position
+  unless another rule applies. A scheduled morning opening that is due during the
+  wait waits as well when glare could apply to the window, so a shaded window is
+  not opened and closed again shortly afterwards. The opening is not lost: it
+  follows after the wait unless glare or another protection applies then. Safety,
+  night, absence and installations without a solar sensor are unchanged.
+- **A cover moved by hand while SmartShading holds its position is recognized as a
+  manual override.** During the wait for the solar sensor, and while presence could
+  not be determined, such a movement could go unnoticed, above all after a restart.
+  The next automatic command then moved the cover away from the position chosen by
+  hand.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer

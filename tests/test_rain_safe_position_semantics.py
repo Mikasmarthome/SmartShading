@@ -42,6 +42,7 @@ import re
 import sys
 import types
 from contextlib import ExitStack
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -193,6 +194,9 @@ from custom_components.smartshading.models.cover_group import (  # noqa: E402
 from custom_components.smartshading.models.lifecycle import (  # noqa: E402
     LifecycleState,
     NightDayLifecycleConfig,
+)
+from custom_components.smartshading.models.manual_override import (  # noqa: E402
+    OverrideReleaseStrategy,
 )
 from custom_components.smartshading.models.window import WindowConfig  # noqa: E402
 from custom_components.smartshading.models.window_decision_input import (  # noqa: E402
@@ -4250,6 +4254,209 @@ class TestGlareAfterRestartWaitsForTheSolarSensor:
         self._cycle(n, 0)
         assert self._cycle(n, 30).tier_decided_by == "NightEvaluator"
         assert len(n.position_calls) == 1
+
+    def test_the_state_machine_keeps_its_state_during_the_wait(self, monkeypatch):
+        # The hold carries OPEN as shading state but sent no command.
+        s = self._boot(monkeypatch, cover_position=10)
+        s.coord._current_states["w1"] = ShadingState.STRONG_SHADE
+        self._cycle(s, 0)
+        self.clock["t"] = 1030.0
+        data = s.cycle(0.5)
+        assert s.diag(data).tier_decided_by == "SolarSensorPending:hold"
+        assert s.state(data) is ShadingState.STRONG_SHADE
+
+    # -- morning opening during the wait ----------------------------------------
+    def _boot_night(self, monkeypatch, *, cover_position: int = 0, morning_ha: int = 70):
+        s = self._boot(monkeypatch, cover_position=cover_position)
+        s.coord._lifecycle_config = replace(s.coord._lifecycle_config, morning_position=morning_ha)
+        s.coord._current_states["w1"] = ShadingState.NIGHT_CLOSED
+        self.lifecycle = LifecycleState.NIGHT
+        monkeypatch.setattr(s.coord.lifecycle_engine, "get_lifecycle_state",
+                            lambda *a, **k: self.lifecycle)
+        self._cycle(s, 0)
+        self.lifecycle = LifecycleState.MORNING
+        return s
+
+    def test_a_morning_opening_waits_and_glare_then_shades_without_opening_first(self, monkeypatch):
+        s = self._boot_night(monkeypatch)
+        assert self._cycle(s, 30).tier_decided_by == "SolarSensorPending:hold"
+        self.lifecycle = LifecycleState.DAY
+        assert self._cycle(s, 60).tier_decided_by == "SolarSensorPending:hold"
+        assert s.position_calls == []
+        s.hass.states.set(self._SOLAR, "120")
+        assert self._cycle(s, 90).tier_decided_by == "GlareEvaluator"
+        assert len(s.position_calls) == 1 and s.position_calls[0] < 70
+
+    def test_a_morning_opening_is_made_up_for_when_the_sensor_reports_no_glare(self, monkeypatch):
+        s = self._boot_night(monkeypatch)
+        self._cycle(s, 30)
+        self.lifecycle = LifecycleState.DAY
+        self._cycle(s, 60)
+        s.hass.states.set(self._SOLAR, "0")
+        assert self._cycle(s, 90).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == [70]                       # the configured morning position
+
+    def test_a_morning_move_that_does_not_open_is_not_held(self, monkeypatch):
+        s = self._boot_night(monkeypatch, cover_position=100)
+        assert self._cycle(s, 30).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == [70]
+
+    # -- the end of the wait triggers an evaluation -------------------------------
+    def _attach(self, s, monkeypatch):
+        bus, timers = _FakeBus(), []
+
+        def call_later(hass, delay, action):
+            timer = SimpleNamespace(delay=delay, action=action, active=True)
+            timers.append(timer)
+            return lambda: setattr(timer, "active", False)
+
+        monkeypatch.setattr(_coord_mod, "async_track_state_change_event", bus.track)
+        monkeypatch.setattr(_coord_mod, "async_call_later", call_later)
+        s.coord.async_request_refresh = MagicMock(return_value=None)
+        s.coord.async_setup_solar_sensor_wait(_make_entry())
+        return bus, timers
+
+    def _report(self, s, bus, raw):
+        old = s.hass.states.get(self._SOLAR)
+        s.hass.states.set(self._SOLAR, raw)
+        bus.fire(self._SOLAR, old, s.hass.states.get(self._SOLAR))
+
+    def test_the_first_value_requests_exactly_one_evaluation(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        bus, timers = self._attach(s, monkeypatch)
+        self._report(s, bus, "unknown")
+        assert s.coord.async_request_refresh.call_count == 0
+        self._report(s, bus, "120")
+        self._report(s, bus, "130")
+        assert s.coord.async_request_refresh.call_count == 1
+        assert bus.active(self._SOLAR) == 0 and not timers[0].active
+
+    def test_the_time_limit_requests_an_evaluation_and_ends_the_wait(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        self.clock["t"] = 1005.0
+        bus, timers = self._attach(s, monkeypatch)
+        assert timers[0].delay == pytest.approx(115.0)        # counted from the start
+        timers[0].action(None)
+        assert s.coord.async_request_refresh.call_count == 1
+        assert bus.active(self._SOLAR) == 0
+        # Also when the timer runs a moment before the limit by the clock.
+        assert self._cycle(s, 119.9).tier_decided_by == "GlareEvaluator"
+
+    def test_a_value_that_arrived_before_the_subscription_is_not_missed(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        s.hass.states.set(self._SOLAR, "120")
+        bus, timers = self._attach(s, monkeypatch)
+        assert s.coord.async_request_refresh.call_count == 1
+        assert bus.active(self._SOLAR) == 0 and timers == []
+
+    @pytest.mark.parametrize("sensor", [True, False], ids=["already_reported", "no_sensor"])
+    def test_nothing_is_armed_without_a_wait(self, monkeypatch, sensor):
+        s = self._boot(monkeypatch, sensor=sensor)
+        if sensor:
+            s.hass.states.set(self._SOLAR, "5")
+        self._cycle(s, 0)
+        bus, timers = self._attach(s, monkeypatch)
+        assert bus.registered == 0 and timers == []
+        assert s.coord.async_request_refresh.call_count == 0
+
+    def test_unload_leaves_no_listener_and_no_timer(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        bus, timers = self._attach(s, monkeypatch)
+        asyncio.run(s.coord.async_shutdown())
+        s.coord.async_teardown_solar_sensor_wait()
+        s.coord.async_teardown_solar_sensor_wait()            # idempotent
+        assert bus.active(self._SOLAR) == 0 and not timers[0].active
+        assert s.coord.async_request_refresh.call_count == 0
+
+
+class TestManualMoveDuringAHold:
+    """A hold sends no command and has no target of its own.  A cover moved by hand
+    meanwhile must still become a manual override, also while no command of this
+    coordinator exists yet (after a restart), and only for a movement that really
+    happened between two evaluations."""
+
+    _KINDS = ["SolarSensorPending:hold", "PresenceUncertain:hold"]
+
+    def _boot(self, monkeypatch, kind, *, cover_position: int = 100, state: str = "open"):
+        self.clock = {"t": 1000.0}
+        monkeypatch.setattr(_coord_mod, "_monotonic", lambda: self.clock["t"])
+        s = _Scenario(ROLLER, cover_position=cover_position)
+        s.set_cover_position(cover_position, state=state)
+        if kind == "SolarSensorPending:hold":
+            s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=20.0)
+            s.coord._solar_radiation_sensor_id = "sensor.solar"
+            s.hass.states.set("sensor.solar", "unavailable")
+        else:
+            self._presence_hold(s)
+        return s
+
+    @staticmethod
+    def _presence_hold(s):
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=20.0)
+        s.coord._presence_uncertain = lambda: True
+
+    def _cycle(self, s, seconds: float):
+        self.clock["t"] = 1000.0 + seconds
+        return s.diag(s.cycle(seconds / 60))
+
+    def _end_hold(self, s, kind):
+        if kind == "SolarSensorPending:hold":
+            s.hass.states.set("sensor.solar", "120")          # glare wants to shade
+        else:
+            s.coord._presence_uncertain = lambda: False        # the fallback wants to open
+
+    @pytest.mark.parametrize("kind", _KINDS)
+    def test_a_manual_move_is_recognised_and_respected_after_the_hold(self, monkeypatch, kind):
+        s = self._boot(monkeypatch, kind)
+        self._cycle(s, 0)
+        assert self._cycle(s, 20).tier_decided_by == kind
+        s.set_cover_position(60)
+        self._cycle(s, 40)                                    # follow-up cycle inside the hold
+        assert self._cycle(s, 60).manual_override_active
+        self._end_hold(s, kind)
+        assert self._cycle(s, 80).manual_override_active
+        assert s.position_calls == []
+
+    @pytest.mark.parametrize("kind", _KINDS)
+    def test_a_cover_that_stands_still_is_no_override(self, monkeypatch, kind):
+        s = self._boot(monkeypatch, kind, cover_position=40)
+        for t in (0, 20, 40, 60):
+            assert not self._cycle(s, t).manual_override_active
+        self._end_hold(s, kind)
+        self._cycle(s, 80)
+        assert len(s.position_calls) == 1
+
+    @pytest.mark.parametrize("kind", _KINDS)
+    def test_a_travel_that_was_running_at_the_start_is_no_override(self, monkeypatch, kind):
+        # Reload while a cover is still moving on a command of the previous instance.
+        s = self._boot(monkeypatch, kind, cover_position=70, state="closing")
+        self._cycle(s, 0)
+        s.set_cover_position(30)
+        for t in (20, 40):
+            assert not self._cycle(s, t).manual_override_active
+
+    def test_an_expired_override_is_not_renewed_by_the_old_position(self, monkeypatch):
+        s = _Scenario(ROLLER, cover_position=100)
+        s.coord._override_release_strategy = OverrideReleaseStrategy.DURATION
+        s.coord._override_duration_min = 30
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=20.0)
+        s.cycle(0)
+        assert len(s.position_calls) == 1                     # an own command exists
+        s.set_cover_position(s.position_calls[0])
+        s.cycle(5)
+        s.set_cover_position(100)
+        s.cycle(10)
+        assert s.diag(s.cycle(15)).manual_override_active
+        self._presence_hold(s)
+        s.cycle(45)
+        for minute in (50, 55, 60):
+            d = s.diag(s.cycle(minute))
+            assert d.tier_decided_by == "PresenceUncertain:hold"
+            assert not d.manual_override_active
 
 
 class TestA6ReloadLifecycle:

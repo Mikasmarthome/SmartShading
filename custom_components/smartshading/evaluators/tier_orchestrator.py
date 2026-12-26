@@ -248,9 +248,22 @@ class TierOrchestrator:
 
             # --- Position arbitration ---------------------------------------
             winner = PositionResolver.resolve([morning_result, *tier4_results, tier5_result])
-            if winner is not None:
+            # While glare is undecided, a morning move that opens the window waits
+            # with it: glare could close the window again moments later.  The
+            # Coordinator keeps the morning occurrence pending and proposes it again.
+            # An unknown position may be a shaded one and waits as well.
+            morning_waits = (
+                glare_held
+                and winner is not None
+                and winner is morning_result
+                and (
+                    wdi.current_position_internal is None
+                    or winner.target_position < wdi.current_position_internal
+                )
+            )
+            if winner is not None and not morning_waits:
                 candidate = winner
-            elif wdi.presence_uncertain:
+            elif wdi.presence_uncertain and not morning_waits:
                 # --- Presence-uncertain hold (instead of the daytime fallback open) --
                 # No safety / night / absence / heat / glare / solar candidate fired,
                 # so the only remaining action would be the daytime fallback that opens

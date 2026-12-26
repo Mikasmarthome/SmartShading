@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
@@ -533,12 +534,13 @@ class TestEntityBeforeDevice:
         _add(hass, system_entry, bad)
         _seed_legacy_rows(hass, system_entry)
         order: list[str] = []
+        # @callback: runs in the event loop, so the order of the events is the recorded order.
         hass.bus.async_listen(
             er.EVENT_ENTITY_REGISTRY_UPDATED,
-            lambda e: order.append("entity") if e.data["action"] == "remove" else None)
+            callback(lambda e: order.append("entity") if e.data["action"] == "remove" else None))
         hass.bus.async_listen(
             dr.EVENT_DEVICE_REGISTRY_UPDATED,
-            lambda e: order.append("device") if e.data["action"] == "remove" else None)
+            callback(lambda e: order.append("device") if e.data["action"] == "remove" else None))
         assert await _start(hass)
         await hass.async_block_till_done()
         assert order.count("entity") == 3 and order.count("device") == 1

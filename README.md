@@ -232,6 +232,11 @@ SmartShading balances complementary comfort goals that can pull in opposite dire
 Heat protection takes priority when overheating is likely, and safety conditions always override comfort
 goals. Each goal is optional and configured under Options → Comfort settings.
 
+After a restart or reload, glare protection waits for the first value of a configured solar sensor, for at
+most two minutes. Until then the window holds its position unless another rule applies, and a scheduled
+morning opening waits as well when glare could apply to the window. The end of the wait is evaluated at once:
+the window is then shaded, or the morning opening is carried out.
+
 ## Presence and absence
 
 SmartShading can use optional presence input per zone. During absence it can apply a more conservative

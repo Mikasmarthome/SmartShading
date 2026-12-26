@@ -101,6 +101,20 @@ class TestResolveTargetHa:
         assert resolve_target_ha({"target_chain": {"resolved_target_position_ha": 0.5}}) == 0.5
         assert resolve_target_ha({"target_chain": {"recommendation_position_ha": 0.1}}) == 0.1
 
+    def test_zero_is_a_valid_target_and_never_falls_through(self):
+        # HA 0 = fully closed.  Only a missing stage (None) may fall back.
+        assert resolve_target_ha({"target_chain": {
+            "final_dispatched_target_ha": 0,
+            "resolved_target_position_ha": 50,
+            "recommendation_position_ha": 30,
+        }}) == 0
+        assert resolve_target_ha({"target_chain": {
+            "final_dispatched_target_ha": None,
+            "resolved_target_position_ha": 0,
+            "recommendation_position_ha": 30,
+        }}) == 0
+        assert resolve_target_ha({"target_chain": {"recommendation_position_ha": 0}}) == 0
+
     def test_missing_target_chain_returns_none(self):
         assert resolve_target_ha({}) is None
         assert resolve_target_ha(None) is None
@@ -224,6 +238,15 @@ class TestExplainabilityAndSupportExportShareTheSameSource:
         export = build_support_export_v3(_Coord(ring_records=[rec]), now=_NOW)
         cur_dec = next(iter(export["current_decisions"].values()))
         assert cur_dec["resolved_target_ha"] == 0.33
+
+    def test_a_dispatch_to_zero_is_exported_as_zero(self):
+        rec = _rec_with_dispatch(_NOW.isoformat(), target=0)
+        rec["target_chain"]["recommendation_position_ha"] = 30
+        export = build_support_export_v3(_Coord(ring_records=[rec]), now=_NOW)
+        cur_dec = next(iter(export["current_decisions"].values()))
+        assert cur_dec["resolved_target_ha"] == 0
+        events = export["support_timeline"]["events"]
+        assert next(e for e in events if e["event_type"] == "dispatch_sent")["target_ha"] == 0
 
     def test_target_chain_absent_in_current_decisions_when_unchanged(self):
         rec = _rec_with_dispatch(_NOW.isoformat())

@@ -25,6 +25,7 @@ Helper note on isolation tests:
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
@@ -613,6 +614,40 @@ class TestTierOrchestratorGlareOnly:
                    exposure_wm2=120.0, comfort_config=_GLARE_ONLY)
         result = orchestrator.evaluate_window(wdi)
         assert result.target_position == 60  # 100 - 40
+
+
+class TestGlareWaitsForTheFirstSolarReading:
+    """glare_awaiting_solar_sensor: glare neither shades nor lets the daytime
+    fallback open the window; every other tier decides as usual."""
+
+    def _waiting(self, window, zone, **kw):
+        kw.setdefault("comfort_config", _GLARE_ONLY)
+        wdi = _wdi(window, zone, is_in_solar_sector=True, exposure_wm2=120.0, **kw)
+        return replace(wdi, glare_awaiting_solar_sensor=True)
+
+    def test_glare_holds_instead_of_shading_or_opening(self, orchestrator, window, zone) -> None:
+        result = orchestrator.evaluate_window(self._waiting(window, zone))
+        assert result.decided_by == "SolarSensorPending:hold"
+        assert result.target_position is None
+        assert result.category is DecisionCategory.HOLD
+
+    def test_without_a_glare_candidate_the_fallback_is_unchanged(self, orchestrator, window, zone) -> None:
+        wdi = replace(_wdi(window, zone, comfort_config=_GLARE_ONLY), glare_awaiting_solar_sensor=True)
+        assert orchestrator.evaluate_window(wdi).decided_by == "TierOrchestrator:fallback"
+
+    def test_night_morning_and_absence_are_unaffected(self, orchestrator, window, zone) -> None:
+        for kw, decider in (
+            ({"lifecycle_state": LifecycleState.NIGHT}, "NightEvaluator"),
+            ({"lifecycle_state": LifecycleState.MORNING}, "MorningEvaluator"),
+            ({"absence_active": True}, "AbsenceEvaluator"),
+        ):
+            result = orchestrator.evaluate_window(self._waiting(window, zone, **kw))
+            assert result.decided_by == decider
+            assert result.target_position is not None
+
+    def test_safety_is_unaffected(self, orchestrator, window, zone) -> None:
+        wdi = replace(self._waiting(window, zone), wind_speed_ms=30.0)
+        assert orchestrator.evaluate_window(wdi).shading_state is ShadingState.STORM_SAFE
 
 
 # ---------------------------------------------------------------------------

@@ -89,15 +89,20 @@ def resolve_target_ha(rec: dict | None) -> float | None:
     is needed (timeline events, explainability, current_decisions), so they
     can never disagree just because one reads a different target_chain key
     than another. Prefers the actual dispatched value, then the resolved
-    target, then the original recommendation."""
+    target, then the original recommendation. Only a missing value (None)
+    falls through: 0 (fully closed) is a valid target."""
     rec = rec if isinstance(rec, dict) else {}
     tc = rec.get("target_chain")
     tc = tc if isinstance(tc, dict) else {}
-    return (
-        tc.get("final_dispatched_target_ha")
-        or tc.get("resolved_target_position_ha")
-        or tc.get("recommendation_position_ha")
-    )
+    for key in (
+        "final_dispatched_target_ha",
+        "resolved_target_position_ha",
+        "recommendation_position_ha",
+    ):
+        value = tc.get(key)
+        if value is not None:
+            return value
+    return None
 
 
 # Dispatch outcome "action" — a compact classification of what happened to

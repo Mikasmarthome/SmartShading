@@ -118,6 +118,12 @@ class WindowDecisionInput:
     # holds an opening-equivalent morning action.
     absence_resume_pending: bool = False
 
+    # True while a configured solar sensor has not delivered its first value since
+    # the start (bounded by the Coordinator).  The exposure then rests on the
+    # weather estimate alone, so the TierOrchestrator does not let it start glare
+    # shading; no other tier reads this.
+    glare_awaiting_solar_sensor: bool = False
+
     # True when HeatEvaluator's hysteresis-resolved decision was active on the
     # PRIOR evaluation cycle for this window (v1.2.0-beta.1, T9). Populated by
     # the Coordinator (engines/heat_hysteresis.py owns the state-transition

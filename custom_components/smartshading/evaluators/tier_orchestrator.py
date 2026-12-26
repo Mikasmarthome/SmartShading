@@ -12,7 +12,8 @@ Tier order:
   Tier 4  — Protection Floors      AbsenceEvaluator, HeatEvaluator, GlareEvaluator
   Tier 5  — Comfort Pipeline       SolarEvaluator
   PositionResolver                 max(morning candidate, tier4 floors, tier5)
-  Fallback                         OPEN / PresenceUncertain hold (no evaluator active)
+  Fallback                         OPEN / PresenceUncertain or SolarSensorPending hold
+                                   (no evaluator active)
   Tier 2  — Manual Override Policy ManualOverridePolicy (engines/manual_override_policy.py)
 
 Tier 1 currently contains Storm Protection, Wind Protection and Rain Protection.
@@ -231,10 +232,15 @@ class TierOrchestrator:
                     morning_result = None
 
             # --- Tier 4: Protection Floors (all run, positions compared) ------
+            glare_result = self._glare.evaluate(wdi)
+            # Right after a start the configured solar sensor may not have
+            # reported yet: a glare result would rest on the weather estimate
+            # alone and is dropped until the first value (or the time limit).
+            glare_held = glare_result is not None and wdi.glare_awaiting_solar_sensor
             tier4_results: list[WindowDecision | None] = [
                 self._absence.evaluate(wdi),
                 self._heat.evaluate(wdi),
-                self._glare.evaluate(wdi),
+                None if glare_held else glare_result,
             ]
 
             # --- Tier 5: Comfort Pipeline ---------------------------------
@@ -260,6 +266,16 @@ class TierOrchestrator:
                     shading_state=ShadingState.OPEN,
                     target_position=None,
                     decided_by="PresenceUncertain:hold",
+                    category=DecisionCategory.HOLD,
+                )
+            elif glare_held:
+                # Glare is undecided, not absent: opening now could expose a
+                # window that was shaded before the restart.  Hold the position.
+                candidate = WindowDecision(
+                    window_id=wdi.window_config.id,
+                    shading_state=ShadingState.OPEN,
+                    target_position=None,
+                    decided_by="SolarSensorPending:hold",
                     category=DecisionCategory.HOLD,
                 )
             else:

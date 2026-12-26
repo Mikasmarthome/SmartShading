@@ -477,6 +477,11 @@ _DEFAULT_MINIMUM_STATE_DURATION = {
 # Safety exceptions (STORM_SAFE/WIND_SAFE/RAIN_SAFE) bypass this.
 STARTUP_GRACE_CYCLES: int = 1
 
+# How long after the start the weather estimate may not start glare shading while
+# the configured solar sensor has not delivered a value yet.  The startup grace
+# above ends after one cycle, whether or not that sensor has reported.
+SOLAR_SENSOR_STARTUP_WAIT_S: float = 120.0
+
 # P10 completion: important learning events trigger a coalesced near-immediate
 # save after this delay (multiple events within the window collapse into one).
 IMPORTANT_SAVE_DELAY_SECONDS: int = 3
@@ -772,6 +777,7 @@ _SHUTDOWN_CYCLE_GRACE_S = 10.0
 # a transient uncertain cycle and then failing to release after returning home.
 _NO_DISPATCH_HOLD_DECIDERS = frozenset({
     "BehaviorMode:hold", "PresenceUncertain:hold", "SunUnavailable:hold",
+    "SolarSensorPending:hold",
 })
 
 # B3-010 R9: a winning decider supersedes a pending Morning Reconciliation
@@ -1879,6 +1885,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # cover movement while entity states hydrate.  Safety exceptions will
         # be handled in Step 9G5b/9G6 when actual dispatch is enabled.
         self._startup_cycles_remaining: int = STARTUP_GRACE_CYCLES
+        # Cleared for good by the first solar sensor value or after
+        # SOLAR_SENSOR_STARTUP_WAIT_S (see _update_solar_sensor_startup_wait).
+        self._solar_first_value_pending: bool = True
+        self._solar_wait_started_mono: float = _monotonic()
         # Per-window previous-cycle observed position (internal convention).
         # Used by the override-tick own-command guard when _last_commanded=None:
         # comparing observed against the PREVIOUS cycle's observed position
@@ -2308,7 +2318,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             "refresh_paths": dict(self._refresh_stats),
             "safety_holds": {
                 **{k: v for k, v in self._safety_hold_stats.items() if not isinstance(v, dict)},
-                "latched": {k: len(m) for k, m in self._safety_hold_maps().items()},
+                # The maps keep one tracker per evaluated window; only active ones count.
+                "latched": {
+                    kind: sum(1 for hold in holds.values() if hold.is_held)
+                    for kind, holds in self._safety_hold_maps().items()
+                },
             },
             "completion_feedback": {
                 **self._completion_recovery_stats,
@@ -4508,6 +4522,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             return None, WIND_INVALID_VALUE
         return WeatherEngine.normalize_wind_speed_ms(value, unit, implicit_ms=dedicated)
 
+    def _update_solar_sensor_startup_wait(self, solar_radiation: float | None) -> bool:
+        """True while a configured solar sensor still owes its first value after
+        the start.  Once False it stays False, so a later sensor failure uses
+        the weather estimate as usual."""
+        if self._solar_first_value_pending and (
+            self._solar_radiation_sensor_id is None
+            or solar_radiation is not None
+            or _monotonic() - self._solar_wait_started_mono >= SOLAR_SENSOR_STARTUP_WAIT_S
+        ):
+            self._solar_first_value_pending = False
+        return self._solar_first_value_pending
+
     def _read_weather_inputs(self) -> _WeatherInputs:
         weather_condition: str | None = None
         if self._weather_entity_id is not None:
@@ -4982,6 +5008,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_wind_sources = dict(weather_inputs.wind_source_status)
         self._sync_wind_availability(weather_inputs)
         self._last_wind_crossed = self._wind_thresholds_crossed(self._last_wind_effective_ms)
+        _glare_awaiting_solar_sensor = self._update_solar_sensor_startup_wait(
+            weather_inputs.solar_radiation)
 
         # Comfort Engine round (2026-06-17): read indoor temperature once per
         # cycle (house-wide, not per-window). is_in_solar_sector is per-window
@@ -5883,6 +5911,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 current_position_internal=_early_current_position_internal,
                 morning_reconciliation_pending_target_internal=_early_morning_pending_target,
             )
+            if _glare_awaiting_solar_sensor:
+                wdi = replace(wdi, glare_awaiting_solar_sensor=True)
             # P2 provenance: snapshot the pre-adaptation (config) WDI so the
             # deterministic baseline can be evaluated from the same input.
             _wdi_preadapt = wdi

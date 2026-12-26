@@ -4134,9 +4134,20 @@ class TestA6LifecycleDiagnosticsAndRename:
         assert 0 < diag["completion_feedback"]["max_remaining_s"] <= _coord_mod._COMPLETION_DOWNGRADE_S
         assert diag["unloading"] is False and diag["background_tasks"] >= 0
         assert set(diag["listeners_active"]) == {"presence", "contact", "rain", "wind", "sun", "ownership"}
-        assert set(diag["safety_holds"]["latched"]) == {"storm", "wind", "rain"}
+        assert diag["safety_holds"]["latched"] == {"storm": 0, "wind": 0, "rain": 0}
         text = json.dumps(diag)
         assert "cover." not in text and "binary_sensor" not in text      # no ids
+
+    def test_only_active_safety_holds_are_counted_as_latched(self):
+        s = _Scenario(AWNING, extra=[
+            _Win("w2", SCREEN, ["cover.w2"], rain_protection_enabled=False)])
+        s.set_rain(True)
+        s.cycle(0)
+        holds = s.coord._rain_holds
+        expected = sum(1 for h in holds.values() if h.is_held)
+        assert len(holds) == 2 and expected == 1          # w2 is tracked, not held
+        assert s.coord.lifecycle_diagnostics()["safety_holds"]["latched"] == {
+            "storm": 0, "wind": 0, "rain": 1}
 
     def test_diagnostics_show_the_shutdown_reason_and_cancelled_tasks(self):
         s = _two_cover_zone()
@@ -4163,6 +4174,82 @@ class TestA6LifecycleDiagnosticsAndRename:
         generation = s.coord._dispatch_generation
         assert s.coord.async_invalidate_for_cover_identity_change("cover.elsewhere", "cover.x") == 0
         assert s.coord._dispatch_generation == generation
+
+
+class TestGlareAfterRestartWaitsForTheSolarSensor:
+    """After a restart the startup grace covers exactly one cycle and does not look
+    at the solar sensor.  With a configured sensor that has not reported yet, the
+    weather estimate must not start glare shading for up to two minutes."""
+
+    _SOLAR = "sensor.solar"
+
+    def _boot(self, monkeypatch, *, sensor: bool = True, hardware=ROLLER, cover_position: int = 100):
+        self.clock = {"t": 1000.0}
+        monkeypatch.setattr(_coord_mod, "_monotonic", lambda: self.clock["t"])
+        s = _Scenario(hardware, cover_position=cover_position)
+        # Low sun in the window's sector: glare fires, solar shading does not.
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=20.0)
+        if sensor:
+            s.coord._solar_radiation_sensor_id = self._SOLAR
+            s.hass.states.set(self._SOLAR, "unavailable")
+        s.coord._startup_cycles_remaining = _coord_mod.STARTUP_GRACE_CYCLES
+        return s
+
+    def _cycle(self, s, seconds: float):
+        self.clock["t"] = 1000.0 + seconds
+        return s.diag(s.cycle(seconds / 60))
+
+    def test_the_estimate_does_not_shade_once_the_startup_grace_is_over(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        assert s.coord._startup_cycles_remaining == 0
+        assert self._cycle(s, 30).tier_decided_by == "SolarSensorPending:hold"
+        assert s.position_calls == []
+
+    def test_a_shaded_window_is_not_opened_while_waiting(self, monkeypatch):
+        s = self._boot(monkeypatch, cover_position=10)
+        self._cycle(s, 0)
+        self._cycle(s, 30)
+        assert s.position_calls == []
+
+    def test_the_estimate_is_used_again_after_two_minutes(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        assert self._cycle(s, 119).tier_decided_by == "SolarSensorPending:hold"
+        assert self._cycle(s, 120).tier_decided_by == "GlareEvaluator"
+        assert len(s.position_calls) == 1
+
+    def test_the_first_reading_ends_the_wait_for_good(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        s.hass.states.set(self._SOLAR, "0")
+        assert self._cycle(s, 20).tier_decided_by == "TierOrchestrator:fallback"
+        s.hass.states.set(self._SOLAR, "unavailable")
+        assert self._cycle(s, 40).tier_decided_by == "GlareEvaluator"
+
+    def test_a_measured_value_starts_glare_at_once(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._cycle(s, 0)
+        s.hass.states.set(self._SOLAR, "120")
+        assert self._cycle(s, 20).tier_decided_by == "GlareEvaluator"
+        assert len(s.position_calls) == 1
+
+    def test_without_a_configured_sensor_nothing_changes(self, monkeypatch):
+        s = self._boot(monkeypatch, sensor=False)
+        self._cycle(s, 0)
+        assert self._cycle(s, 30).tier_decided_by == "GlareEvaluator"
+        assert len(s.position_calls) == 1
+
+    def test_rain_and_night_act_during_the_wait(self, monkeypatch):
+        s = self._boot(monkeypatch, hardware=AWNING, cover_position=60)
+        s.set_rain(True)
+        self._cycle(s, 0)
+        assert s.position_calls == [0]
+        n = self._boot(monkeypatch)
+        n.night()
+        self._cycle(n, 0)
+        assert self._cycle(n, 30).tier_decided_by == "NightEvaluator"
+        assert len(n.position_calls) == 1
 
 
 class TestA6ReloadLifecycle:

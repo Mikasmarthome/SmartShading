@@ -15,6 +15,7 @@ from datetime import timedelta
 import pytest
 from freezegun import freeze_time
 from homeassistant.config_entries import ConfigEntryDisabler
+from homeassistant.core import callback
 from homeassistant.helpers import issue_registry as ir
 
 from custom_components.smartshading import coordinator as coordinator_module
@@ -39,6 +40,7 @@ def _degraded(hass, entry_id="a"):
 def _record_changes(hass) -> list[str]:
     changes: list[str] = []
 
+    @callback                      # runs in the loop: recorded before the firing call returns
     def _record(event) -> None:
         if str(event.data.get("issue_id", "")).startswith(_DEGRADED):
             changes.append(event.data["action"])

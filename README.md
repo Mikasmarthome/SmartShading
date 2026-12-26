@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"/></a>
-  <a href="https://github.com/Mikasmarthome/SmartShading/releases/latest"><img src="https://img.shields.io/badge/stable-v1.2.0-brightgreen.svg" alt="Stable release"/></a>
+  <a href="https://github.com/Mikasmarthome/SmartShading/releases/latest"><img src="https://img.shields.io/badge/stable-v1.2.1-brightgreen.svg" alt="Stable release"/></a>
   <img src="https://img.shields.io/badge/status-stable-brightgreen.svg" alt="Stable"/>
   <img src="https://img.shields.io/badge/HA-2026.8%2B-brightgreen.svg" alt="Home Assistant 2026.8+"/>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"/></a>
@@ -364,14 +364,14 @@ anonymous — please review before sharing.
 
 ### Releases
 
-SmartShading 1.2.0 is a stable release. HACS installs the latest **stable** release by default. Active
-feature development ends with 1.2.0: from here on the project is maintained, which means fixes for
+SmartShading 1.2.1 is a stable maintenance release. HACS installs the latest **stable** release by default. Active
+feature development ended with 1.2.0: from here on the project is maintained, which means fixes for
 reproducible defects, safety corrections and necessary Home Assistant compatibility updates. Should a
 pre-release ever be published, HACS only offers it when you choose its version explicitly (HACS's
 "Redownload" → select a specific, tagged version).
 
-**Hardware validation:** 1.2.0 is covered by automated tests, including tests against a real Home Assistant
-core. The extended validation on physical shading hardware that had been planned for the release candidate
+**Hardware validation:** 1.2.1 is covered by automated tests, including tests against a real Home Assistant
+core. It was not validated on physical shading hardware; the extended validation planned for 1.2.0
 was **skipped by decision of the maintainer**. Automated tests do not replace it. Start with Active Control
 off, check the hardware type of every window and verify one zone first (see *Recommended first setup*).
 

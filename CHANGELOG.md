@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.2.1
+
+SmartShading 1.2.1 is a stable maintenance release with three fixes. It adds no
+features, settings or entities, and safety thresholds are unchanged.
+
+### Fixed
+
+- **Glare shading after a restart waits for the solar sensor.** If a configured
+  solar sensor had not reported yet, the weather estimate alone could start glare
+  shading. Glare now waits for the first sensor value; the wait ends after two
+  minutes at the latest. Meanwhile the window holds its position unless another
+  rule applies. Safety, night, morning, absence and installations without a solar
+  sensor are unchanged.
+- **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
+  falling back to the recommendation.
+- **Diagnostics: `safety_holds.latched` counts active holds only**, no longer
+  every evaluated window.
+
+### Validation
+
+Covered by automated tests, including tests against a real Home Assistant core.
+**Not validated on physical hardware.** The upgrade notes of v1.2.0 below still
+apply.
+
 ## v1.2.0
 
 SmartShading 1.2.0 is a stable release. It is the last release with new

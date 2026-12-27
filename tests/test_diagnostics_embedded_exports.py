@@ -18,10 +18,7 @@ from types import SimpleNamespace
 import pytest
 
 from custom_components.smartshading.engines import embedded_exports as ee
-from custom_components.smartshading.engines.export_budget import (
-    EMBEDDED_EXPORT_BUDGET_BYTES,
-    json_size,
-)
+from custom_components.smartshading.engines.export_budget import json_size
 from custom_components.smartshading.engines.learning_persistence import (
     LearningPersistenceConfig,
     LearningStore,
@@ -585,9 +582,10 @@ def _diagnostics_module():
 
 
 class TestDiagnosticsHook:
-    def test_a_zone_keeps_at_least_the_records_of_its_former_share(self):
-        """Eight zones used to share 2 MB; the budget of one zone must not hold less."""
-        coords = _heavy(8)
+    @pytest.mark.parametrize("zones", [1, 2, 4, 8])
+    def test_a_zone_keeps_at_least_the_records_of_its_former_share(self, zones, monkeypatch):
+        """All zones used to share 2 MB; the budget of one zone must not hold less."""
+        coords = _heavy(zones)
         for c in coords:
             c._research_daily_buckets = {
                 (_NOW - timedelta(days=d)).date().isoformat(): {
@@ -597,7 +595,9 @@ class TestDiagnosticsHook:
                 for d in range(180)}
         support, research, _ = _fit(coords)
         diag = _diagnostics_module()
-        for i in (0, 7):
+        # same clock as the former download: the age of a record is part of its size
+        monkeypatch.setattr(diag, "datetime", SimpleNamespace(now=lambda tz: _NOW))
+        for i in sorted({0, zones - 1}):
             ref = research["per_zone"][i]["zone_ref"]
             former = _history_counts(support["zones"][i], [
                 r for r in research["research_records"] if r["zone_ref"] == ref])
@@ -605,9 +605,31 @@ class TestDiagnosticsHook:
                 _Hass(coords), _entry(coords[i])))
             now = _history_counts(result["support_export"]["zones"][0],
                                   result["research_export"]["research_records"])
-            assert result["support_export"]["truncation"]["applied"] is True
+            # the comparison only means something while the budget really limits the history
+            assert any(result[part]["truncation"]["applied"]
+                       for part in ("support_export", "research_export"))
             assert {k: v for k, v in former.items() if now.get(k, 0) < v} == {}, (former, now)
             assert result["research_export"]["long_term_summary"]["bucket_count"] == 180
+
+    @pytest.mark.parametrize("zones, budget", [
+        (0, 2_000_000), (1, 2_000_000), (2, 1_055_000), (4, 555_000), (8, 305_000), (20, 305_000)])
+    def test_the_budget_follows_the_number_of_active_zones(self, zones, budget):
+        from custom_components.smartshading.engines.export_budget import zone_export_budget
+        assert zone_export_budget(zones) == budget
+
+    def test_only_active_zones_count(self):
+        """Disabled or unloaded zones and a legacy System entry do not shrink the budget."""
+        coords = _heavy(2)
+        hass = _Hass(coords)
+        idle = [SimpleNamespace(data={}, runtime_data=None) for _ in range(6)]
+        system = SimpleNamespace(data={"entry_type": "system"},
+                                 runtime_data=SimpleNamespace(coordinator=object()))
+        entries = [*hass.config_entries.async_entries("smartshading"), *idle, system]
+        hass.config_entries = SimpleNamespace(async_entries=lambda domain: entries)
+        diag = _diagnostics_module()
+        result = asyncio.run(diag._build_support_and_research_sections(hass, _entry(coords[0])))
+        total = json_size(result["support_export"]) + json_size(result["research_export"])
+        assert 900_000 < total <= 1_055_000
 
     def test_the_download_of_one_zone_stays_near_a_quarter_megabyte(self):
         diag = _diagnostics_module()
@@ -621,7 +643,7 @@ class TestDiagnosticsHook:
         coords = _heavy(5)
         result = asyncio.run(diag._build_support_and_research_sections(_Hass(coords), _entry(coords[0])))
         total = json_size(result["support_export"]) + json_size(result["research_export"])
-        assert total <= EMBEDDED_EXPORT_BUDGET_BYTES
+        assert total <= 455_000
         assert result["support_export"]["truncation"]["applied"] is True
 
     def test_full_hook_returns_a_bounded_json_safe_payload(self):
@@ -633,7 +655,7 @@ class TestDiagnosticsHook:
         assert "support_export" in result and "research_export" in result
         assert "forecast_learning" in result
         # embedded exports + consolidated overview; indentation adds whitespace only
-        assert json_size(result) <= EMBEDDED_EXPORT_BUDGET_BYTES + 60_000
+        assert json_size(result) <= 555_000 + 60_000
         assert len(text) < 6_000_000
 
     def test_control_returns_to_the_event_loop_between_the_stages(self):

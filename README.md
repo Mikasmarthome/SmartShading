@@ -352,8 +352,9 @@ is always explained rather than appearing as an unknown code.
 
 SmartShading keeps a persistent, bounded learning decision history. Retention is age-based up to 365 days and
 is additionally bounded by per-window caps, so the history is designed to support seasonal learning that
-grows with real runtime. The Support and Research data of one download together stay below about 300 KB
-(compact JSON), newest records first. Because these caps apply, the export history metadata shows whether
+grows with real runtime. The Support and Research data of one download share a size limit that depends on
+the number of active zones (2 MB with one zone, about 1 MB with two, about 300 KB with eight or more), newest
+records first. Because these caps apply, the export history metadata shows whether
 records were truncated or capped rather than implying that a full 365 days is always exported in full.
 
 ## Privacy

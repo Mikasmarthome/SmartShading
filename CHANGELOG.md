@@ -48,12 +48,12 @@ features, settings or entities, and safety thresholds are unchanged.
 - **Diagnostics: the download of a zone contains only that zone.** Every download
   carried the Support and Research data of all zones, so the downloads of an
   installation with several zones repeated the same data. A download now holds the
-  selected zone only, and its Support and Research data together stay below about
-  300 KB (compact JSON) instead of 2 MB. In installations with only a few zones the
-  exported history of a zone can therefore be shorter than before; the truncation
-  data in the download states what was left out. To report a problem that affects
-  several zones, download the diagnostics of each of them. The stored learning
-  history is unchanged.
+  selected zone only. The size limit of its Support and Research data depends on the
+  number of active zones: 2 MB with one zone, about 1 MB with two and about 300 KB
+  with eight or more, so that a zone keeps at least the exported history of its
+  former equal share. The truncation data in the download states what was left out.
+  To report a problem that affects several zones, download the diagnostics of each
+  of them. The stored learning history is unchanged.
 
 ### Known limitation
 

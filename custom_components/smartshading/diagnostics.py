@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_ZONE
+from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
 
 if TYPE_CHECKING:
     from .coordinator import SmartShadingRuntimeData
@@ -258,13 +258,19 @@ def _entry_coordinators(entry: ConfigEntry) -> list:
     return [] if coordinator is None else [coordinator]
 
 
+def _active_zone_count(hass: HomeAssistant) -> int:
+    """Number of zone entries with a live coordinator; it only sizes the budget."""
+    return sum(len(_entry_coordinators(e)) for e in hass.config_entries.async_entries(DOMAIN))
+
+
 async def _build_support_and_research_sections(hass: HomeAssistant, entry: ConfigEntry) -> dict:
     """Build the Support/Research Export payloads of ``entry``'s own zone for the
     official HA diagnostics download, the only place they are exposed.  Reuses the
     existing, already privacy-safe builders (no entity IDs, no room/window names, no
     device IDs); a download never contains data of another zone.
 
-    Both payloads share one hard byte budget (see engines/embedded_exports.py):
+    Both payloads share one hard byte budget (see engines/embedded_exports.py),
+    which is larger in an installation with fewer active zones:
     the fixed overviews are kept, the history lists are trimmed with the newest
     records preferred.  The work is cooperative: it yields to the event loop
     between the stages, so a large history cannot block Home Assistant.
@@ -280,12 +286,14 @@ async def _build_support_and_research_sections(hass: HomeAssistant, entry: Confi
     """
     try:
         from .const import integration_version
-        from .engines.embedded_exports import SUPPORT_HISTORY_FACTOR, fit_embedded_exports
+        from .engines.embedded_exports import fit_embedded_exports, support_history_factor
+        from .engines.export_budget import zone_export_budget
         from .engines.research_export_v3 import iter_research_export_all_zones
         from .engines.support_export import iter_support_export_all_zones
 
         now = datetime.now(timezone.utc)
         coordinators = _entry_coordinators(entry)
+        active_zones = _active_zone_count(hass)
         version = await hass.async_add_executor_job(integration_version)
         common = {
             "now": now, "integration_version": version, "byte_cap": None,
@@ -293,10 +301,11 @@ async def _build_support_and_research_sections(hass: HomeAssistant, entry: Confi
             "export_scope": "entry_zone",
         }
         support = await _drain(iter_support_export_all_zones(
-            coordinators, history_factor=SUPPORT_HISTORY_FACTOR, **common))
+            coordinators, history_factor=support_history_factor(active_zones), **common))
         research = await _drain(iter_research_export_all_zones(coordinators, **common))
         await asyncio.sleep(0)
-        support, research, _reports = fit_embedded_exports(support, research, now=now)
+        support, research, _reports = fit_embedded_exports(
+            support, research, budget=zone_export_budget(active_zones), now=now)
         return {"support_export": support, "research_export": research}
     except Exception:
         _LOGGER.warning(

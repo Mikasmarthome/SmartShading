@@ -62,7 +62,7 @@ def _drain(gen):
 def _support(coords, **kw):
     return _drain(iter_support_export_all_zones(
         coords, now=_NOW, integration_version="t", byte_cap=None,
-        history_factor=ee.SUPPORT_HISTORY_FACTOR, **kw))
+        history_factor=ee.support_history_factor(len(coords)), **kw))
 
 
 def _research(coords, **kw):

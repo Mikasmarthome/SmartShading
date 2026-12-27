@@ -26,10 +26,13 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
 # Official diagnostics download of ONE zone: support + research together (history
-# *and* fixed overviews), measured with :func:`json_size`; about 280 KB as compact
-# JSON.  Sized so that a zone of a large installation keeps at least the records
-# it had as its share of the former 2 MB download of all zones.
-EMBEDDED_EXPORT_BUDGET_BYTES: int = 305_000
+# *and* fixed overviews), measured with :func:`json_size`.  Sized so that a zone
+# keeps at least the records it had as its share of the former download, in which
+# all zones shared the maximum: an equal share plus the overviews that were stored
+# once for all zones and are now part of every download.  See zone_export_budget().
+EMBEDDED_EXPORT_BUDGET_BYTES: int = 2_000_000       # maximum, reached with one zone
+EMBEDDED_EXPORT_MIN_BUDGET_BYTES: int = 305_000     # eight zones and more
+EMBEDDED_EXPORT_ZONE_OVERHEAD_BYTES: int = 55_000
 
 # Preferred split of the embedded budget (percent).  A side that needs less
 # than its share leaves the remainder to the other side.
@@ -54,6 +57,13 @@ def json_size(obj: Any) -> int:
 
 def meta_reserve(zone_count: int = 0) -> int:
     return TRUNCATION_META_RESERVE_BYTES + TRUNCATION_META_PER_ZONE_BYTES * max(0, zone_count)
+
+
+def zone_export_budget(active_zones: int) -> int:
+    """Byte budget of one zone's download in an installation with *active_zones* zones."""
+    share = EMBEDDED_EXPORT_BUDGET_BYTES // max(1, active_zones)
+    return min(EMBEDDED_EXPORT_BUDGET_BYTES,
+               max(EMBEDDED_EXPORT_MIN_BUDGET_BYTES, share + EMBEDDED_EXPORT_ZONE_OVERHEAD_BYTES))
 
 
 @dataclass

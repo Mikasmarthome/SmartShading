@@ -7411,6 +7411,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             _comfort_hold = self._comfort_movement_holds.setdefault(
                 window_id, _ComfortMovementHold()
             )
+            if current_override is not None:
+                _comfort_hold.moved_by_hand = True
+                _first_cover_hold = self._cover_movement_holds.get(
+                    _normalize_cover_id(_exec_entity_id)) if _exec_entity_id else None
+                if _first_cover_hold is not None:
+                    _first_cover_hold.moved_by_hand = True
             _comfort_target_ha = (
                 to_ha_position(_exec_target_internal, invert=_exec_cap.invert_position)
                 if _exec_target_internal is not None and _exec_cap is not None
@@ -9884,15 +9890,19 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 comfort_hold = self._comfort_movement_holds.setdefault(
                     window_id, _ComfortMovementHold()
                 )
-            # is_confirmed_exit is the evaluation's own result, not derived again:
-            # without it this check would take back every early release that the
-            # evaluation has just allowed.
+            # Judged on the facts of the evaluation (the sun has left the window, the cover
+            # was moved away): without them this check would take back every early release
+            # that was just allowed there.  A position away from the target counts only
+            # after a move by hand; a cover that reports late or not at all stays held.
             comfort_hold_held = comfort_hold.should_hold(
                 proposed_decided_by=intent.decided_by,
                 proposed_target_ha=intent.target_position_ha,
                 is_strong_escalation=False,
                 is_confirmed_exit=s.comfort_hold_confirmed_exit,
                 now=dt_util.utcnow(),
+                actual_position_ha=(
+                    s.exec_snapshot.current_position_ha if comfort_hold.moved_by_hand else None
+                ),
             )
 
             try:

@@ -4721,6 +4721,83 @@ class TestTheSunLeavingTheWindowEndsTheHoldTime:
         assert s.calls_for("cover.a") == [10, 100]              # a shutter is raised
 
 
+class TestAMoveByHandEndsTheHoldTime:
+    """The hold time protects a cover that still stands where it was sent.  Once it was
+    moved by hand and the override is over, the next decision goes out: the evaluation
+    allows it, so the check right before the command is sent must not take it back."""
+
+    _SOLAR = "sensor.solar"
+
+    def _shaded(self, *, covers=("cover.a",)):
+        s = _Scenario(ROLLER, cover_position=100, covers=covers)
+        s.coord._override_release_strategy = OverrideReleaseStrategy.FIXED_TIME
+        s.coord._override_fixed_until = _datetime.time(12, 30)
+        s.coord._solar_radiation_sensor_id = self._SOLAR
+        s.hass.states.set(self._SOLAR, "800")
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+
+        async def move(domain, service, data, **kw):
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call = AsyncMock(side_effect=move)
+        s.cycle(0)
+        s.cycle(5)
+        for cover in covers:
+            assert s.calls_for(cover) == [10]
+        return s
+
+    def _moved_and_override_over(self, s):
+        s.set_cover_position(60, cover="cover.a")
+        assert s.diag(s.cycle(10)).manual_override_active
+        s.hass.states.set(self._SOLAR, "0")                     # nothing to shade any more
+        s.cycle(20)
+        assert s.calls_for("cover.a") == [10]                   # the override is respected
+
+    def test_the_moved_cover_opens_without_waiting_for_the_hold_time(self):
+        s = self._shaded()
+        self._moved_and_override_over(s)
+        for minute in (35, 40, 45):
+            d = s.diag(s.cycle(minute))
+        assert not d.manual_override_active
+        assert s.calls_for("cover.a") == [10, 100]
+
+    def test_a_cover_within_the_position_tolerance_was_not_moved(self):
+        s = self._shaded()
+        s.set_cover_position(12, cover="cover.a")
+        s.hass.states.set(self._SOLAR, "0")
+        for minute in range(10, 60, 5):
+            s.cycle(minute)
+        assert s.calls_for("cover.a") == [10]
+
+    def test_a_cover_that_reports_late_was_not_moved(self, monkeypatch):
+        _fake_time_completion(monkeypatch)
+        s = _Scenario(ROLLER, cover_position=100)
+        s.coord._solar_radiation_sensor_id = self._SOLAR
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+        for minute, solar in ((0, "800"), (5, "300"), (10, "300")):
+            s.hass.states.set(self._SOLAR, solar)
+            assert not s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == [10]                         # 50 is held
+
+    def test_a_cover_opened_by_hand_is_shaded_to_the_new_target(self):
+        s = self._shaded()
+        s.set_cover_position(100, cover="cover.a")
+        assert s.diag(s.cycle(10)).manual_override_active
+        s.hass.states.set(self._SOLAR, "300")
+        s.cycle(20)
+        assert s.calls_for("cover.a") == [10]
+        s.cycle(35)
+        assert s.calls_for("cover.a") == [10, 50]
+
+    def test_every_cover_of_the_window_opens(self):
+        s = self._shaded(covers=("cover.a", "cover.b"))
+        self._moved_and_override_over(s)
+        for minute in (35, 40, 45):
+            s.cycle(minute)
+        assert s.calls_for("cover.a") == [10, 100]
+        assert s.calls_for("cover.b") == [10, 100]
+
+
 class TestAMorningBelowTheHorizon:
     """A morning may be configured to start while the sun is still below the horizon.
     From then on the day must last, in normal operation and after a reload."""

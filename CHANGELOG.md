@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with eleven fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twelve fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -44,13 +44,19 @@ features, settings or entities, and safety thresholds are unchanged.
 - **Shading opens promptly when the sun has left the window.** The hold time between
   two comfort movements was meant to end early in this case, but the last check before
   the command did not know about it, so the cover stayed shaded for up to an hour. The
-  hold time still applies while the sun is at the window, after the morning position
-  and to all other comfort movements.
+  hold time still applies while the sun is at the window and after the morning position.
+- **A cover moved by hand is not held after the override has ended.** The same check also
+  took back this release, so the next shading or opening could wait for the rest of
+  the hour. A cover that reports its position late or not at all is still held.
 - **A morning below the horizon starts at the configured sun elevation.** With a fixed
   night time and a morning by sun elevation below 0°, such as "Dawn", the time until
   sunrise was read as night again, in normal operation and after a reload, so the
   window opened only at sunrise or at the stored morning time. A sun that is
   still setting after midnight does not start the morning.
+  **Covers can now open earlier than before:** with a morning at -6° or -12° and a
+  fixed night time, or one combined with the sun elevation, they open when the sun reaches
+  that elevation. In summer this can be an hour or more earlier. To open later,
+  set a higher morning sun elevation.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer

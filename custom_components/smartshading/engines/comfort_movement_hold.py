@@ -246,6 +246,10 @@ class ComfortMovementHold:
     #: docstring, "Absence release is not a comfort release").  Runtime-only,
     #: like every other field on this class.
     absence_release_open_pending: bool = False
+    #: True once a manual override was seen after the last dispatch.  Tells a cover
+    #: that was moved away from one whose position report is late or missing.
+    #: Runtime-only, like every other field on this class.
+    moved_by_hand: bool = False
 
     def should_hold(
         self,
@@ -441,5 +445,6 @@ class ComfortMovementHold:
         self.last_decided_by = decided_by
         self.last_target_ha = target_ha
         self.last_dispatch_at = now
+        self.moved_by_hand = False
         # A sent dispatch carries out (or supersedes) a pending absence release.
         self.absence_release_open_pending = False

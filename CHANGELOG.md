@@ -27,6 +27,15 @@ features, settings or entities, and safety thresholds are unchanged.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer
   every evaluated window.
 
+### Known limitation
+
+If a cover first reports an outdated position after a restart or reload and
+corrects it later without reporting a movement, SmartShading cannot tell
+this from a movement by hand and may set a manual override. Automatic commands for
+that window then pause until the override ends; safety protection keeps priority.
+To end it at once, call `smartshading.clear_manual_override` for the
+window's "Override active" entity.
+
 ### Validation
 
 Covered by automated tests, including tests against a real Home Assistant core.

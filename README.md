@@ -203,6 +203,11 @@ automatic decision of any kind, or only when you clear it yourself.
 To end an override immediately instead of waiting, call the `smartshading.clear_manual_override` service and
 target the window's "Override active" entity (or a whole zone device/area to clear several at once).
 
+**Known limitation:** if a cover first reports an outdated position after a restart or reload and corrects it
+later without reporting a movement, SmartShading cannot tell this from a movement by hand and may set a manual
+override. Automatic commands for that window then pause until the override ends; safety protection keeps
+priority. The service above ends it at once.
+
 ## Night and morning behavior
 
 SmartShading can apply a night position during configured night hours and transition to daytime behavior in

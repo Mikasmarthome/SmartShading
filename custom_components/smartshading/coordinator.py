@@ -2847,6 +2847,34 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_still_internal[window_id] = position
         self._override_detector.complete_warmup(window_id)
 
+    def _remember_morning_without_sun(
+        self, window_id: str, window: WindowConfig, local_now: datetime,
+        sun_event_times: SunEventTimes | None,
+    ) -> None:
+        """Keep today's morning opening pending when the change to morning happens while
+        sun data is missing.
+
+        Such a window is not evaluated, and the change is seen in one cycle only.  The
+        pending occurrence is proposed again by the first evaluation with sun data, where
+        protection, absence and a manual override take precedence as usual."""
+        if (
+            self._lifecycle_state is not LifecycleState.MORNING
+            or not self._lifecycle_config.morning_enabled
+            or window.behavior_mode in (
+                WindowBehaviorMode.ABSENCE_ONLY, WindowBehaviorMode.DISABLED_AUTOMATIC)
+            or _morning_reconciliation_module.is_current_occurrence(
+                self._morning_reconciliation.get(window_id), today=local_now.date())
+        ):
+            return
+        morning_position_ha = self.lifecycle_engine.active_profile(
+            local_now, self._lifecycle_config, sun_event_times).morning_position
+        if morning_position_ha is None:
+            return
+        self._set_morning_occurrence(window_id, _morning_reconciliation_module.start_occurrence(
+            window_id=window_id, occurrence_date=local_now.date(),
+            target_position_internal=to_internal_position(morning_position_ha, invert=False),
+            now=local_now))
+
     def _silent_cover_unchanged(self, cover_id: str | None, observed_internal: int | None) -> bool:
         """True when ``cover_id`` timed out recently and still stands where it
         stood when it was commanded (internal convention in, HA baseline stored)."""
@@ -5477,6 +5505,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
             if sun_position is None and not _sunless_safety:
                 self._remember_position_without_sun(window_id, window, cover_position)
+                self._remember_morning_without_sun(window_id, window, local_now, _sun_event_times)
                 window_results[window_id] = WindowObservation.unavailable(
                     self._current_states.get(window_id, ShadingState.OPEN),
                     cover_position=cover_position,
@@ -8336,6 +8365,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         ),
                         now=now,
                     )
+                if _exec_plan_result.any_sent:
+                    # Per cover, also when the command to another cover of the window
+                    # failed: a travel we did send must stay known as our own, or the
+                    # override detection takes it for a movement by hand.
                     # Update assumed position for covers sent a command this cycle.
                     # For feedback-rich covers, the next observe() cycle will overwrite
                     # with the actual position; update() provides immediate best-estimate.

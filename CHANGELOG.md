@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with four fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with six fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -22,6 +22,15 @@ features, settings or entities, and safety thresholds are unchanged.
   be determined, and while sun data was missing since the start, such a movement
   could go unnoticed. The next automatic command then moved the cover away from the
   position chosen by hand.
+- **A cover's own movement is no longer taken for a manual override when another
+  cover of the same window fails.** If the command to one cover of a window failed,
+  the movement of the others was not remembered as SmartShading's own. The next hold
+  or a new target could then set a manual override. Movements by hand are still
+  recognized.
+- **The morning position is kept when sun data is missing at the change to
+  morning.** The configured morning position was skipped for that day. It now follows
+  once sun data is available again, unless a protection, an absence or a manual
+  override applies then.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer
@@ -30,11 +39,10 @@ features, settings or entities, and safety thresholds are unchanged.
 ### Known limitation
 
 If a cover first reports an outdated position after a restart or reload and
-corrects it later without reporting a movement, SmartShading cannot tell
-this from a movement by hand and may set a manual override. Automatic commands for
-that window then pause until the override ends; safety protection keeps priority.
-To end it at once, call `smartshading.clear_manual_override` for the
-window's "Override active" entity.
+corrects it later, SmartShading cannot tell this from a movement by hand and may set
+a manual override. Automatic commands for that window then pause until the override
+ends; safety protection keeps priority. To end it at once, call
+`smartshading.clear_manual_override` for the window's "Override active" entity.
 
 ### Validation
 

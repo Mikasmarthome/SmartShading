@@ -184,7 +184,8 @@ Safety conditions take priority over normal automatic shading decisions:
 - Rain, wind and storm protection do not depend on Home Assistant's `sun.sun` entity. If `sun.sun` is
   unknown or unavailable, safety still acts (the diagnostics then list `safety_active_without_sun`), while
   ordinary shading, schedule and comfort actions are paused. As soon as valid sun data returns,
-  SmartShading starts a fresh evaluation immediately; nothing planned before the outage is replayed.
+  SmartShading starts a fresh evaluation immediately; nothing planned before the outage is replayed. A morning
+  opening that came due during the outage follows then, unless something with priority applies.
 - When a safety state clears, SmartShading does not automatically restore the previous position; it
   calculates a fresh normal decision for the current conditions.
 
@@ -204,9 +205,9 @@ To end an override immediately instead of waiting, call the `smartshading.clear_
 target the window's "Override active" entity (or a whole zone device/area to clear several at once).
 
 **Known limitation:** if a cover first reports an outdated position after a restart or reload and corrects it
-later without reporting a movement, SmartShading cannot tell this from a movement by hand and may set a manual
-override. Automatic commands for that window then pause until the override ends; safety protection keeps
-priority. The service above ends it at once.
+later, SmartShading cannot tell this from a movement by hand and may set a manual override. Automatic commands
+for that window then pause until the override ends; safety protection keeps priority. The service above ends it
+at once.
 
 ## Night and morning behavior
 

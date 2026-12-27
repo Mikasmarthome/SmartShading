@@ -198,7 +198,7 @@ from custom_components.smartshading.models.lifecycle import (  # noqa: E402
 from custom_components.smartshading.models.manual_override import (  # noqa: E402
     OverrideReleaseStrategy,
 )
-from custom_components.smartshading.models.window import WindowConfig  # noqa: E402
+from custom_components.smartshading.models.window import WindowBehaviorMode, WindowConfig  # noqa: E402
 from custom_components.smartshading.models.window_decision_input import (  # noqa: E402
     build_window_decision_input,
 )
@@ -4513,6 +4513,153 @@ class TestManualMoveBeforeTheFirstSunData:
         s.cycle(5)
         self._sun_returns(s)
         assert not s.diag(s.cycle(10)).manual_override_active
+
+
+class TestOwnMoveWhileASiblingCoverFails:
+    """Two covers in one window: one command fails, the other cover carries its command
+    out.  That travel is our own and must not become a manual override, while a real
+    movement by hand is still recognised."""
+
+    @staticmethod
+    def _boot(*, failing: str = "cover.b"):
+        s = _two_cover_zone()
+
+        async def move(domain, service, data, **kw):
+            if data["entity_id"] == failing:
+                raise RuntimeError("no answer")
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call = AsyncMock(side_effect=move)
+        return s
+
+    def _first_command(self, **kw):
+        s = self._boot(**kw)
+        assert not s.diag(s.cycle(0)).manual_override_active
+        assert s.calls_for("cover.a") == [50] and s.calls_for("cover.b") == [50]
+        return s
+
+    @staticmethod
+    def _new_target(s, ha: int):
+        s.coord.shade_position_defaults = ShadePositionDefaults(
+            light_shade_position=ha, normal_shade_position=ha, strong_shade_position=ha)
+
+    @staticmethod
+    def _hold(s):
+        s.coord._presence_uncertain = lambda: True
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=20.0)
+
+    def test_a_new_target_in_normal_operation_is_no_override(self):
+        s = self._first_command()
+        self._new_target(s, 80)
+        assert not s.diag(s.cycle(5)).manual_override_active
+
+    def test_a_hold_right_after_the_command_is_no_override(self):
+        s = self._first_command()
+        self._hold(s)
+        for minute in (5, 10):
+            d = s.diag(s.cycle(minute))
+            assert d.tier_decided_by == "PresenceUncertain:hold"
+            assert not d.manual_override_active
+
+    def test_the_failed_cover_that_stands_still_is_no_override(self):
+        s = self._first_command(failing="cover.a")
+        self._new_target(s, 80)
+        assert not s.diag(s.cycle(5)).manual_override_active
+
+    def test_a_safety_command_with_a_failing_sibling_is_no_override_afterwards(self):
+        s = self._boot()
+        for cover in ("cover.a", "cover.b"):
+            s.set_cover_position(50, cover=cover)
+        self._new_target(s, 50)
+        s.cycle(0)
+        s.set_wind(30)
+        s.cycle(5)
+        assert s.calls_for("cover.a") == [0]
+        s.set_wind(0)
+        for minute in range(10, 100, 5):
+            assert not s.diag(s.cycle(minute)).manual_override_active
+        assert s.calls_for("cover.a")[-1] == 50                 # normal operation resumed
+
+    @pytest.mark.parametrize("during", ["new_target", "hold"])
+    def test_a_move_by_hand_is_still_recognised(self, during):
+        s = self._first_command()
+        s.set_cover_position(20, cover="cover.a")
+        if during == "hold":
+            self._hold(s)
+        else:
+            self._new_target(s, 80)
+        assert s.diag(s.cycle(5)).manual_override_active
+        sent = len(s.calls_for("cover.a"))
+        s.cycle(10)
+        assert len(s.calls_for("cover.a")) == sent
+
+
+class TestMorningTransitionWithoutSunData:
+    """The change from night to morning happens once.  When sun data is missing in that
+    very cycle, the configured morning position must follow once the sun is back."""
+
+    def _boot(self, monkeypatch, *, sun_at_start: bool = True, morning_enabled: bool = True,
+              mode: WindowBehaviorMode | None = None):
+        s = _Scenario(ROLLER, cover_position=0)
+        s.coord._lifecycle_config = replace(
+            s.coord._lifecycle_config, morning_position=70, morning_enabled=morning_enabled)
+        if mode is not None:
+            s.coord.windows["w1"] = replace(s.coord.windows["w1"], behavior_mode=mode)
+        s.coord._current_states["w1"] = ShadingState.NIGHT_CLOSED
+        self.lifecycle = LifecycleState.NIGHT
+        monkeypatch.setattr(s.coord.lifecycle_engine, "get_lifecycle_state",
+                            lambda *a, **k: self.lifecycle)
+        if not sun_at_start:
+            s.hass.states.set("sun.sun", "unavailable")
+        s.cycle(0)
+        s.hass.states.set("sun.sun", "unavailable")
+        self.lifecycle = LifecycleState.MORNING
+        s.cycle(5)
+        self.lifecycle = LifecycleState.DAY
+        s.cycle(10)
+        assert s.position_calls == []
+        return s
+
+    @staticmethod
+    def _sun_returns(s, *, azimuth: float = 10.0):            # 10 deg: not at the window
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=azimuth, elevation=20.0)
+
+    @pytest.mark.parametrize("sun_at_start", [True, False])
+    def test_the_morning_position_follows_when_the_sun_is_back(self, monkeypatch, sun_at_start):
+        s = self._boot(monkeypatch, sun_at_start=sun_at_start)
+        self._sun_returns(s)
+        assert s.diag(s.cycle(15)).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == [70]
+
+    def test_a_protection_that_applies_by_then_wins(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._sun_returns(s, azimuth=180.0)
+        assert s.diag(s.cycle(15)).tier_decided_by == "GlareEvaluator"
+        assert len(s.position_calls) == 1 and s.position_calls[0] < 70
+
+    def test_a_cover_moved_by_hand_meanwhile_is_respected(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        s.set_cover_position(30)
+        self._sun_returns(s)
+        for minute in (15, 20):
+            assert s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == []
+
+    def test_it_is_not_made_up_for_on_another_day(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        self._sun_returns(s)
+        assert s.diag(s.cycle(24 * 60)).tier_decided_by != "MorningEvaluator"
+
+    @pytest.mark.parametrize("kw", [
+        {"morning_enabled": False},
+        {"mode": WindowBehaviorMode.ABSENCE_ONLY},
+        {"mode": WindowBehaviorMode.DISABLED_AUTOMATIC},
+    ], ids=["morning_off", "absence_only", "automatic_off"])
+    def test_a_window_without_a_morning_opening_gets_none(self, monkeypatch, kw):
+        s = self._boot(monkeypatch, **kw)
+        self._sun_returns(s)
+        assert s.diag(s.cycle(15)).tier_decided_by != "MorningEvaluator"
+        assert 70 not in s.position_calls
 
 
 class TestA6ReloadLifecycle:

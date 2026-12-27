@@ -1587,12 +1587,12 @@ def _history_factor(byte_cap: int, zone_count: int) -> float:
     return max(0.1, min(1.0, 2.0 * per_zone / MAX_SUPPORT_EXPORT_BYTES))
 
 
-def _no_zone_support_export(now, integration_version) -> dict:
+def _no_zone_support_export(now, integration_version, export_scope="system_all_zones") -> dict:
     return {
         "support_export_schema_version": SUPPORT_EXPORT_SCHEMA_VERSION,
         "generated_at_utc": _iso_s(now),
         "integration_version": integration_version,
-        "export_scope": "system_all_zones",
+        "export_scope": export_scope,
         "overall_status": "no_active_zone",
         "system": {"zone_count": 0, "total_window_count": 0, "total_cover_count": 0},
         "zones": [],
@@ -1624,7 +1624,8 @@ def _selected_refs(selected_entry_id, coords, zones) -> dict:
 def iter_support_export_all_zones(coordinators, *, now=None, integration_version="unknown",
                                   byte_cap: int | None = MAX_SUPPORT_EXPORT_BYTES,
                                   history_factor: float | None = None,
-                                  selected_entry_id: str | None = None):
+                                  selected_entry_id: str | None = None,
+                                  export_scope: str = "system_all_zones"):
     """Generator form of :func:`build_support_export_all_zones`.
 
     Yields once after every zone so an asynchronous caller can hand control back
@@ -1636,11 +1637,13 @@ def iter_support_export_all_zones(coordinators, *, now=None, integration_version
     ``selected_entry_id`` (the config entry whose diagnostics are downloaded) adds
     ``selected_entry_ref`` / ``selected_zone_ref`` at the top level so the selected
     zone can be found among ``zones``; without it the export is unchanged.
+    ``export_scope`` names what the caller passes in: the diagnostics download
+    hands over the coordinator of one zone and states ``entry_zone``.
     """
     now = now or datetime.now(timezone.utc)
     coords = [c for c in (coordinators or []) if c is not None]
     if not coords:
-        empty = _no_zone_support_export(now, integration_version)
+        empty = _no_zone_support_export(now, integration_version, export_scope)
         if selected_entry_id is not None:
             empty.update(_selected_refs(selected_entry_id, [], []))
         return empty
@@ -1682,7 +1685,7 @@ def iter_support_export_all_zones(coordinators, *, now=None, integration_version
         "home_timezone": _first_zone.get("home_timezone"),
         "timezone_source": _first_zone.get("timezone_source"),
         "integration_version": integration_version,
-        "export_scope": "system_all_zones",
+        "export_scope": export_scope,
         "overall_status": ("degraded" if degraded else "ok"),
         "pseudonymization": pseudonymization_metadata(stability_scope="per_zone_config_entry"),
         "system": {
@@ -1748,6 +1751,7 @@ def finalize_support_all_zones(contract: dict, report, *, now=None,
                                budget_scope: str | None = None) -> dict:
     """Write truthful truncation metadata, refresh derived sections, sanitise."""
     zones = contract.get("zones") or []
+    export_scope = contract.get("export_scope", "system_all_zones")
     reps = list(getattr(report, "groups", None) or [None] * len(zones))
     for z, rep in zip(zones, reps):
         if isinstance(z, dict) and rep is not None:
@@ -1782,7 +1786,7 @@ def finalize_support_all_zones(contract: dict, report, *, now=None,
                              max_depth=MAX_SUPPORT_NESTED_DEPTH)
     if not is_json_safe(contract):
         return {"support_export_schema_version": SUPPORT_EXPORT_SCHEMA_VERSION,
-                "generated_at_utc": _iso_s(now), "export_scope": "system_all_zones",
+                "generated_at_utc": _iso_s(now), "export_scope": export_scope,
                 "section_errors": {"json_safety": {"count": 1, "reason_codes": ["json_unsafe"]}}}
     return contract
 

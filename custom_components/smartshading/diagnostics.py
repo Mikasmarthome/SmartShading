@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
+from .const import CONF_ENTRY_TYPE, ENTRY_TYPE_ZONE
 
 if TYPE_CHECKING:
     from .coordinator import SmartShadingRuntimeData
@@ -246,72 +246,55 @@ async def _drain(gen):
         gen.close()
 
 
-def _active_zone_coordinators(hass: HomeAssistant) -> list:
-    """Return the live coordinators of ALL active SmartShading zone entries.
+def _entry_coordinators(entry: ConfigEntry) -> list:
+    """The live coordinator of the downloaded zone entry, as a list of at most one.
 
-    The Support/Research sections aggregate every zone (a real install has many
-    zones/windows), never just the first.  Skips the legacy System entry and any
-    zone entry without a live coordinator.
+    Empty for a disabled or unloaded zone and for a legacy System entry: such a
+    download says so instead of being filled with the data of other zones.
     """
-    coords: list = []
-    for entry in hass.config_entries.async_entries(DOMAIN):
-        if entry.data.get(CONF_ENTRY_TYPE, ENTRY_TYPE_ZONE) != ENTRY_TYPE_ZONE:
-            continue
-        coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
-        if coordinator is not None:
-            coords.append(coordinator)
-    return coords
+    if (getattr(entry, "data", None) or {}).get(CONF_ENTRY_TYPE, ENTRY_TYPE_ZONE) != ENTRY_TYPE_ZONE:
+        return []
+    coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    return [] if coordinator is None else [coordinator]
 
 
-async def _build_support_and_research_sections(
-    hass: HomeAssistant, selected_entry_id: str | None = None
-) -> dict:
-    """Aggregate the Support/Research Export payloads for the official HA
-    diagnostics download — the only place they are exposed.  They used to be
-    written to an unauthenticated public file by /config/www export buttons, later
-    pointed at this download by buttons of the legacy System entry; both are gone.
-    Reuses the existing, already privacy-safe builders
-    (no entity IDs, no room/window names, no device IDs — see
-    build_support_export_all_zones's and build_research_export_all_zones's own
-    docstrings); this is additive aggregation for the standard HA diagnostics
-    download, never a second export mechanism.
+async def _build_support_and_research_sections(hass: HomeAssistant, entry: ConfigEntry) -> dict:
+    """Build the Support/Research Export payloads of ``entry``'s own zone for the
+    official HA diagnostics download, the only place they are exposed.  Reuses the
+    existing, already privacy-safe builders (no entity IDs, no room/window names, no
+    device IDs); a download never contains data of another zone.
 
     Both payloads share one hard byte budget (see engines/embedded_exports.py):
-    the fixed overviews are kept, the history lists are trimmed fairly across
-    the zones with the newest records preferred.  The work is cooperative — it
-    yields to the event loop between zones — so a large installation cannot
-    block Home Assistant.
+    the fixed overviews are kept, the history lists are trimmed with the newest
+    records preferred.  The work is cooperative: it yields to the event loop
+    between the stages, so a large history cannot block Home Assistant.
 
-    integration_version() reads manifest.json from disk — run in the
-    executor so this genuinely async HA hook never blocks the event loop
-    on synchronous file I/O.
+    integration_version() reads manifest.json from disk, so it runs in the
+    executor and never blocks the event loop on synchronous file I/O.
 
-    ``selected_entry_id`` is the config entry whose diagnostics are downloaded; both
-    exports then state ``selected_entry_ref`` / ``selected_zone_ref`` (pseudonymized,
-    ``None`` for the System entry) so the selected zone is identifiable among all
-    zones.  The exports still cover every zone.
+    Both exports state ``selected_entry_ref`` / ``selected_zone_ref``, the
+    pseudonymized references of the zone (``None`` without a live zone).
 
     Never raises: any failure degrades to a section_error, exactly like
     every other section in this module.
     """
     try:
         from .const import integration_version
-        from .engines.embedded_exports import fit_embedded_exports, support_history_factor
+        from .engines.embedded_exports import SUPPORT_HISTORY_FACTOR, fit_embedded_exports
         from .engines.research_export_v3 import iter_research_export_all_zones
         from .engines.support_export import iter_support_export_all_zones
 
         now = datetime.now(timezone.utc)
-        coordinators = _active_zone_coordinators(hass)
+        coordinators = _entry_coordinators(entry)
         version = await hass.async_add_executor_job(integration_version)
+        common = {
+            "now": now, "integration_version": version, "byte_cap": None,
+            "selected_entry_id": getattr(entry, "entry_id", None),
+            "export_scope": "entry_zone",
+        }
         support = await _drain(iter_support_export_all_zones(
-            coordinators, now=now, integration_version=version, byte_cap=None,
-            history_factor=support_history_factor(len(coordinators)),
-            selected_entry_id=selected_entry_id,
-        ))
-        research = await _drain(iter_research_export_all_zones(
-            coordinators, now=now, integration_version=version, byte_cap=None,
-            selected_entry_id=selected_entry_id,
-        ))
+            coordinators, history_factor=SUPPORT_HISTORY_FACTOR, **common))
+        research = await _drain(iter_research_export_all_zones(coordinators, **common))
         await asyncio.sleep(0)
         support, research, _reports = fit_embedded_exports(support, research, now=now)
         return {"support_export": support, "research_export": research}
@@ -332,11 +315,8 @@ async def async_get_config_entry_diagnostics(
     validation/health) plus the existing forecast section.  Read-only; counts and
     status only; no raw ids, no exact historical timestamps.
 
-    Also includes the aggregated Support/Research Export sections (previously
-    only reachable by pressing a button that wrote an unauthenticated file to
-    /config/www — see _build_support_and_research_sections's own docstring),
-    on every entry (system or zone) so the data is available regardless of
-    which SmartShading entry's diagnostics a user downloads."""
+    Also includes the Support/Research Export sections of this entry's own zone
+    (see _build_support_and_research_sections)."""
     runtime_data = getattr(entry, "runtime_data", None)
     try:
         from .const import integration_version
@@ -346,7 +326,5 @@ async def async_get_config_entry_diagnostics(
     return {
         **_build_consolidated(runtime_data, version),
         "forecast_learning": build_forecast_diagnostics(runtime_data),
-        **await _build_support_and_research_sections(
-            hass, getattr(entry, "entry_id", None)
-        ),
+        **await _build_support_and_research_sections(hass, entry),
     }

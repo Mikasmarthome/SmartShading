@@ -1,8 +1,8 @@
-"""The official diagnostics download names the selected zone (real Home Assistant).
+"""The official diagnostics download contains the selected zone only (real Home Assistant).
 
 Real config entries, coordinators and the real ``async_get_config_entry_diagnostics``
-hook: the exports always cover every zone, and ``selected_entry_ref`` /
-``selected_zone_ref`` identify the zone of the downloaded entry inside them.
+hook: both exports cover the zone of the downloaded entry and no other zone, and
+``selected_entry_ref`` / ``selected_zone_ref`` name it.
 """
 from __future__ import annotations
 
@@ -61,12 +61,6 @@ def _zone_system_block(payload: dict, index: int) -> dict:
     return payload["support_export"]["zones"][index]["system"]
 
 
-def _index_of_ref(payload: dict, zone_ref: str) -> int:
-    refs = [z["system"]["zone_ref"] for z in payload["support_export"]["zones"]]
-    assert refs.count(zone_ref) == 1
-    return refs.index(zone_ref)
-
-
 class TestSingleZone:
     async def test_the_only_zone_is_named_in_both_exports(self, hass) -> None:
         entry = _zone(_IDS[0])
@@ -81,43 +75,44 @@ class TestSingleZone:
 
 
 class TestSeveralZones:
-    async def test_every_downloaded_entry_selects_its_own_zone(self, hass) -> None:
+    async def test_every_download_contains_its_own_zone_only(self, hass) -> None:
         entries = [_zone(i) for i in _IDS]
         await _start(hass, *entries)
         selected = {}
         for entry in entries:
             payload = await async_get_config_entry_diagnostics(hass, entry)
             support, research = payload["support_export"], payload["research_export"]
-            assert len(support["zones"]) == 3 and len(research["per_zone"]) == 3
-            assert support["export_scope"] == research["export_scope"] == "system_all_zones"
-            index = _index_of_ref(payload, support["selected_zone_ref"])
-            assert support["selected_entry_ref"] == _zone_system_block(payload, index)["entry_ref"]
-            # the research block of the same zone carries the research export's own references
-            r_index = [b["zone_ref"] for b in research["per_zone"]].index(research["selected_zone_ref"])
-            assert research["selected_entry_ref"] == research["per_zone"][r_index]["entry_ref"]
-            assert r_index == index
+            assert len(support["zones"]) == 1 and len(research["per_zone"]) == 1
+            assert support["export_scope"] == research["export_scope"] == "entry_zone"
+            assert support["system"]["total_window_count"] == research["system"]["window_count"] == 1
+            assert support["selected_zone_ref"] == _zone_system_block(payload, 0)["zone_ref"]
+            assert support["selected_entry_ref"] == _zone_system_block(payload, 0)["entry_ref"]
+            assert research["selected_zone_ref"] == research["per_zone"][0]["zone_ref"]
+            assert research["selected_entry_ref"] == research["per_zone"][0]["entry_ref"]
             selected[entry.entry_id] = support["selected_zone_ref"]
         assert len(set(selected.values())) == 3
 
-    async def test_the_selected_zone_is_the_one_of_the_downloaded_entry(self, hass) -> None:
+    async def test_no_other_zone_is_referenced_anywhere_in_the_download(self, hass) -> None:
         entries = [_zone(i) for i in _IDS]
         await _start(hass, *entries)
         payloads = {e.entry_id: await async_get_config_entry_diagnostics(hass, e) for e in entries}
-        # the same zone has the same pseudonym whichever entry is downloaded
         for entry in entries:
-            own = payloads[entry.entry_id]["support_export"]["selected_zone_ref"]
-            for other in entries:
-                refs = [z["system"]["zone_ref"] for z in payloads[other.entry_id]["support_export"]["zones"]]
-                assert own in refs
+            for part in ("support_export", "research_export"):
+                own = {payloads[entry.entry_id][part][k] for k in ("selected_entry_ref", "selected_zone_ref")}
+                assert None not in own
+                for other in entries:
+                    text = json.dumps(payloads[other.entry_id], default=str)
+                    assert all((ref in text) is (other is entry) for ref in own)
 
-    async def test_the_system_entry_selects_no_zone_and_the_download_still_covers_all(self, hass) -> None:
+    async def test_the_system_entry_contains_no_zone_data(self, hass) -> None:
         zones = [_zone(i) for i in _IDS]
         system = _system()
         await _start(hass, system, *zones)
         payload = await async_get_config_entry_diagnostics(hass, system)
         assert payload["support_export"]["selected_zone_ref"] is None
         assert payload["research_export"]["selected_zone_ref"] is None
-        assert len(payload["support_export"]["zones"]) == 3
+        assert payload["support_export"]["zones"] == []
+        assert payload["research_export"]["research_records"] == []
 
 
 class TestDeterminismAndPrivacy:

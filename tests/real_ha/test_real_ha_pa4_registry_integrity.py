@@ -428,8 +428,11 @@ class TestDiagnostics:
             diag = await async_get_config_entry_diagnostics(hass, entry)
             self._json(diag)                                       # serializable for the HA download
             assert diag["support_export"] and diag["research_export"] and "forecast_learning" in diag, entry.entry_id
-            assert not diag["support_export"].get("section_errors")
-            assert not diag["research_export"].get("section_errors")
+            for part in ("support_export", "research_export"):
+                if entry in (a, b):
+                    assert not diag[part].get("section_errors")
+                else:      # not running: stated as such, never filled with another zone's data
+                    assert diag[part]["overall_status"] == "no_active_zone"
         loaded = await async_get_config_entry_diagnostics(hass, a)
         idle = await async_get_config_entry_diagnostics(hass, disabled)
         assert loaded.get("section_errors", {}).get("no_coordinator") is None
@@ -437,11 +440,12 @@ class TestDiagnostics:
         assert idle["section_errors"] == {"no_coordinator": 1}
         assert idle["forecast_learning"]["store_available"] is False
 
-    async def test_the_aggregate_covers_the_active_zones_only(self, hass) -> None:
+    async def test_a_download_uses_the_coordinator_of_its_own_active_zone_only(self, hass) -> None:
         a, b, disabled, unloaded = await self._setup_mixed(hass)
         from custom_components.smartshading import diagnostics as diag_module
-        coords = diag_module._active_zone_coordinators(hass)
-        assert sorted(c.config_entry.entry_id for c in coords) == ["a", "b"]
+        used = {e.entry_id: [c.config_entry.entry_id for c in diag_module._entry_coordinators(e)]
+                for e in (a, b, disabled, unloaded)}
+        assert used == {"a": ["a"], "b": ["b"], "off": [], "idle": []}
 
     async def test_the_payload_after_the_retirement_matches_the_payload_with_the_system_entry(self, hass) -> None:
         a, b = _independent("a"), _independent("b")

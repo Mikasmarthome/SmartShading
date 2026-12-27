@@ -1,11 +1,10 @@
 """Support + research export as embedded in the official HA diagnostics download.
 
 The support export and the research export are not separate user exports; they
-are parts of the one Home Assistant diagnostics download.  Both used to carry
-their own multi-megabyte cap, per zone, so a download with several zones could
-reach tens of megabytes and the cap loops blocked the event loop for minutes.
+are parts of the Home Assistant diagnostics download of one zone and contain that
+zone only.
 
-Here both payloads share ONE hard budget
+Both payloads share ONE hard budget
 (:data:`~.export_budget.EMBEDDED_EXPORT_BUDGET_BYTES`).  The fixed parts of both
 (overviews, current state, error counters, learning status, metadata) are always
 kept; only the history lists compete for what is left.  The split between the
@@ -34,7 +33,6 @@ from ..engines.research_export_v3 import (
     research_history_groups,
 )
 from .support_export import (
-    _history_factor,
     finalize_support_all_zones,
     support_history_groups,
     support_meta_reserve,
@@ -43,9 +41,9 @@ from .support_export import (
 BUDGET_SCOPE = "embedded_support_and_research"
 
 
-def support_history_factor(zone_count: int) -> float:
-    """Per-zone record-cap scale of the support export for the shared budget."""
-    return _history_factor(EMBEDDED_EXPORT_BUDGET_BYTES, zone_count)
+# Record-cap scale of the support export in the download.  More candidates than this
+# cannot fit the budget anyway; extra compact records would only displace full ones.
+SUPPORT_HISTORY_FACTOR: float = 0.25
 
 
 def fit_embedded_exports(support: dict, research: dict, *,

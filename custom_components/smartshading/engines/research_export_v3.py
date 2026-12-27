@@ -428,12 +428,12 @@ def _record_sort_key(r):
     return (r.get("decision_timestamp_utc") or "", r.get("decision_ref") or "")
 
 
-def _no_zone_research_export(now, integration_version) -> dict:
+def _no_zone_research_export(now, integration_version, export_scope="system_all_zones") -> dict:
     return {
         "research_export_schema_version": RESEARCH_EXPORT_SCHEMA_VERSION,
         "generated_at_utc": _iso_s(now),
         "integration_version": integration_version,
-        "export_scope": "system_all_zones",
+        "export_scope": export_scope,
         "overall_status": "no_active_zone",
         "system": {"zone_count": 0, "window_count": 0},
         "research_records": [],
@@ -446,7 +446,8 @@ def _no_zone_research_export(now, integration_version) -> dict:
 
 def iter_research_export_all_zones(coordinators, *, now=None, integration_version="unknown",
                                    byte_cap: int | None = MAX_RESEARCH_EXPORT_BYTES,
-                                   selected_entry_id: str | None = None):
+                                   selected_entry_id: str | None = None,
+                                   export_scope: str = "system_all_zones"):
     """Generator form of :func:`build_research_export_all_zones`.
 
     Yields after every zone so an asynchronous caller can hand control back to the
@@ -458,12 +459,14 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
     ``selected_entry_id`` (the config entry whose diagnostics are downloaded) adds
     ``selected_entry_ref`` / ``selected_zone_ref`` at the top level, taken from the
     matching ``per_zone`` block; without it the export is unchanged.
+    ``export_scope`` names what the caller passes in: the diagnostics download
+    hands over the coordinator of one zone and states ``entry_zone``.
     """
     now = now or datetime.now(timezone.utc)
     coords = [c for c in (coordinators or []) if c is not None]
     errors: dict = {}
     if not coords:
-        empty = _no_zone_research_export(now, integration_version)
+        empty = _no_zone_research_export(now, integration_version, export_scope)
         if selected_entry_id is not None:
             empty.update({"selected_entry_ref": None, "selected_zone_ref": None})
         return empty
@@ -522,7 +525,7 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
         "research_export_schema_version": RESEARCH_EXPORT_SCHEMA_VERSION,
         "generated_at_utc": _iso_s(now),
         "integration_version": integration_version,
-        "export_scope": "system_all_zones",
+        "export_scope": export_scope,
         "overall_status": ("degraded" if errors else "ok"),
         # T21 Phase D4: was the vague/undocumented "export" — this export
         # shares ONE Pseudonymizer instance (seeded by the FIRST zone's
@@ -531,7 +534,8 @@ def iter_research_export_all_zones(coordinators, *, now=None, integration_versio
         # Pseudonymizer, "per_zone_config_entry"). Different, genuine
         # semantics — not consolidated, just named honestly.
         "pseudonymization": pseudonymization_metadata(
-            stability_scope="shared_seed_all_zones"),
+            stability_scope=("shared_seed_all_zones" if export_scope == "system_all_zones"
+                             else "config_entry")),
         "system": {
             "zone_count": len(coords),
             "window_count": total_windows,
@@ -657,6 +661,7 @@ def finalize_research_all_zones(contract: dict, report, *, now=None,
                                 budget_scope: str | None = None) -> dict:
     """Write truthful truncation metadata, refresh derived sections, sanitise."""
     now = now or datetime.now(timezone.utc)
+    export_scope = contract.get("export_scope", "system_all_zones")
     secs = {}
     for g in getattr(report, "groups", None) or []:
         for name, v in g.sections.items():
@@ -686,7 +691,7 @@ def finalize_research_all_zones(contract: dict, report, *, now=None,
                              max_depth=MAX_NESTED_DEPTH)
     if not is_json_safe(contract):
         return {"research_export_schema_version": RESEARCH_EXPORT_SCHEMA_VERSION,
-                "generated_at_utc": _iso_s(now), "export_scope": "system_all_zones",
+                "generated_at_utc": _iso_s(now), "export_scope": export_scope,
                 "section_errors": {"json_safety": {"count": 1, "reason_codes": ["json_unsafe"]}}}
     return contract
 

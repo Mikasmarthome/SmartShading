@@ -309,11 +309,12 @@ SmartShading's Support and Research data is part of the standard Home Assistant 
 open **Settings → Devices & Services → SmartShading**, open the menu (⋮) of a zone entry and choose
 **Download diagnostics**. The download is authenticated by Home Assistant itself, like any other
 integration's diagnostics — SmartShading never uploads it anywhere. (Older versions had export buttons on a
-System device; they are gone, the data is unchanged.)
+System device; they are gone.)
 
-The diagnostics download contains two sections, the Support and the Research export. Both name the
-zone whose entry you downloaded (`selected_zone_ref`) among all zones, and the Support section lists the
-latest decision of every window of a zone (`current_window_decisions`):
+The diagnostics download contains two sections, the Support and the Research export. Both cover only the
+zone whose entry you downloaded; for a problem that affects several zones, download the diagnostics of each
+of them. The Support section lists the latest decision of every window of the zone
+(`current_window_decisions`):
 
 - **Support** — a focused snapshot intended to help with troubleshooting. Reflects recent activity.
 - **Research** — a more detailed, anonymized technical view of learning and decision relationships,
@@ -351,7 +352,8 @@ is always explained rather than appearing as an unknown code.
 
 SmartShading keeps a persistent, bounded learning decision history. Retention is age-based up to 365 days and
 is additionally bounded by per-window caps, so the history is designed to support seasonal learning that
-grows with real runtime. Because a hard per-window cap also applies, the export history metadata shows whether
+grows with real runtime. The Support and Research data of one download together stay below about 300 KB
+(compact JSON), newest records first. Because these caps apply, the export history metadata shows whether
 records were truncated or capped rather than implying that a full 365 days is always exported in full.
 
 ## Privacy

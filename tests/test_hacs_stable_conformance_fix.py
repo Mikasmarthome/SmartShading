@@ -96,7 +96,7 @@ class TestSupportResearchExportButtonsAreGone:
             for forbidden in ("_write_export_file", "_export_filename", "_research_export_filename"):
                 assert forbidden not in source, f"{forbidden!r} in {path.name}"
 
-    def test_diagnostics_aggregates_only_live_zone_coordinators(self) -> None:
+    def test_diagnostics_use_only_the_live_coordinator_of_the_downloaded_zone(self) -> None:
         from types import SimpleNamespace
 
         from custom_components.smartshading import diagnostics as diagnostics_mod
@@ -107,9 +107,9 @@ class TestSupportResearchExportButtonsAreGone:
             data={"entry_type": "system"},
             runtime_data=SimpleNamespace(coordinator="never-used"))
         idle = SimpleNamespace(data={}, runtime_data=None)
-        hass = SimpleNamespace(config_entries=SimpleNamespace(
-            async_entries=lambda domain: [zone, legacy, idle]))
-        assert diagnostics_mod._active_zone_coordinators(hass) == ["zone-coordinator"]
+        assert diagnostics_mod._entry_coordinators(zone) == ["zone-coordinator"]
+        assert diagnostics_mod._entry_coordinators(legacy) == []
+        assert diagnostics_mod._entry_coordinators(idle) == []
 
 
 class TestDiagnosticsIncludesSupportAndResearchExport:
@@ -136,7 +136,7 @@ class TestDiagnosticsIncludesSupportAndResearchExport:
         from custom_components.smartshading import diagnostics as diagnostics_mod
 
         result = asyncio.run(
-            diagnostics_mod._build_support_and_research_sections(_FakeHass())
+            diagnostics_mod._build_support_and_research_sections(_FakeHass(), object())
         )
 
         assert "support_export" in result
@@ -161,7 +161,7 @@ class TestDiagnosticsIncludesSupportAndResearchExport:
         from custom_components.smartshading import diagnostics as diagnostics_mod
 
         result = asyncio.run(
-            diagnostics_mod._build_support_and_research_sections(_FakeHass())
+            diagnostics_mod._build_support_and_research_sections(_FakeHass(), object())
         )
         assert result["support_export"]["overall_status"] == "no_active_zone"
         assert result["research_export"]["overall_status"] == "no_active_zone"

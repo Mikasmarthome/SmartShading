@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with eight fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with nine fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -45,6 +45,15 @@ features, settings or entities, and safety thresholds are unchanged.
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer
   every evaluated window.
+- **Diagnostics: the download of a zone contains only that zone.** Every download
+  carried the Support and Research data of all zones, so the downloads of an
+  installation with several zones repeated the same data. A download now holds the
+  selected zone only, and its Support and Research data together stay below about
+  300 KB (compact JSON) instead of 2 MB. In installations with only a few zones the
+  exported history of a zone can therefore be shorter than before; the truncation
+  data in the download states what was left out. To report a problem that affects
+  several zones, download the diagnostics of each of them. The stored learning
+  history is unchanged.
 
 ### Known limitation
 

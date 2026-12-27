@@ -1,7 +1,7 @@
 """Official HA diagnostics download: embedded support + research export.
 
-Both exports are parts of the one Home Assistant diagnostics download.  They share
-a single hard byte budget, keep their fixed overviews, trim the history lists
+Both exports are parts of the Home Assistant diagnostics download of one zone and
+contain that zone only.  They share a single hard byte budget, keep their fixed overviews, trim the history lists
 fairly across zones (newest first), report truthful truncation metadata, never
 repeat the same decision history twice, stay privacy-safe and JSON-safe, never
 touch the learning store, and hand control back to the event loop between zones.
@@ -34,9 +34,11 @@ from custom_components.smartshading.engines.research_export_v3 import (
     privacy_scan as research_privacy_scan,
 )
 from custom_components.smartshading.engines.support_export import (
+    _history_factor,
     build_support_export_all_zones,
     iter_support_export_all_zones,
     privacy_scan as support_privacy_scan,
+    zone_history_slots,
 )
 from custom_components.smartshading.models.decision_provenance import (
     LearningDecisionRecord,
@@ -45,6 +47,8 @@ from custom_components.smartshading.models.decision_provenance import (
 
 _NOW = datetime(2026, 6, 15, 14, 0, 0, tzinfo=timezone.utc)
 _WINDOWS_PER_ZONE = 3
+# The engine can also fit several zones into one budget; those tests use this one.
+_SHARED_BUDGET = 2_000_000
 
 
 # ---------------------------------------------------------------------------
@@ -143,15 +147,14 @@ def _drain(gen):
 def _assemble(coords):
     support = _drain(iter_support_export_all_zones(
         coords, now=_NOW, integration_version="t", byte_cap=None,
-        history_factor=ee.support_history_factor(len(coords))))
+        history_factor=_history_factor(_SHARED_BUDGET, len(coords))))
     research = _drain(iter_research_export_all_zones(coords, now=_NOW, integration_version="t",
                                                      byte_cap=None))
     return support, research
 
 
 def _fit(coords):
-    support, research = _assemble(coords)
-    return ee.fit_embedded_exports(support, research, now=_NOW)
+    return _fit_budget(coords, _SHARED_BUDGET)
 
 
 def _fit_budget(coords, budget):
@@ -180,7 +183,7 @@ class TestSharedBudget:
     def test_support_and_research_together_stay_within_the_budget(self):
         support, research, reports = _fit(_heavy(4))
         total = json_size(support) + json_size(research)
-        assert total <= EMBEDDED_EXPORT_BUDGET_BYTES
+        assert total <= _SHARED_BUDGET
         assert support["truncation"]["applied"] and research["truncation"]["applied"]
         assert support["truncation"]["cap_met"] and research["truncation"]["cap_met"]
         assert support["truncation"]["budget_scope"] == ee.BUDGET_SCOPE
@@ -190,7 +193,7 @@ class TestSharedBudget:
         big = _fit(_heavy(6))
         t_small = json_size(small[0]) + json_size(small[1])
         t_big = json_size(big[0]) + json_size(big[1])
-        assert t_small <= EMBEDDED_EXPORT_BUDGET_BYTES and t_big <= EMBEDDED_EXPORT_BUDGET_BYTES
+        assert t_small <= _SHARED_BUDGET and t_big <= _SHARED_BUDGET
 
     def test_standalone_all_zones_builders_cap_the_aggregate_including_the_zones(self):
         coords = _heavy(6)
@@ -213,7 +216,7 @@ class TestSharedBudget:
         coords = _heavy(5)
         untrimmed, _research = _assemble(coords)
         keys_before = [set(z) for z in untrimmed["zones"]]
-        support, research, _ = ee.fit_embedded_exports(*_assemble(coords), now=_NOW)
+        support, research, _ = ee.fit_embedded_exports(*_assemble(coords), budget=_SHARED_BUDGET, now=_NOW)
         for z, before in zip(support["zones"], keys_before):
             for key in ("system", "configuration", "health", "current_snapshot", "inputs",
                         "position_learning", "storage", "section_errors",
@@ -246,7 +249,7 @@ class TestFairSelection:
         raw_support, raw_research = _assemble(coords)
         before = [[r["decision_timestamp_utc"] for r in z["recent_decisions"]] for z in raw_support["zones"]]
         before_research = sorted(r["decision_timestamp_utc"] for r in raw_research["research_records"])
-        support, research, _ = ee.fit_embedded_exports(raw_support, raw_research, now=_NOW)
+        support, research, _ = ee.fit_embedded_exports(raw_support, raw_research, budget=_SHARED_BUDGET, now=_NOW)
         for z, ts in zip(support["zones"], before):
             kept = [r["decision_timestamp_utc"] for r in z["recent_decisions"]]
             assert 0 < len(kept) < len(ts)
@@ -298,7 +301,7 @@ class TestTruthfulMetadata:
         raw_support, raw_research = _assemble(coords)
         original = json_size(raw_support)
         counts = [len(z["recent_decisions"]) for z in raw_support["zones"]]
-        support, _, _ = ee.fit_embedded_exports(raw_support, raw_research, now=_NOW)
+        support, _, _ = ee.fit_embedded_exports(raw_support, raw_research, budget=_SHARED_BUDGET, now=_NOW)
         t = support["truncation"]
         assert t["original_bytes"] == original
         assert t["final_bytes"] == json_size(_without_blocks(support))
@@ -320,7 +323,7 @@ class TestTruthfulMetadata:
         raw_support, raw_research = _assemble(coords)
         original = json_size(raw_research)
         before = len(raw_research["research_records"])
-        _, research, _ = ee.fit_embedded_exports(raw_support, raw_research, now=_NOW)
+        _, research, _ = ee.fit_embedded_exports(raw_support, raw_research, budget=_SHARED_BUDGET, now=_NOW)
         kept = len(research["research_records"])
         t = research["truncation"]
         assert t["original_bytes"] == original and t["applied"] is True
@@ -342,7 +345,7 @@ class TestTruthfulMetadata:
 
     def test_total_including_the_truncation_records_is_within_the_budget(self):
         support, research, _ = _fit(_heavy(6))
-        assert json_size(support) + json_size(research) <= EMBEDDED_EXPORT_BUDGET_BYTES
+        assert json_size(support) + json_size(research) <= _SHARED_BUDGET
 
     def test_the_projection_limit_is_accounted_not_silent(self):
         coords = [_Coord(z, ring=20, dispatches=10, learning_per_window=1000) for z in range(2)]
@@ -479,7 +482,7 @@ class TestA6SynchronousSlice:
 
         eb.json_size = counting
         try:
-            _, _, reports = ee.fit_embedded_exports(support, research, now=_NOW)
+            _, _, reports = ee.fit_embedded_exports(support, research, budget=_SHARED_BUDGET, now=_NOW)
         finally:
             eb.json_size = real
         return records, calls["n"], reports
@@ -546,7 +549,7 @@ class TestSafety:
 
     def test_no_zone_stays_honest(self):
         support, research = _assemble([])
-        support, research, _ = ee.fit_embedded_exports(support, research, now=_NOW)
+        support, research, _ = ee.fit_embedded_exports(support, research, budget=_SHARED_BUDGET, now=_NOW)
         assert support["overall_status"] == "no_active_zone"
         assert research["overall_status"] == "no_active_zone"
 
@@ -564,6 +567,17 @@ class _Hass:
         return func(*args)
 
 
+def _entry(coord):
+    return SimpleNamespace(entry_id=getattr(coord.config_entry, "entry_id", None),
+                           runtime_data=SimpleNamespace(coordinator=coord))
+
+
+def _history_counts(support_zone, research_records) -> dict:
+    counts = {slot.name: len(slot.records) for slot in zone_history_slots(support_zone)}
+    counts["research_records"] = len(research_records)
+    return counts
+
+
 def _diagnostics_module():
     sys.modules.pop("custom_components.smartshading.diagnostics", None)
     from custom_components.smartshading import diagnostics as diagnostics_mod
@@ -571,9 +585,41 @@ def _diagnostics_module():
 
 
 class TestDiagnosticsHook:
+    def test_a_zone_keeps_at_least_the_records_of_its_former_share(self):
+        """Eight zones used to share 2 MB; the budget of one zone must not hold less."""
+        coords = _heavy(8)
+        for c in coords:
+            c._research_daily_buckets = {
+                (_NOW - timedelta(days=d)).date().isoformat(): {
+                    k: 100 for k in ("decisions", "dispatched", "adapted", "recommendation_only",
+                                     "command_blocked", "safety", "night", "absence",
+                                     "behavior_hold", "presence_hold")}
+                for d in range(180)}
+        support, research, _ = _fit(coords)
+        diag = _diagnostics_module()
+        for i in (0, 7):
+            ref = research["per_zone"][i]["zone_ref"]
+            former = _history_counts(support["zones"][i], [
+                r for r in research["research_records"] if r["zone_ref"] == ref])
+            result = asyncio.run(diag._build_support_and_research_sections(
+                _Hass(coords), _entry(coords[i])))
+            now = _history_counts(result["support_export"]["zones"][0],
+                                  result["research_export"]["research_records"])
+            assert result["support_export"]["truncation"]["applied"] is True
+            assert {k: v for k, v in former.items() if now.get(k, 0) < v} == {}, (former, now)
+            assert result["research_export"]["long_term_summary"]["bucket_count"] == 180
+
+    def test_the_download_of_one_zone_stays_near_a_quarter_megabyte(self):
+        diag = _diagnostics_module()
+        coords = _heavy(8)
+        result = asyncio.run(diag._build_support_and_research_sections(_Hass(coords), _entry(coords[2])))
+        compact = len(json.dumps(result, separators=(",", ":")).encode())
+        assert 200_000 < compact < 300_000
+
     def test_download_sections_respect_the_shared_budget(self):
         diag = _diagnostics_module()
-        result = asyncio.run(diag._build_support_and_research_sections(_Hass(_heavy(5))))
+        coords = _heavy(5)
+        result = asyncio.run(diag._build_support_and_research_sections(_Hass(coords), _entry(coords[0])))
         total = json_size(result["support_export"]) + json_size(result["research_export"])
         assert total <= EMBEDDED_EXPORT_BUDGET_BYTES
         assert result["support_export"]["truncation"]["applied"] is True
@@ -590,9 +636,9 @@ class TestDiagnosticsHook:
         assert json_size(result) <= EMBEDDED_EXPORT_BUDGET_BYTES + 60_000
         assert len(text) < 6_000_000
 
-    def test_control_returns_to_the_event_loop_between_zones(self):
+    def test_control_returns_to_the_event_loop_between_the_stages(self):
         diag = _diagnostics_module()
-        coords = _heavy(4, ring=40, dispatches=10, learning_per_window=30)
+        coords = _heavy(1, ring=40, dispatches=10, learning_per_window=30)
         ticks = {"n": 0}
 
         async def scenario():
@@ -602,21 +648,22 @@ class TestDiagnosticsHook:
                     await asyncio.sleep(0)
             t = asyncio.ensure_future(ticker())
             try:
-                return await diag._build_support_and_research_sections(_Hass(coords))
+                return await diag._build_support_and_research_sections(_Hass(coords), _entry(coords[0]))
             finally:
                 t.cancel()
 
         result = asyncio.run(scenario())
         assert "support_export" in result
-        # one yield per zone for the support build and one per zone for the research build
-        assert ticks["n"] >= 2 * len(coords)
+        # one yield after the support build, one after the research build, one before the trim
+        assert ticks["n"] >= 3
 
     def test_unload_while_building_leaves_no_task_and_no_error(self):
         diag = _diagnostics_module()
         coords = _heavy(3, ring=60, dispatches=20, learning_per_window=40)
 
         async def scenario():
-            task = asyncio.ensure_future(diag._build_support_and_research_sections(_Hass(coords)))
+            task = asyncio.ensure_future(
+                diag._build_support_and_research_sections(_Hass(coords), _entry(coords[0])))
             await asyncio.sleep(0)                      # let the build reach its first yield
             for c in coords:                            # an unload clears the runtime state
                 c._learning_store = None
@@ -637,7 +684,8 @@ class TestDiagnosticsHook:
         coords = _heavy(3, ring=60, dispatches=20, learning_per_window=40)
 
         async def scenario():
-            task = asyncio.ensure_future(diag._build_support_and_research_sections(_Hass(coords)))
+            task = asyncio.ensure_future(
+                diag._build_support_and_research_sections(_Hass(coords), _entry(coords[0])))
             await asyncio.sleep(0)
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
@@ -655,6 +703,6 @@ class TestDiagnosticsHook:
                 calls.append(func)
                 return func(*args)
 
-        asyncio.run(diag._build_support_and_research_sections(_H([])))
+        asyncio.run(diag._build_support_and_research_sections(_H([]), SimpleNamespace(runtime_data=None)))
         from custom_components.smartshading.const import integration_version
         assert integration_version in calls

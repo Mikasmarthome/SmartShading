@@ -25,9 +25,11 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Sequence
 
-# Official diagnostics download: support + research together (history *and*
-# fixed overviews).  See diagnostics.py for the split between the two.
-EMBEDDED_EXPORT_BUDGET_BYTES: int = 2_000_000
+# Official diagnostics download of ONE zone: support + research together (history
+# *and* fixed overviews), measured with :func:`json_size`; about 280 KB as compact
+# JSON.  Sized so that a zone of a large installation keeps at least the records
+# it had as its share of the former 2 MB download of all zones.
+EMBEDDED_EXPORT_BUDGET_BYTES: int = 305_000
 
 # Preferred split of the embedded budget (percent).  A side that needs less
 # than its share leaves the remainder to the other side.
@@ -43,7 +45,7 @@ _MAX_TIGHTEN_PASSES = 4
 
 
 def json_size(obj: Any) -> int:
-    """Serialised size in bytes (compact separators, ``default=str``)."""
+    """Serialised size in bytes (default separators, ``default=str``)."""
     try:
         return len(json.dumps(obj, default=str).encode("utf-8"))
     except Exception:

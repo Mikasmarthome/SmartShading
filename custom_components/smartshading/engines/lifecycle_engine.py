@@ -127,7 +127,8 @@ engine would incorrectly return DAY instead of NIGHT.
 _is_night_carryover() detects this "after midnight, before morning" window
 by checking that:
   - we are in the AM period (before noon, ruling out afternoon restarts)
-  - the morning trigger has not yet fired
+  - the morning trigger has not yet fired, neither by time nor by sun
+    elevation (which may be configured below the horizon)
   - for FIXED_TIME triggers: sun elevation is below the horizon (< 0°)
   - for SUN_ELEVATION triggers: elevation is still below the night threshold
   - for BOTH triggers: either elevation condition is met
@@ -198,6 +199,8 @@ class SunEventTimes(NamedTuple):
     next_sunset: datetime | None = None
     next_dawn: datetime | None = None
     next_dusk: datetime | None = None
+    # sun.sun `rising`: False from solar noon to solar midnight, None = unknown.
+    rising: bool | None = None
 
 
 def _resolve_sun_event_time(now: datetime, next_event_local: datetime | None) -> time | None:
@@ -373,11 +376,30 @@ def _active_profile(
     return profile
 
 
+def _morning_elevation_met(
+    now: datetime,
+    sun_elevation_deg: float | None,
+    config: NightDayLifecycleConfig,
+    sun_event_times: SunEventTimes | None,
+) -> bool:
+    """True when the sun has reached the morning elevation.
+
+    With a threshold below the horizon the sun can still be above it after
+    midnight while it is setting (solar midnight is later, up to two hours with
+    daylight saving time). That is the evening before, not the morning.
+    """
+    if sun_elevation_deg is None or sun_elevation_deg < config.morning_sun_elevation_deg:
+        return False
+    still_setting = sun_event_times is not None and sun_event_times.rising is False
+    return not (still_setting and sun_elevation_deg < 0.0 and now.time() < time(12, 0))
+
+
 def _is_night_carryover(
     now: datetime,
     sun_elevation_deg: float | None,
     config: NightDayLifecycleConfig,
     profile: _ScheduleProfile,
+    sun_event_times: SunEventTimes | None = None,
 ) -> bool:
     """True when we appear to be in the continuation of a night that started on the previous day.
 
@@ -401,6 +423,13 @@ def _is_night_carryover(
 
     if _time_threshold_met(now, profile.morning_fixed_time):
         return False  # Morning has already fired this day
+
+    if (
+        config.morning_enabled
+        and config.morning_trigger in (MorningTrigger.SUN_ELEVATION, MorningTrigger.BOTH)
+        and _morning_elevation_met(now, sun_elevation_deg, config, sun_event_times)
+    ):
+        return False  # Morning has already fired by elevation, possibly below the horizon
 
     if config.night_trigger is NightTrigger.DISABLED:
         return False
@@ -459,7 +488,7 @@ def check_night_interval_active(
     profile = _active_profile(now, config, sun_event_times)
     if LifecycleEngine._check_night_trigger(now, sun_elevation_deg, config, profile):
         return True
-    return _is_night_carryover(now, sun_elevation_deg, config, profile)
+    return _is_night_carryover(now, sun_elevation_deg, config, profile, sun_event_times)
 
 
 class LifecycleEngine:
@@ -500,7 +529,7 @@ class LifecycleEngine:
             config.night_enabled
             and month_active
             and previous_lifecycle_state is LifecycleState.DAY
-            and _is_night_carryover(now, sun_elevation_deg, config, profile)
+            and _is_night_carryover(now, sun_elevation_deg, config, profile, sun_event_times)
         ):
             return LifecycleState.NIGHT
 
@@ -515,7 +544,7 @@ class LifecycleEngine:
             ):
                 return LifecycleState.DAY
             is_morning_threshold_met = self._check_morning_trigger(
-                now, sun_elevation_deg, config, profile
+                now, sun_elevation_deg, config, profile, sun_event_times
             )
             return LifecycleState.MORNING if is_morning_threshold_met else LifecycleState.NIGHT
 
@@ -562,7 +591,8 @@ class LifecycleEngine:
         if not config.morning_enabled or not _is_month_active(now, config):
             return False
         profile = _active_profile(now, config, sun_event_times)
-        return self._check_morning_trigger(now, sun_elevation_deg, config, profile)
+        return self._check_morning_trigger(
+            now, sun_elevation_deg, config, profile, sun_event_times)
 
     def schedule_diagnostics(
         self, now: datetime, config: NightDayLifecycleConfig,
@@ -601,11 +631,10 @@ class LifecycleEngine:
         sun_elevation_deg: float | None,
         config: NightDayLifecycleConfig,
         profile: _ScheduleProfile,
+        sun_event_times: SunEventTimes | None = None,
     ) -> bool:
-        elevation_met = (
-            False if sun_elevation_deg is None
-            else sun_elevation_deg >= config.morning_sun_elevation_deg
-        )
+        elevation_met = _morning_elevation_met(
+            now, sun_elevation_deg, config, sun_event_times)
         time_met = _time_threshold_met(now, profile.morning_fixed_time)
         return _evaluate_trigger(config.morning_trigger, elevation_met, time_met)
 

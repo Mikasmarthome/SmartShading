@@ -4664,6 +4664,132 @@ class TestOwnMoveWhileASiblingCoverFails:
         assert s.calls_for("cover.b") == [70, 0]
 
 
+class TestTheSunLeavingTheWindowEndsTheHoldTime:
+    """Solar shading may be released before the hold time is over once the sun has
+    geometrically left the window.  The evaluation allows it, so the check right before
+    the command is sent must not take it back."""
+
+    _SOLAR = "sensor.solar"
+
+    def _shaded(self, *, covers=("cover.a",)):
+        s = _Scenario(ROLLER, cover_position=100, covers=covers)
+        s.coord._solar_radiation_sensor_id = self._SOLAR
+        s.hass.states.set(self._SOLAR, "800")
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+
+        async def move(domain, service, data, **kw):
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call = AsyncMock(side_effect=move)
+        s.cycle(0)
+        for cover in covers:
+            assert s.calls_for(cover) == [10]
+        return s
+
+    @staticmethod
+    def _sun_leaves(s):
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=300.0, elevation=30.0)
+
+    @pytest.mark.parametrize("covers", [("cover.a",), ("cover.a", "cover.b")])
+    def test_every_cover_opens_without_waiting_for_the_hold_time(self, covers):
+        s = self._shaded(covers=covers)
+        self._sun_leaves(s)
+        assert s.diag(s.cycle(10)).tier_decided_by == "TierOrchestrator:fallback"
+        for cover in covers:
+            assert s.calls_for(cover) == [10, 100]
+
+    def test_less_sun_at_the_window_does_not_end_it(self):
+        s = self._shaded()
+        s.hass.states.set(self._SOLAR, "0")
+        for minute in range(5, 60, 5):
+            assert s.diag(s.cycle(minute)).tier_decided_by == "TierOrchestrator:fallback"
+        assert s.calls_for("cover.a") == [10]
+        s.cycle(60)
+        assert s.calls_for("cover.a") == [10, 100]
+
+    def test_the_cooldown_still_applies(self):
+        s = self._shaded()
+        self._sun_leaves(s)
+        s.cycle(1)
+        assert s.calls_for("cover.a") == [10]
+
+    def test_a_storm_is_neither_held_nor_throttled(self):
+        s = self._shaded()
+        self._sun_leaves(s)
+        s.set_wind(30)
+        assert s.diag(s.cycle(1)).tier_decided_by == "StormEvaluator"
+        assert s.calls_for("cover.a") == [10, 100]              # a shutter is raised
+
+
+class TestAMorningBelowTheHorizon:
+    """A morning may be configured to start while the sun is still below the horizon.
+    From then on the day must last, in normal operation and after a reload."""
+
+    START = _datetime.datetime(2026, 6, 30, 4, 0, 0, tzinfo=_UTC)
+
+    def _zone(self, night_trigger, *, state: ShadingState, cover: int) -> "_Scenario":
+        s = _Scenario(ROLLER, cover_position=cover, base_now=self.START)
+        s.coord._lifecycle_config = replace(
+            s.coord._lifecycle_config, morning_position=70, night_position=0,
+            morning_trigger=MorningTrigger.SUN_ELEVATION, morning_sun_elevation_deg=-4.0,
+            night_trigger=night_trigger, night_fixed_time=_datetime.time(22, 0))
+        s.coord._current_states["w1"] = state
+
+        async def move(domain, service, data, **kw):
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call = AsyncMock(side_effect=move)
+        return s
+
+    @staticmethod
+    def _sun(s, elevation: float, *, rising: bool = True):
+        s.hass.states.set(
+            "sun.sun", "below_horizon", azimuth=10.0, elevation=elevation, rising=rising)
+
+    @pytest.mark.parametrize("night_trigger", [NightTrigger.FIXED_TIME, NightTrigger.BOTH])
+    def test_no_night_follows_in_normal_operation(self, night_trigger):
+        s = self._zone(night_trigger, state=ShadingState.NIGHT_CLOSED, cover=0)
+        s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, -5.0)
+        s.cycle(0)
+        assert s.coord._lifecycle_state is LifecycleState.NIGHT
+        self._sun(s, -3.0)
+        assert s.diag(s.cycle(5)).tier_decided_by == "MorningEvaluator"
+        for minute in range(10, 35, 5):
+            s.cycle(minute)
+            assert s.coord._lifecycle_state is LifecycleState.DAY
+        assert s.position_calls == [70]
+
+    @pytest.mark.parametrize("night_trigger", [NightTrigger.FIXED_TIME, NightTrigger.BOTH])
+    def test_a_reload_is_not_read_as_night(self, night_trigger):
+        s = self._zone(night_trigger, state=ShadingState.OPEN, cover=70)
+        s.coord._morning_last_processed["w1"] = self.START.date()
+        self._sun(s, -3.0)
+        s.cycle(0)
+        assert s.coord._lifecycle_state is LifecycleState.DAY
+        assert 0 not in s.position_calls
+
+    @pytest.mark.parametrize("night_trigger", [NightTrigger.FIXED_TIME, NightTrigger.BOTH])
+    @pytest.mark.parametrize("reload", [True, False], ids=["reload", "same_run"])
+    def test_a_sun_still_setting_after_midnight_is_no_morning(self, night_trigger, reload):
+        # In summer the sun can be above the morning elevation at midnight.
+        s = self._zone(night_trigger, state=ShadingState.NIGHT_CLOSED, cover=0)
+        if not reload:
+            s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, -3.0, rising=False)
+        for minute in range(-235, -210, 5):                    # from 00:05
+            s.cycle(minute)
+            assert s.coord._lifecycle_state is LifecycleState.NIGHT
+        assert s.position_calls == []
+
+    @pytest.mark.parametrize("night_trigger", [NightTrigger.FIXED_TIME, NightTrigger.BOTH])
+    def test_a_reload_before_that_morning_is_still_night(self, night_trigger):
+        s = self._zone(night_trigger, state=ShadingState.NIGHT_CLOSED, cover=0)
+        self._sun(s, -5.0)
+        s.cycle(0)
+        assert s.coord._lifecycle_state is LifecycleState.NIGHT
+
+
 class TestTheMorningOpeningHappensOnce:
     """The morning may start by sun elevation before its fixed time.  When sun data goes
     missing in between, the fixed time alone reads as night again and a second change to

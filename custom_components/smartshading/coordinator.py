@@ -629,6 +629,9 @@ class _WindowComputeState:
     comfort_hold_last_target_ha: int | None = None
     comfort_hold_pending_fallback_open_release_count: int | None = None
     comfort_hold_fallback_release_allowed: bool | None = None
+    # The fallback open follows from the sun having left the window's solar sector
+    # (not from fluctuating exposure).  Reused by the check right before the send.
+    comfort_hold_confirmed_exit: bool = False
     # Heat protection hysteresis diagnostics (v1.2.0-beta.1, T9).
     heat_hysteresis_active: bool = False
     heat_hysteresis_reason: str | None = None
@@ -5129,6 +5132,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             next_sunset=_read_local_datetime_attr(sun_state, "next_setting"),
             next_dawn=_read_local_datetime_attr(sun_state, "next_dawn"),
             next_dusk=_read_local_datetime_attr(sun_state, "next_dusk"),
+            rising=sun_state.attributes.get("rising") if sun_state is not None else None,
         )
 
         weather_inputs = self._read_weather_inputs()
@@ -7820,6 +7824,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     _comfort_hold_pending_fallback_open_release_count
                 ),
                 comfort_hold_fallback_release_allowed=_comfort_hold_fallback_release_allowed,
+                comfort_hold_confirmed_exit=_is_fallback_confirmed_exit,
                 night_hard_hold_applied=_night_hard_hold_applied,
                 contact_sensor_configured=_cs_configured,
                 contact_sensor_count=_cs_agg.total,
@@ -9879,18 +9884,14 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 comfort_hold = self._comfort_movement_holds.setdefault(
                     window_id, _ComfortMovementHold()
                 )
-            # is_confirmed_exit defaults to False here (rather than
-            # re-deriving tier_decision/solar-sector internals, which would
-            # edge toward "neue Decision Engine") — False is the
-            # conservative direction: it can only ever WEAKEN an early
-            # release, never cause an under-block. See this method's
-            # docstring / the Phase 5a closing report for the full
-            # rationale.
+            # is_confirmed_exit is the evaluation's own result, not derived again:
+            # without it this check would take back every early release that the
+            # evaluation has just allowed.
             comfort_hold_held = comfort_hold.should_hold(
                 proposed_decided_by=intent.decided_by,
                 proposed_target_ha=intent.target_position_ha,
                 is_strong_escalation=False,
-                is_confirmed_exit=False,
+                is_confirmed_exit=s.comfort_hold_confirmed_exit,
                 now=dt_util.utcnow(),
             )
 

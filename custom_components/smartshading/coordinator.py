@@ -4308,13 +4308,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
     def _get_or_detect_capability(self, cover_entity_id: str) -> CoverCapability:
         """Detect once per cover entity and cache. Capabilities essentially
-        never change at runtime - the one known gap is a cover that was
-        unavailable at first detection (see final report's open risks);
-        not retried automatically yet."""
+        never change at runtime.
+
+        A cover without a usable state yet (its own integration connects after
+        SmartShading has started) only gets the detector's conservative
+        placeholder. That one is not cached: the cover is detected again until
+        it reports a state. A cached capability survives a later outage."""
         capability = self._cover_capabilities.get(cover_entity_id)
         if capability is None:
             capability = self._capability_detector.detect(self.hass, cover_entity_id)
-            self._cover_capabilities[cover_entity_id] = capability
+            state = self.hass.states.get(cover_entity_id)
+            if state is not None and state.state not in ("unknown", "unavailable"):
+                self._cover_capabilities[cover_entity_id] = capability
         return capability
 
     def _read_current_position(self, cover_entity_id: str) -> int | None:

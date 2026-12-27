@@ -129,6 +129,66 @@ async def test_a_cover_without_state_feedback_waits_the_estimate_for_an_unknown_
 
 
 # ---------------------------------------------------------------------------
+# Covers that become available only after SmartShading has started
+# ---------------------------------------------------------------------------
+
+async def _run_with_late_covers(h, specs, *, reported="unavailable", **boot):
+    """Like ``_run``, but every cover reports ``reported`` while SmartShading starts and its
+    real state only afterwards (its own integration connects later)."""
+    add_zone = h.add_zone
+
+    async def add_zone_before_the_covers(*args, **kwargs):
+        for cover in h.sim.covers:
+            if reported is None:
+                h.hass.states.async_remove(cover)
+            else:
+                h.hass.states.async_set(cover, reported, {"supported_features": 15, "restored": True})
+        return await add_zone(*args, **kwargs)
+
+    h.add_zone = add_zone_before_the_covers
+    await h.boot(specs, poll_interval_s=DEFAULT_POLL_INTERVAL_S, **boot)
+    h.sim.tick()
+    h.sun_up()
+    await h.drive(h.refresh())
+    return h
+
+
+@pytest.mark.parametrize("reported", ["unavailable", "unknown", None])
+@pytest.mark.parametrize("travel, end", [
+    (8.4, 8.5),         # faster than the 15 s estimate: no needless wait
+    (20.4, 20.5),       # slower than the 15 s estimate: never started before the end
+])
+async def test_a_cover_that_connects_after_the_start_is_judged_by_its_own_feedback(
+    zones, reported, travel, end
+) -> None:
+    h = await _run_with_late_covers(
+        zones, [("ea", {"w": ["cover.a1", "cover.a2"]}, 50, None)], reported=reported,
+        travel={"cover.a1": travel, "cover.a2": travel})
+    assert _calls(h, "cover.a1") == [0.0]
+    assert h.clock.times_of("WAIT_END", "cover.a1 completed/position") == [end]
+    assert _calls(h, "cover.a2") == [end + SETTLE]
+
+
+async def test_a_cover_without_feedback_that_connects_after_the_start_keeps_the_estimate(zones) -> None:
+    h = await _run_with_late_covers(
+        zones, [("ea", {"w": ["cover.a1", "cover.a2"]}, 50, None)],
+        behaviours={"cover.a1": "assumed", "cover.a2": "assumed"})
+    assert "completed/time_estimate" in next(w for _, k, w in h.clock.log if k == "WAIT_END")
+    first, second = _calls(h, "cover.a1")[0], _calls(h, "cover.a2")[0]
+    assert second - first == _first(h, "WAIT_END", "cover.a1") - first + SETTLE
+    assert second - first >= 15.0 + SETTLE
+
+
+async def test_a_short_outage_does_not_discard_a_known_cover_capability(zones) -> None:
+    h = await zones.boot([("ea", {"w": ["cover.a1"]}, 50, None)])
+    coordinator = h.coord("ea")
+    known = coordinator._get_or_detect_capability("cover.a1")
+    assert known.has_reliable_position_feedback is True
+    h.hass.states.async_set("cover.a1", "unavailable")
+    assert coordinator._get_or_detect_capability("cover.a1") is known
+
+
+# ---------------------------------------------------------------------------
 # Order and pacing across zones, endpoints and Safety
 # ---------------------------------------------------------------------------
 

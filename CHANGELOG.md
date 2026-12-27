@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twelve fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with thirteen fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -57,6 +57,15 @@ features, settings or entities, and safety thresholds are unchanged.
   fixed night time, or one combined with the sun elevation, they open when the sun reaches
   that elevation. In summer this can be an hour or more earlier. To open later,
   set a higher morning sun elevation.
+- **The next cover starts 2 s after the real end of travel, also after a restart.**
+  If a cover was not available yet when SmartShading started, its position feedback
+  was treated as unreliable until the next reload. Between intermediate positions
+  (1 to 99 %) SmartShading then waited for an estimate based on 30 s for the full
+  travel: too long for fast covers, and for slow ones the next cover could start
+  before the travel had ended. The cover is now assessed once it reports a state.
+  Covers without usable feedback still use the estimate. For the affected covers,
+  a stop by hand during a travel and Learning now also use the reported position,
+  as they already did for covers that were available at the start.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer

@@ -38,9 +38,8 @@ class CapabilityDetector:
 
         if state is None or state.state in ("unknown", "unavailable"):
             # Entity not (yet) available - assume the most conservative
-            # capability shape rather than raising. Re-detected on the
-            # next call if the coordinator chooses to retry (not done
-            # automatically yet - see final report's open risks).
+            # capability shape rather than raising. The coordinator does not
+            # cache this placeholder and detects again on its next look.
             return CoverCapability(
                 entity_id=entity_id,
                 supports_position=False,

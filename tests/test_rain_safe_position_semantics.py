@@ -4459,6 +4459,62 @@ class TestManualMoveDuringAHold:
             assert not d.manual_override_active
 
 
+class TestManualMoveBeforeTheFirstSunData:
+    """Without sun data a window is not evaluated at all.  When the sun is missing
+    from the start on, a cover moved by hand meanwhile must still be recognised once
+    the sun is there, before any command could move it away."""
+
+    @staticmethod
+    def _boot(monkeypatch, *, cover_position: int = 100, state: str = "open",
+              solar_sensor: bool = False):
+        _fake_time_completion(monkeypatch)
+        s = _Scenario(ROLLER)
+        s.set_cover_position(cover_position, state=state)
+        s.hass.states.set("sun.sun", "unavailable")
+        if solar_sensor:
+            s.coord._solar_radiation_sensor_id = "sensor.solar"
+            s.hass.states.set("sensor.solar", "unavailable")
+        s.cycle(0)
+        return s
+
+    @staticmethod
+    def _sun_returns(s):                                      # glare wants to shade
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=20.0)
+
+    def test_a_manual_move_is_recognised_and_respected_when_the_sun_is_there(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        s.set_cover_position(60)
+        s.cycle(5)
+        s.cycle(10)
+        self._sun_returns(s)
+        for minute in (15, 20, 25):
+            assert s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == []
+
+    def test_a_manual_move_is_recognised_when_the_solar_sensor_is_still_awaited(self, monkeypatch):
+        s = self._boot(monkeypatch, solar_sensor=True)
+        s.set_cover_position(60)
+        s.cycle(5)
+        self._sun_returns(s)
+        d = s.diag(s.cycle(10))
+        assert d.tier_decided_by == "SolarSensorPending:hold"
+        assert d.manual_override_active
+
+    def test_a_cover_that_stands_still_is_no_override(self, monkeypatch):
+        s = self._boot(monkeypatch)
+        s.cycle(5)
+        self._sun_returns(s)
+        assert not s.diag(s.cycle(10)).manual_override_active
+        assert len(s.position_calls) == 1
+
+    def test_a_travel_that_was_running_at_the_start_is_no_override(self, monkeypatch):
+        s = self._boot(monkeypatch, cover_position=70, state="closing")
+        s.set_cover_position(30)
+        s.cycle(5)
+        self._sun_returns(s)
+        assert not s.diag(s.cycle(10)).manual_override_active
+
+
 class TestA6ReloadLifecycle:
     """Setup -> unload -> setup, repeated and parallel: nothing is left behind."""
 

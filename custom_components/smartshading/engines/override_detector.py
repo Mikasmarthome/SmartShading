@@ -387,6 +387,12 @@ class OverrideDetector:
                     release_strategy=existing.release_strategy,
                 )
 
+    def complete_warmup(self, window_id: str) -> None:
+        """Count the warmup as done: the caller observed a reference position itself,
+        so the next tick() may compare against it."""
+        self._warmup_counters[window_id] = max(
+            self._warmup_counters.get(window_id, 0), _WARMUP_CYCLES_REQUIRED)
+
     def suppress_next_override_tick(self, window_id: str) -> None:
         """Suppress override detection for one tick for the given window.
 

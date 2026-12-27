@@ -18,10 +18,10 @@ features, settings or entities, and safety thresholds are unchanged.
   follows after the wait unless glare or another protection applies then. Safety,
   night, absence and installations without a solar sensor are unchanged.
 - **A cover moved by hand while SmartShading holds its position is recognized as a
-  manual override.** During the wait for the solar sensor, and while presence could
-  not be determined, such a movement could go unnoticed, above all after a restart.
-  The next automatic command then moved the cover away from the position chosen by
-  hand.
+  manual override.** During the wait for the solar sensor, while presence could not
+  be determined, and while sun data was missing since the start, such a movement
+  could go unnoticed. The next automatic command then moved the cover away from the
+  position chosen by hand.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer

@@ -2825,6 +2825,28 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         state = self.hass.states.get(cover_id) if cover_id is not None else None
         return state is not None and state.state in ("opening", "closing")
 
+    def _remember_position_without_sun(
+        self, window_id: str, window: WindowConfig, cover_position: CoverPositionObservation,
+    ) -> None:
+        """Keep the first position a cover stands still at while sun data is missing.
+
+        Such a window is not evaluated, so there is no override detection either.
+        This position is the reference for the first evaluation with sun data: a cover
+        moved by hand in between is then recognised before a command is sent.  A
+        reference from an earlier evaluation is never replaced."""
+        group = self.cover_groups.get(window.cover_group_id)
+        cover_id = group.cover_ids[0] if group and group.cover_ids else None
+        if (
+            cover_position.best_known_position is None
+            or self._prev_observed_internal.get(window_id) is not None
+            or self._cover_reports_travel(cover_id)
+        ):
+            return
+        position = 100 - cover_position.best_known_position
+        self._prev_observed_internal[window_id] = position
+        self._last_still_internal[window_id] = position
+        self._override_detector.complete_warmup(window_id)
+
     def _silent_cover_unchanged(self, cover_id: str | None, observed_internal: int | None) -> bool:
         """True when ``cover_id`` timed out recently and still stands where it
         stood when it was commanded (internal convention in, HA baseline stored)."""
@@ -5454,6 +5476,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             )
 
             if sun_position is None and not _sunless_safety:
+                self._remember_position_without_sun(window_id, window, cover_position)
                 window_results[window_id] = WindowObservation.unavailable(
                     self._current_states.get(window_id, ShadingState.OPEN),
                     cover_position=cover_position,

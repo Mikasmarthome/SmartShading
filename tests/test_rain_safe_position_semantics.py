@@ -193,6 +193,8 @@ from custom_components.smartshading.models.cover_group import (  # noqa: E402
 )
 from custom_components.smartshading.models.lifecycle import (  # noqa: E402
     LifecycleState,
+    MorningTrigger,
+    NightTrigger,
     NightDayLifecycleConfig,
 )
 from custom_components.smartshading.models.manual_override import (  # noqa: E402
@@ -4592,6 +4594,154 @@ class TestOwnMoveWhileASiblingCoverFails:
         sent = len(s.calls_for("cover.a"))
         s.cycle(10)
         assert len(s.calls_for("cover.a")) == sent
+
+    # -- what the other covers of the window may still receive -------------------
+
+    def _morning(self, monkeypatch, *, failing: str | None = "cover.b"):
+        """Both covers closed at night; at the change to morning one command fails."""
+        s = self._boot(failing=failing)
+        s.coord._lifecycle_config = replace(s.coord._lifecycle_config, morning_position=70)
+        s.coord._current_states["w1"] = ShadingState.NIGHT_CLOSED
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=20.0)
+        self.lifecycle = LifecycleState.MORNING
+        monkeypatch.setattr(s.coord.lifecycle_engine, "get_lifecycle_state",
+                            lambda *a, **k: self.lifecycle)
+        assert s.diag(s.cycle(0)).tier_decided_by == "MorningEvaluator"
+        self.lifecycle = LifecycleState.DAY
+        return s
+
+    @pytest.mark.parametrize("moved, failing", [("cover.a", "cover.b"), ("cover.b", "cover.a")])
+    def test_the_moved_cover_keeps_the_morning_position_for_the_hold_time(
+        self, monkeypatch, moved, failing,
+    ):
+        s = self._morning(monkeypatch, failing=failing)
+        for minute in range(5, 60, 5):
+            s.cycle(minute)
+        assert s.calls_for(moved) == [70]
+        assert len(s.calls_for(failing)) > 1                    # still served
+        for minute in (60, 65, 70):
+            s.cycle(minute)
+        assert s.calls_for(moved) == [70, 100]                  # and not held any longer
+
+    def test_the_hold_time_is_the_one_of_a_cycle_without_a_failure(self, monkeypatch):
+        s = self._morning(monkeypatch, failing=None)
+        for minute in range(5, 75, 5):
+            s.cycle(minute)
+        assert s.calls_for("cover.a") == s.calls_for("cover.b") == [70, 100]
+
+    def test_the_hold_survives_the_recovery_of_the_failed_cover(self, monkeypatch):
+        s = self._morning(monkeypatch)
+
+        async def move(domain, service, data, **kw):
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call.side_effect = move
+        for minute in range(5, 60, 5):
+            s.cycle(minute)
+        assert s.calls_for("cover.a") == [70]
+        assert s.calls_for("cover.b")[-1] == 100
+
+    def test_a_stronger_protection_ends_the_hold_of_the_morning_position(self, monkeypatch):
+        s = self._morning(monkeypatch)
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+        s.cycle(5)
+        assert s.calls_for("cover.a") == [70, 50]
+
+    def test_the_cooldown_applies_to_the_moved_cover_only(self, monkeypatch):
+        s = self._morning(monkeypatch)
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+        s.cycle(1)                                              # inside the 3 minutes
+        assert s.calls_for("cover.a") == [70]
+        assert s.calls_for("cover.b") == [70, 50]
+        s.cycle(4)
+        assert s.calls_for("cover.a") == [70, 50]
+
+    def test_safety_is_neither_held_nor_throttled(self, monkeypatch):
+        s = self._morning(monkeypatch)
+        s.set_wind(30)
+        s.cycle(1)
+        assert s.calls_for("cover.a") == [70, 0]
+        assert s.calls_for("cover.b") == [70, 0]
+
+
+class TestTheMorningOpeningHappensOnce:
+    """The morning may start by sun elevation before its fixed time.  When sun data goes
+    missing in between, the fixed time alone reads as night again and a second change to
+    morning follows.  The marker "already handled today" must hold for it -- after a
+    reload and without one."""
+
+    CONFIG = dict(
+        morning_position=70, morning_trigger=MorningTrigger.BOTH, morning_sun_elevation_deg=3.0,
+        morning_fixed_time=_datetime.time(7, 0), night_trigger=NightTrigger.BOTH,
+        night_fixed_time=_datetime.time(22, 0))
+    START = _datetime.datetime(2026, 6, 30, 5, 0, 0, tzinfo=_UTC)
+    MOVED = 40                                                 # where the cover stands later
+
+    def _zone(self, *, state: ShadingState, cover: int) -> "_Scenario":
+        s = _Scenario(ROLLER, cover_position=cover, base_now=self.START)
+        s.coord._lifecycle_config = replace(s.coord._lifecycle_config, **self.CONFIG)
+        s.coord._current_states["w1"] = state
+        return s
+
+    @staticmethod
+    def _sun(s, elevation: float | None):
+        if elevation is None:
+            s.hass.states.set("sun.sun", "unavailable")
+        else:                                                  # 10 deg: not at the window
+            s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=elevation)
+
+    def _after_the_morning(self, *, reload: bool) -> "_Scenario":
+        s = self._zone(state=ShadingState.NIGHT_CLOSED, cover=0)
+        s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, 5.0)
+        assert s.diag(s.cycle(0)).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == [70]
+        s.set_cover_position(70)
+        s.cycle(5)
+        if not reload:
+            return s
+        new = self._zone(state=s.coord._current_states["w1"], cover=self.MOVED)
+        new.coord._morning_last_processed = dict(s.coord._morning_last_processed)
+        return new
+
+    @pytest.mark.parametrize("reload", [True, False], ids=["reload", "same_run"])
+    @pytest.mark.parametrize("sun_back_at", [110, 130], ids=["before_fixed_time", "after_fixed_time"])
+    def test_no_second_morning(self, reload, sun_back_at):
+        s = self._after_the_morning(reload=reload)
+        self._sun(s, None)
+        s.cycle(60)
+        assert s.coord._lifecycle_state is LifecycleState.NIGHT  # precondition
+        for minute in range(70, sun_back_at, 10):
+            s.cycle(minute)
+        before = len(s.position_calls)
+        self._sun(s, 15.0)
+        for minute in (sun_back_at, sun_back_at + 5):
+            assert s.diag(s.cycle(minute)).tier_decided_by != "MorningEvaluator"
+        assert 70 not in s.position_calls[before:]
+
+    def test_a_night_that_closed_the_cover_again_is_followed_by_a_morning(self):
+        s = self._zone(state=ShadingState.NIGHT_CLOSED, cover=0)
+        s.coord._morning_last_processed["w1"] = self.START.date()
+        s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, 5.0)
+        assert s.diag(s.cycle(0)).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == [70]
+
+    def test_the_same_without_sun_data_at_the_change(self):
+        s = self._zone(state=ShadingState.NIGHT_CLOSED, cover=0)
+        s.coord._morning_last_processed["w1"] = self.START.date()
+        s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, None)
+        s.cycle(120)
+        self._sun(s, 15.0)
+        assert s.diag(s.cycle(125)).tier_decided_by == "MorningEvaluator"
+
+    def test_a_marker_of_yesterday_does_not_count(self):
+        s = self._zone(state=ShadingState.OPEN, cover=0)
+        s.coord._morning_last_processed["w1"] = self.START.date() - timedelta(days=1)
+        s.coord._lifecycle_state = LifecycleState.NIGHT
+        self._sun(s, 5.0)
+        assert s.diag(s.cycle(0)).tier_decided_by == "MorningEvaluator"
 
 
 class TestMorningTransitionWithoutSunData:

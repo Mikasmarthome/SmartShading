@@ -1945,6 +1945,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # last confirmed dispatch, used to throttle rapid comfort-tier
         # (Solar/Heat/Glare) re-targets. See engines/comfort_movement_hold.py.
         self._comfort_movement_holds: dict[str, _ComfortMovementHold] = {}
+        # Per normalized cover id: the last command sent to this cover in a cycle in
+        # which the command to another cover of its window failed.  Such a cycle does
+        # not start the window-wide hold and cooldown (they would also stop the failed
+        # cover), so they are kept for the covers that did get their command.
+        self._cover_movement_holds: dict[str, _ComfortMovementHold] = {}
         # B3-010 Morning occurrence tracking: per-window pending/dispatched/
         # superseded/invalidated status for the current-day MORNING
         # occurrence (see engines/morning_reconciliation.py). RAM-only for
@@ -2847,6 +2852,20 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._last_still_internal[window_id] = position
         self._override_detector.complete_warmup(window_id)
 
+    def _morning_already_handled(
+        self, window_id: str, current_state: ShadingState, today: date,
+    ) -> bool:
+        """True when today's morning opening is done and no night closed the window since.
+
+        A morning that starts by sun elevation before its fixed time can be followed by a
+        second change to morning: without sun data the fixed time alone reads as night
+        again.  The persisted marker decides, so this also holds after a reload.  A window
+        that a night really closed again (NIGHT_CLOSED) still gets its opening."""
+        return (
+            self._morning_last_processed.get(window_id) == today
+            and current_state is not ShadingState.NIGHT_CLOSED
+        )
+
     def _remember_morning_without_sun(
         self, window_id: str, window: WindowConfig, local_now: datetime,
         sun_event_times: SunEventTimes | None,
@@ -2864,6 +2883,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 WindowBehaviorMode.ABSENCE_ONLY, WindowBehaviorMode.DISABLED_AUTOMATIC)
             or _morning_reconciliation_module.is_current_occurrence(
                 self._morning_reconciliation.get(window_id), today=local_now.date())
+            or self._morning_already_handled(
+                window_id, self._current_states.get(window_id, ShadingState.OPEN),
+                local_now.date())
         ):
             return
         morning_position_ha = self.lifecycle_engine.active_profile(
@@ -6022,6 +6044,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             )
             if _glare_awaiting_solar_sensor:
                 wdi = replace(wdi, glare_awaiting_solar_sensor=True)
+            if (
+                self._lifecycle_state is LifecycleState.MORNING
+                and self._morning_already_handled(window_id, current_state, local_now.date())
+            ):
+                # A repeated change to morning: evaluated like an ordinary day cycle.
+                wdi = replace(wdi, effective_behavior=replace(
+                    wdi.effective_behavior, morning_position=None))
             # P2 provenance: snapshot the pre-adaptation (config) WDI so the
             # deterministic baseline can be evaluated from the same input.
             _wdi_preadapt = wdi
@@ -8404,6 +8433,19 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                 window_id, _sent_result.entity_id,
                                 _sent_result.target_position_internal, _sent_cap,
                                 travel_ended=_sent_result.completion_status == "completed")
+                            _sent_key = _normalize_cover_id(_sent_result.entity_id)
+                            if _exec_plan_result.any_failed:
+                                self.guard.record_action_sent(_sent_key, now)
+                                self._cover_movement_holds.setdefault(
+                                    _sent_key, _ComfortMovementHold()
+                                ).record_dispatch(
+                                    decided_by=s.tier_decided_by or "unknown",
+                                    target_ha=_sent_result.target_position_ha,
+                                    now=now,
+                                )
+                            else:
+                                # Covered by the window-wide records made above.
+                                self._cover_movement_holds.pop(_sent_key, None)
 
             _last_exec_result = (
                 _exec_plan_result.results[0]
@@ -9829,9 +9871,14 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 # An existing window override keeps its own policy (allowed protection or
                 # comfort actions pass as the user configured it).
                 return ExecutionValidation(ValidationAction.SKIP, reason="manual_stop")
-            comfort_hold = self._comfort_movement_holds.setdefault(
-                window_id, _ComfortMovementHold()
-            )
+            # The cover's own record (see _cover_movement_holds) is the newer one for
+            # this cover while it exists; the window's record speaks for all others.
+            _cover_key = _normalize_cover_id(intent.cover_entity_id)
+            comfort_hold = self._cover_movement_holds.get(_cover_key)
+            if comfort_hold is None:
+                comfort_hold = self._comfort_movement_holds.setdefault(
+                    window_id, _ComfortMovementHold()
+                )
             # is_confirmed_exit defaults to False here (rather than
             # re-deriving tier_decision/solar-sector internals, which would
             # edge toward "neue Decision Engine") — False is the
@@ -9866,7 +9913,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 is_safety=False,
                 is_manual_override=current_override is not None,
                 is_cover_available=fresh_snapshot.available,
-                state_guard_allowed=True,
+                # The window's cooldown was checked when the plan was made; this is the
+                # cover's own one after a cycle in which another cover failed.
+                state_guard_allowed=(
+                    s.min_interval_bypassed
+                    or self.guard.can_send_action(_cover_key, s.new_state, dt_util.utcnow())
+                ),
                 execution_capability=ExecutionCapability(),
                 invert_position=fresh_cap.invert_position,
                 comfort_hold_allowed=not comfort_hold_held,

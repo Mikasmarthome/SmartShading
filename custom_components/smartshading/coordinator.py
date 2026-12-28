@@ -1982,6 +1982,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # authority for a day already resolved, while a marker from a
         # PRIOR day never blocks today's real, freshly-evaluated Morning.
         self._morning_last_processed: dict[str, date] = {}
+        # Local date of the last morning this run has seen (see _morning_done).
+        self._morning_seen_on: date | None = None
         # R14 item 2: the minimal additional persisted marker
         # missed_transition_proven needs -- window_id -> the last LOCAL
         # date this window was genuinely observed in LifecycleState.NIGHT
@@ -2854,6 +2856,26 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._prev_observed_internal[window_id] = position
         self._last_still_internal[window_id] = position
         self._override_detector.complete_warmup(window_id)
+
+    def _morning_done(self, today: date) -> bool:
+        """True when today's morning has happened, in this run or before a reload.
+
+        The lifecycle engine must not read the time until the fixed morning time as a
+        carried-over night again when sun data goes missing after a morning by sun
+        elevation: that change would end a manual override."""
+        return self._morning_seen_on == today or today in self._morning_last_processed.values()
+
+    def _morning_cover_missing(
+        self, window: WindowConfig, cover_ids: list[str], results: list, now: datetime,
+    ) -> bool:
+        """True when a cover of the window failed or is unavailable at this command."""
+        if any(r.status is ExecutionStatus.FAILED for r in results):
+            return True
+        snapshots = (
+            self._build_cover_entity_snapshot_for_window(window, now, cover_id)[2]
+            for cover_id in cover_ids
+        )
+        return any(snap is not None and not snap.available for snap in snapshots)
 
     def _morning_already_handled(
         self, window_id: str, current_state: ShadingState, today: date,
@@ -5205,8 +5227,14 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         _sun_elevation = sun_position.elevation if sun_position is not None else None
         self._lifecycle_state = self.lifecycle_engine.get_lifecycle_state(
             local_now, _sun_elevation, self._lifecycle_config, self._lifecycle_state,
-            _sun_event_times,
+            _sun_event_times, morning_done=self._morning_done(local_now.date()),
         )
+        if self._lifecycle_state is LifecycleState.MORNING or (
+            self._lifecycle_state is LifecycleState.DAY
+            and self.lifecycle_engine.is_morning_trigger_due(
+                local_now, _sun_elevation, self._lifecycle_config, _sun_event_times)
+        ):
+            self._morning_seen_on = local_now.date()
 
         # Night Hard Hold: pre-computed once per cycle for O(1) per-window check.
         # Dual condition: cached lifecycle state OR independent fresh evaluation.
@@ -5223,6 +5251,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     sun_position.elevation if sun_position is not None else None,
                     self._lifecycle_config,
                     _sun_event_times,
+                    morning_done=self._morning_done(local_now.date()),
                 )
             )
         )
@@ -8350,10 +8379,28 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         _mr_expected_cover_ids = (
                             list(_mr_cg_dispatch.cover_ids) if _mr_cg_dispatch is not None else []
                         )
+                        _mr_open = _mr_record_dispatch
                         _mr_record_dispatch = _resolve_morning_occurrence_after_dispatch(
                             _mr_record_dispatch, results=_exec_plan_result.results,
                             expected_cover_ids=_mr_expected_cover_ids, now=now,
                         )
+                        # A cover that failed or is unavailable has not had its
+                        # morning position yet: propose it again while the hold
+                        # time keeps the other covers of the window there anyway.
+                        # After that the window moves on, whether the cover is
+                        # back or not.
+                        _mr_retry = (
+                            _mr_open.created_at is not None
+                            and now - _mr_open.created_at
+                            < timedelta(minutes=COMFORT_MOVEMENT_MIN_HOLD_MINUTES)
+                            and self._morning_cover_missing(
+                                s.window, _mr_expected_cover_ids,
+                                _exec_plan_result.results, now)
+                        )
+                        if _mr_retry and _mr_record_dispatch.status == "dispatched":
+                            # "Same position" is judged for the window as a whole
+                            # and says nothing about an unavailable cover.
+                            _mr_record_dispatch = _mr_open
                         # B3-010 R14: this cycle's Morning candidate reached
                         # the real dispatch pipeline as MorningEvaluator's
                         # winning decision for THIS window -- record the ONE
@@ -8383,11 +8430,14 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         # dispatch-capable cycle -- periodic or
                         # event-triggered alike -- still gets the one real
                         # decision; nothing here is lost, only deferred.
+                        # A cover left out because it already stands at the target
+                        # is resolved, not deferred.
                         _mr_any_not_attempted = any(
                             r.status is ExecutionStatus.NOT_ATTEMPTED
+                            and not (r.reason or "").startswith("no_movement")
                             for r in _exec_plan_result.results
                         )
-                        if not _mr_any_not_attempted:
+                        if not _mr_any_not_attempted and not _mr_retry:
                             _mr_record_dispatch = _morning_reconciliation_module.mark_dispatch_attempted(
                                 _mr_record_dispatch, now=now,
                             )

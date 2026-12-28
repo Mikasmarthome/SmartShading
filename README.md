@@ -218,7 +218,7 @@ predictable.
 
 A scheduled morning time also ends a night that is only held by the sun elevation: from that time until noon
 the elevation condition of the night trigger no longer applies, so the morning happens on schedule even while
-the sun is still low. A configured night time that is itself due still applies.
+the sun is still low. A configured night time that comes after the morning time and is itself due still applies.
 
 Known limitation: with a sun-elevation night trigger (also in combination with a fixed time), that exemption
 ends at 12:00. If the sun never rises above the configured night elevation during the day (for example in

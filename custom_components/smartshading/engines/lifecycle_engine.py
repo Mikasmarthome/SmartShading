@@ -135,6 +135,18 @@ by checking that:
 
 This is used inside get_lifecycle_state() when previous=DAY to bootstrap
 the correct NIGHT state after a restart.
+
+`morning_done` tells the engine that today's morning has already happened. A
+morning by sun elevation can precede the fixed morning time; without sun data
+the time alone would then read as a carried-over night again.
+
+Night time after midnight
+-------------------------
+A fixed night time such as 01:00 lies before the morning of the same calendar
+day. "The clock is past the night time" then stays true until midnight, so the
+time part must end with that morning (_night_time_met()). There is also nothing
+to carry over before that time, unless the previous day's profile had an
+evening night time (weekday/weekend schedules).
 """
 from __future__ import annotations
 
@@ -186,6 +198,31 @@ def _scheduled_morning_time_reached(
         and now.time() < time(12, 0)
         and _time_threshold_met(now, profile.morning_fixed_time)
     )
+
+
+def _night_starts_after_midnight(
+    config: NightDayLifecycleConfig, profile: _ScheduleProfile
+) -> bool:
+    """True when the fixed night time lies before noon and before the morning of that day.
+
+    An evening night time keeps its precedence over any morning time. Sun events are
+    left out: a passed event resolves to 00:00, which says nothing about the time of
+    day it happened.
+    """
+    if (
+        profile.night_fixed_time is None
+        or profile.night_fixed_time >= time(12, 0)
+        or config.night_sun_event is not None
+    ):
+        return False
+    if (
+        config.morning_enabled
+        and config.morning_trigger in (MorningTrigger.FIXED_TIME, MorningTrigger.BOTH)
+        and config.morning_sun_event is None
+        and profile.morning_fixed_time is not None
+    ):
+        return profile.night_fixed_time < profile.morning_fixed_time
+    return True
 
 
 class SunEventTimes(NamedTuple):
@@ -394,12 +431,43 @@ def _morning_elevation_met(
     return not (still_setting and sun_elevation_deg < 0.0 and now.time() < time(12, 0))
 
 
+def _night_time_met(
+    now: datetime,
+    sun_elevation_deg: float | None,
+    config: NightDayLifecycleConfig,
+    profile: _ScheduleProfile,
+    sun_event_times: SunEventTimes | None,
+    morning_done: bool,
+) -> bool:
+    """True while the fixed night time holds the night.
+
+    An evening night time holds until midnight (the carryover takes over then). One
+    after midnight holds until the morning of the same day; without a morning until
+    sunrise, like the carryover. See "Night time after midnight" in the module
+    docstring.
+    """
+    if not _time_threshold_met(now, profile.night_fixed_time):
+        return False
+    if not _night_starts_after_midnight(config, profile):
+        return True
+    if morning_done:
+        return False
+    if not config.morning_enabled or config.morning_trigger is MorningTrigger.DISABLED:
+        return now.time() < time(12, 0) and (
+            sun_elevation_deg is None or sun_elevation_deg < _CARRYOVER_SUN_ELEVATION_DEG)
+    if config.morning_trigger is MorningTrigger.SUN_ELEVATION and now.time() >= time(12, 0):
+        return False  # the evening sun is no sign that the morning is still to come
+    return not LifecycleEngine._check_morning_trigger(
+        now, sun_elevation_deg, config, profile, sun_event_times)
+
+
 def _is_night_carryover(
     now: datetime,
     sun_elevation_deg: float | None,
     config: NightDayLifecycleConfig,
     profile: _ScheduleProfile,
     sun_event_times: SunEventTimes | None = None,
+    morning_done: bool = False,
 ) -> bool:
     """True when we appear to be in the continuation of a night that started on the previous day.
 
@@ -420,6 +488,9 @@ def _is_night_carryover(
     """
     if now.time() >= time(12, 0):
         return False  # PM — definitely not a carryover from last night
+
+    if morning_done:
+        return False
 
     if _time_threshold_met(now, profile.morning_fixed_time):
         return False  # Morning has already fired this day
@@ -451,6 +522,14 @@ def _is_night_carryover(
     # cross-check to prevent false positives in unusual config combinations.
     if profile.night_fixed_time is None:
         return False
+    if _night_starts_after_midnight(config, profile):
+        # Tonight begins at its own time; only an evening night of yesterday is carried.
+        yesterday = _active_profile(now - timedelta(days=1), config)
+        if (
+            _time_threshold_met(now, profile.night_fixed_time)
+            or _night_starts_after_midnight(config, yesterday)
+        ):
+            return False
     if sun_elevation_deg is None:
         return True  # FIXED_TIME: before noon, morning not fired → carryover confirmed
     return sun_elevation_deg < _CARRYOVER_SUN_ELEVATION_DEG
@@ -461,6 +540,7 @@ def check_night_interval_active(
     sun_elevation_deg: float | None,
     config: NightDayLifecycleConfig,
     sun_event_times: SunEventTimes | None = None,
+    morning_done: bool = False,
 ) -> bool:
     """Return True when the configured night interval is currently active.
 
@@ -486,9 +566,12 @@ def check_night_interval_active(
     if not config.night_enabled or not _is_month_active(now, config):
         return False
     profile = _active_profile(now, config, sun_event_times)
-    if LifecycleEngine._check_night_trigger(now, sun_elevation_deg, config, profile):
+    if LifecycleEngine._check_night_trigger(
+        now, sun_elevation_deg, config, profile, sun_event_times, morning_done
+    ):
         return True
-    return _is_night_carryover(now, sun_elevation_deg, config, profile, sun_event_times)
+    return _is_night_carryover(
+        now, sun_elevation_deg, config, profile, sun_event_times, morning_done)
 
 
 class LifecycleEngine:
@@ -510,13 +593,15 @@ class LifecycleEngine:
         config: NightDayLifecycleConfig,
         previous_lifecycle_state: LifecycleState = LifecycleState.DAY,
         sun_event_times: SunEventTimes | None = None,
+        morning_done: bool = False,
     ) -> LifecycleState:
         profile = _active_profile(now, config, sun_event_times)
         month_active = _is_month_active(now, config)
         is_night = (
             config.night_enabled
             and month_active
-            and self._check_night_trigger(now, sun_elevation_deg, config, profile)
+            and self._check_night_trigger(
+                now, sun_elevation_deg, config, profile, sun_event_times, morning_done)
         )
         if is_night:
             return LifecycleState.NIGHT
@@ -529,7 +614,8 @@ class LifecycleEngine:
             config.night_enabled
             and month_active
             and previous_lifecycle_state is LifecycleState.DAY
-            and _is_night_carryover(now, sun_elevation_deg, config, profile, sun_event_times)
+            and _is_night_carryover(
+                now, sun_elevation_deg, config, profile, sun_event_times, morning_done)
         ):
             return LifecycleState.NIGHT
 
@@ -613,6 +699,8 @@ class LifecycleEngine:
         sun_elevation_deg: float | None,
         config: NightDayLifecycleConfig,
         profile: _ScheduleProfile,
+        sun_event_times: SunEventTimes | None = None,
+        morning_done: bool = False,
     ) -> bool:
         elevation_met = (
             False if sun_elevation_deg is None
@@ -622,7 +710,8 @@ class LifecycleEngine:
         # fixed night time part is deliberately left untouched.
         if elevation_met and _scheduled_morning_time_reached(now, config, profile):
             elevation_met = False
-        time_met = _time_threshold_met(now, profile.night_fixed_time)
+        time_met = _night_time_met(
+            now, sun_elevation_deg, config, profile, sun_event_times, morning_done)
         return _evaluate_trigger(config.night_trigger, elevation_met, time_met)
 
     @staticmethod

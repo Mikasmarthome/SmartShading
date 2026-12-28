@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with fifteen fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with eighteen fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -64,9 +64,22 @@ features, settings or entities, and safety thresholds are unchanged.
   window opened only at sunrise or at the stored morning time. A sun that is
   still setting after midnight does not start the morning.
   **Covers can now open earlier than before:** with a morning at -6° or -12° and a
-  fixed night time, or one combined with the sun elevation, they open when the sun reaches
-  that elevation. In summer this can be an hour or more earlier. To open later,
+  fixed night time, they open when the sun reaches that elevation. In summer this can be
+  up to several hours earlier. If the night combines a fixed time with the sun elevation,
+  they do not open before the sun is above the configured night elevation. To open later,
   set a higher morning sun elevation.
+- **A fixed night time after midnight ends in the morning.** With a night time such as
+  00:00 or 01:00 the night did not end at the configured morning, so the covers stayed
+  closed. The night now lasts from that time until the morning of the same day; without a
+  configured morning it ends at sunrise.
+- **Missing sun data after the morning opening no longer ends a manual override.** If the
+  morning had started by sun elevation and sun data went missing before the fixed morning
+  time, the change back to night and to morning again ended a manual override, and the
+  cover moved away from the position chosen by hand.
+- **A cover that fails at the morning opening still gets the morning position.** If the
+  command failed or the cover was unavailable, its next command opened it fully. The
+  morning position is now sent again for up to one hour, unless a protection, an absence
+  or a manual override applies.
 - **The next cover starts 2 s after the real end of travel, also after a restart.**
   If a cover was not available yet when SmartShading started, its position feedback
   was treated as unreliable until the next reload. Between intermediate positions
@@ -90,13 +103,18 @@ features, settings or entities, and safety thresholds are unchanged.
   To report a problem that affects several zones, download the diagnostics of each
   of them. The stored learning history is unchanged.
 
-### Known limitation
+### Known limitations
 
-If a cover first reports an outdated position after a restart or reload and
-corrects it later, SmartShading cannot tell this from a movement by hand and may set
-a manual override. Automatic commands for that window then pause until the override
-ends; safety protection keeps priority. To end it at once, call
-`smartshading.clear_manual_override` for the window's "Override active" entity.
+- If a cover first reports an outdated position after a restart or reload and
+  corrects it later, SmartShading cannot tell this from a movement by hand and may set
+  a manual override. Automatic commands for that window then pause until the override
+  ends; safety protection keeps priority. To end it at once, call
+  `smartshading.clear_manual_override` for the window's "Override active" entity.
+- The earliest and latest trigger times of the advanced schedule limit the configured
+  time or sun event only. A night or morning that starts by sun elevation can begin
+  outside of them.
+- A cover that fails at the morning opening and is back only after more than an hour,
+  or after a restart, skips the morning position.
 
 ### Validation
 

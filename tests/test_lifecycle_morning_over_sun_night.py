@@ -122,8 +122,8 @@ def test_fixed_night_time_still_applies_in_the_evening(hour):
 
 
 def test_fixed_night_time_part_is_not_ended_by_the_morning_time():
-    """A fixed night time that is itself already due keeps the night."""
-    config = _config(night_fixed_time=time(6, 0))
+    """A fixed night time that comes after the morning time and is due keeps the night."""
+    config = _config(night_fixed_time=time(6, 38))
     now = _at(6, 40)
     assert _state(now, config, LifecycleState.NIGHT) is LifecycleState.NIGHT
     assert check_night_interval_active(now, _BELOW, config) is True
@@ -201,3 +201,116 @@ def test_clamped_morning_time_is_the_effective_one():
     config = _config(morning_fixed_time=time(5, 0), morning_not_before=time(7, 0))
     assert _state(_at(6, 59), config, LifecycleState.NIGHT) is LifecycleState.NIGHT
     assert _state(_at(7, 0), config, LifecycleState.NIGHT) is LifecycleState.MORNING
+
+
+# ---------------------------------------------------------------------------
+# A fixed night time after midnight: the night ends in the same calendar day.
+# ---------------------------------------------------------------------------
+
+_LATE = dict(night_trigger=NightTrigger.FIXED_TIME, night_fixed_time=time(1, 0),
+             morning_fixed_time=time(7, 0))
+
+
+def _run(config, elevations, *, start=_TUESDAY, hours=48, previous=LifecycleState.DAY,
+         sun_event_times=None):
+    """Every quarter of an hour: {datetime: state}, each state fed into the next call."""
+    states = {}
+    for step in range(hours * 4):
+        now = start + timedelta(minutes=15 * step)
+        previous = _state(now, config, previous, elevations(now), sun_event_times)
+        states[now] = previous
+    return states
+
+
+def _night_hours(states, day):
+    return sorted({n.hour for n, s in states.items()
+                   if n.date() == day.date() and s is LifecycleState.NIGHT})
+
+
+def _winter_sun(now):                                          # above 0 from 8 to 16
+    return 15.0 - 3.75 * abs(now.hour + now.minute / 60 - 12)
+
+
+@pytest.mark.parametrize("night_time, first_hour", [(time(0, 0), 0), (time(1, 0), 1)])
+@pytest.mark.parametrize("sun", [_winter_sun, lambda now: None], ids=["sun", "no_sun_data"])
+def test_a_night_time_after_midnight_lasts_until_the_morning(night_time, first_hour, sun):
+    config = _config(**{**_LATE, "night_fixed_time": night_time})
+    states = _run(config, sun)
+    for day in (_TUESDAY, _TUESDAY + timedelta(days=1)):
+        assert _night_hours(states, day) == list(range(first_hour, 7))
+        assert states[day.replace(hour=7)] is LifecycleState.MORNING
+    for now, state in states.items():
+        assert check_night_interval_active(now, sun(now), config) is (
+            state is LifecycleState.NIGHT)
+
+
+@pytest.mark.parametrize("hour, state", [
+    (0, LifecycleState.DAY), (3, LifecycleState.NIGHT), (9, LifecycleState.DAY),
+    (15, LifecycleState.DAY), (23, LifecycleState.DAY)])
+def test_a_night_time_after_midnight_after_a_restart(hour, state):
+    now = _at(hour, 30)
+    assert _state(now, _config(**_LATE), LifecycleState.DAY, _winter_sun(now)) is state
+
+
+def test_a_combined_night_after_midnight_still_starts_by_sun_elevation():
+    config = _config(**{**_LATE, "night_trigger": NightTrigger.BOTH})
+    states = _run(config, _winter_sun)
+    day = _TUESDAY + timedelta(days=1)
+    assert _night_hours(states, day) == [0, 1, 2, 3, 4, 5, 6, 19, 20, 21, 22, 23]
+    assert states[day.replace(hour=7)] is LifecycleState.MORNING
+
+
+def test_a_night_after_midnight_ends_with_a_morning_by_sun_elevation():
+    config = _config(**{**_LATE, "morning_trigger": MorningTrigger.SUN_ELEVATION,
+                        "morning_sun_elevation_deg": 0.0, "morning_fixed_time": None})
+    states = _run(config, _winter_sun)
+    for day in (_TUESDAY, _TUESDAY + timedelta(days=1)):
+        assert _night_hours(states, day) == [1, 2, 3, 4, 5, 6, 7]
+        assert states[day.replace(hour=8)] is LifecycleState.MORNING
+
+
+def test_a_night_after_midnight_without_a_morning_ends_at_sunrise():
+    """As a night that starts in the evening does."""
+    config = _config(**_LATE, morning_enabled=False)
+    for day in (_TUESDAY, _TUESDAY + timedelta(days=1)):
+        assert _night_hours(_run(config, _winter_sun), day) == [1, 2, 3, 4, 5, 6, 7]
+
+
+def test_a_day_sleeper_schedule_ends_at_its_morning_time():
+    config = _config(**{**_LATE, "night_fixed_time": time(8, 0), "morning_fixed_time": time(16, 0)})
+    states = _run(config, _winter_sun)
+    assert _night_hours(states, _TUESDAY) == list(range(8, 16))
+    assert _state(_at(13), config, LifecycleState.DAY, 14.0) is LifecycleState.NIGHT
+
+
+def test_a_weekday_evening_night_carries_over_into_a_weekend_with_a_later_night_time():
+    config = _config(
+        night_trigger=NightTrigger.FIXED_TIME,
+        schedule_mode=LifecycleScheduleMode.WEEKDAY_WEEKEND,
+        weekday_night_fixed_time=time(22, 0), weekday_morning_fixed_time=time(7, 0),
+        weekend_night_fixed_time=time(1, 0), weekend_morning_fixed_time=time(9, 0))
+    # A restart at 00:30: Friday's night has begun, Saturday's has not begun on Sunday.
+    assert _state(_at(0, 30, day=_SATURDAY), config, LifecycleState.DAY) is LifecycleState.NIGHT
+    sunday = _SATURDAY + timedelta(days=1)
+    assert _state(_at(0, 30, day=sunday), config, LifecycleState.DAY) is LifecycleState.DAY
+    states = _run(config, _winter_sun, start=_SATURDAY, previous=LifecycleState.NIGHT)
+    assert _night_hours(states, _SATURDAY) == list(range(0, 9))
+    assert _night_hours(states, sunday) == list(range(1, 9))
+
+
+def test_an_evening_night_by_sun_event_is_not_taken_for_one_after_midnight():
+    # Once today's sunset has passed, the event resolves to 00:00.
+    config = _config(night_trigger=NightTrigger.FIXED_TIME, night_fixed_time=None,
+                     night_sun_event=SunEvent.SUNSET, morning_fixed_time=time(7, 0))
+    after_sunset = SunEventTimes(next_sunset=_at(16, 0, day=_TUESDAY + timedelta(days=1)))
+    assert _state(_at(20), config, LifecycleState.DAY, -20.0, after_sunset) is LifecycleState.NIGHT
+
+
+def test_a_morning_by_sun_event_ends_a_night_after_midnight():
+    config = _config(**{**_LATE, "morning_sun_event": SunEvent.DAWN, "morning_fixed_time": None})
+    before = SunEventTimes(next_dawn=_at(7, 20))
+    after = SunEventTimes(next_dawn=_at(7, 21, day=_TUESDAY + timedelta(days=1)))
+    assert _state(_at(7), config, LifecycleState.DAY, -8.0, before) is LifecycleState.NIGHT
+    assert _state(_at(7, 30), config, LifecycleState.NIGHT, -5.0, after) is LifecycleState.MORNING
+    for hour in (8, 13, 22):
+        assert _state(_at(hour), config, LifecycleState.DAY, 5.0, after) is LifecycleState.DAY

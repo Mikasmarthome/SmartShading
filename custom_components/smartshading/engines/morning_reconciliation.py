@@ -91,8 +91,10 @@ superseded   -- a decider carrying real protective authority
                 the occurrence is NEVER re-proposed again, regardless of
                 whether that one attempt fully resolved (dispatched/
                 superseded/invalidated) or left some covers technically
-                blocked (a disclosed limitation -- general technical-
-                failure recovery is B3-040 scope). This is exactly the
+                blocked. One exception: while a cover failed or was
+                unavailable, the coordinator defers that mark for at most the
+                comfort hold time after created_at, so that cover still gets
+                its morning position first. This is exactly the
                 fachlich-required distinction between Morning (a single
                 one-time-per-day lifecycle event, entitled to exactly one
                 real decision) and Heat/Glare/Solar (continuously current
@@ -245,8 +247,9 @@ def mark_dispatch_attempted(occ: MorningOccurrence, *, now: datetime) -> Morning
     set, pending_target_position_internal() returns None forever for this
     occurrence, regardless of whether the one real attempt fully
     succeeded. A cover technically BLOCKED on that one attempt is a real,
-    disclosed limitation -- general technical-failure recovery is B3-040
-    scope, not B3-010's. A cover left NOT_ATTEMPTED (any reason) is NOT
+    disclosed limitation, except that a cover that failed or was unavailable
+    defers this call for at most the comfort hold time (see coordinator.py's
+    call site). A cover left NOT_ATTEMPTED (any reason) is NOT
     such a limitation -- it never reached real resolution at all, so this
     field stays False and a later dispatch-capable cycle still gets the
     one real decision; nothing is lost, only deferred.

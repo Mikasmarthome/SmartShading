@@ -304,9 +304,9 @@ async def test_without_a_scheduled_time_the_elevation_night_holds(morning, overr
 
 
 async def test_a_fixed_night_time_that_is_itself_due_keeps_the_night(morning):
-    """Unchanged precedence: only the elevation part of the night is ended.  With a
-    night time of 06:00 the fixed part is due from then until midnight."""
-    morning.lifecycle = _lifecycle(weekday_night_fixed_time=dt_time(6, 0))
+    """Unchanged precedence: only the elevation part of the night is ended.  A night
+    time that does not lie before the morning time is due from then until midnight."""
+    morning.lifecycle = _lifecycle(weekday_night_fixed_time=dt_time(6, 35))
     h = await _boot(morning, zones=2)
     assert h.lifecycle_states() == {LifecycleState.NIGHT}
     await h.cycle(_at(5, 0), -20.0)
@@ -316,6 +316,19 @@ async def test_a_fixed_night_time_that_is_itself_due_keeps_the_night(morning):
         assert h.lifecycle_states() == {LifecycleState.NIGHT}
     assert 100 not in {t for _, t in h.commands(mark)}
     assert {h.sim.pos[c] for c in h.covers()} == {0}
+
+
+async def test_a_fixed_night_time_before_the_morning_time_ends_with_that_morning(morning):
+    morning.lifecycle = _lifecycle(weekday_night_fixed_time=dt_time(1, 0))
+    h = await _boot(morning, zones=2)
+    await h.cycle(_at(5, 0), -20.0)
+    assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    mark = len(h.clock.calls())
+    await h.cycle(_at(6, 35), -13.0)
+    assert {t for _, t in h.commands(mark)} == {100}
+    for when in (_at(6, 40), _at(14, 0)):
+        await h.cycle(when, -13.0 if when.hour == 6 else 10.0)
+        assert h.lifecycle_states() == {LifecycleState.DAY}
 
 
 async def test_inactive_month_has_neither_night_nor_morning(morning):

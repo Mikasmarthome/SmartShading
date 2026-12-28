@@ -12,9 +12,11 @@ import asyncio
 from collections import Counter
 from datetime import datetime, time as dt_time, timedelta, timezone
 
+import astral.sun
 import pytest
 from freezegun import freeze_time
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.sun import get_astral_event_next, get_astral_observer
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -34,6 +36,7 @@ from custom_components.smartshading.models.lifecycle import (
     MorningTrigger,
     NightDayLifecycleConfig,
     NightTrigger,
+    SunEvent,
 )
 from custom_components.smartshading.models.manual_override import OverrideReleaseStrategy
 from custom_components.smartshading.models.override_policy import OverridePolicyConfig
@@ -1164,3 +1167,90 @@ async def test_a_write_still_pending_at_shutdown_is_flushed_and_restored(morning
     await h.restart()
     assert all(h.coord(e)._absence_resume_pending for e in h.entries)
     assert await _stored_flags(h) == {True}
+
+
+# ---------------------------------------------------------------------------
+# H. the night and the calendar date
+# ---------------------------------------------------------------------------
+
+def _real_sun(h: MorningMixin):
+    """Publish sun.sun with Home Assistant's own astronomy for its configured place."""
+    def publish(_elevation: float) -> None:
+        now = dt_util.utcnow()
+        observer = get_astral_observer(h.hass)
+
+        def elevation(when: datetime) -> float:
+            return round(astral.sun.elevation(observer, when), 2)
+
+        h.hass.states.async_set("sun.sun", "above_horizon", {
+            "azimuth": 100.0, "elevation": elevation(now),
+            "rising": elevation(now + timedelta(minutes=5)) > elevation(now),
+            **{f"next_{name}": get_astral_event_next(h.hass, event, now).isoformat()
+               for name, event in (("rising", "sunrise"), ("setting", "sunset"),
+                                   ("dawn", "dawn"), ("dusk", "dusk"))}})
+    return publish
+
+
+async def _follow(h: MorningMixin, start: datetime, days: int) -> list[tuple[str, int]]:
+    """A cycle every 30 minutes; returns (time, target) of the commands of the first cover."""
+    moves = []
+    for step in range(days * 48):
+        when = start + timedelta(minutes=30 * step)
+        for cover, target in await h.cycle(when, 0.0):
+            if cover == h.covers()[0]:
+                moves.append((f"{when:%d %H:%M}", target))
+    return moves
+
+
+@pytest.mark.parametrize("event, day, expected", [
+    # Reykjavik: the sun sets after midnight around the solstice ...
+    (SunEvent.SUNSET, datetime(2027, 6, 21, tzinfo=timezone.utc),
+     [("22 00:30", 0), ("22 07:00", 100), ("23 00:30", 0), ("23 07:00", 100)]),
+    # ... and there is no dusk for weeks.
+    (SunEvent.DUSK, datetime(2027, 6, 21, tzinfo=timezone.utc), []),
+], ids=["sunset_after_midnight", "no_dusk"])
+async def test_a_night_by_sun_event_in_the_far_north_ends_every_morning(morning, event, day, expected):
+    h = morning
+    h.hass.config.latitude, h.hass.config.longitude, h.hass.config.elevation = 64.15, -21.94, 0
+    h.sun, add_zone = _real_sun(h), h.add_zone
+
+    async def add_zone_with_real_sun(*args, **kwargs):
+        h.sun(0.0)                                         # before the first evaluation
+        return await add_zone(*args, **kwargs)
+
+    h.add_zone = add_zone_with_real_sun
+    h.lifecycle = _lifecycle(
+        schedule_mode=LifecycleScheduleMode.SAME_EVERY_DAY, night_trigger=NightTrigger.FIXED_TIME,
+        night_sun_event=event, morning_fixed_time=dt_time(7, 0))
+    await _boot(h, zones=1, day=day)
+    assert await _follow(h, day.replace(hour=12, minute=30), 2) == expected
+
+
+async def test_the_last_night_of_the_active_months_does_not_open_at_midnight(morning):
+    morning.lifecycle = _lifecycle(active_months=[11])
+    h = await _boot(morning, zones=2)                      # Monday, 30 November
+    await _into_the_night(h)
+    for when in (_at(0, 0), _at(0, 5), _at(6, 34)):
+        assert await h.cycle(when, -20.0) == [], when
+        assert h.lifecycle_states() == {LifecycleState.NIGHT}
+    _once_each(await h.cycle(_at(6, 35), -13.0), h.covers(), 100)
+    assert await h.cycle(_at(22, 5), -45.0) == []          # December has no night
+    assert h.lifecycle_states() == {LifecycleState.DAY}
+
+
+async def test_the_first_active_month_does_not_close_at_midnight(morning):
+    morning.lifecycle = _lifecycle(active_months=[12])
+    h = await _boot(morning, zones=2)
+    for when in (MONDAY.replace(hour=22, minute=5), _at(0, 0), _at(3, 0), _at(6, 35)):
+        assert await h.cycle(when, -20.0) == [], when
+    await _into_the_night(h, day=MONDAY + timedelta(days=1))
+
+
+async def test_the_weekend_night_position_does_not_apply_at_midnight(morning):
+    morning.lifecycle = _lifecycle(weekday_night_position=0, weekend_night_position=30)
+    h = await _boot(morning, zones=2, day=FRIDAY)
+    await _into_the_night(h, day=FRIDAY)
+    for when in (_at(0, 0, day=FRIDAY), _at(7, 59, day=FRIDAY)):
+        assert await h.cycle(when, -20.0) == [], when
+    _once_each(await h.cycle(_at(8, 0, day=FRIDAY), 5.0), h.covers(), 100)
+    assert {t for _, t in await h.cycle(_at(22, 5, day=FRIDAY), -45.0)} == {30}

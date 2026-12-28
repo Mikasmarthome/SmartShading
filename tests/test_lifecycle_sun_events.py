@@ -38,10 +38,12 @@ Coverage:
   SE-17  Midnight-boundary event resolution (event just after midnight).
   SE-18  Bug-injection sanity check: prove the resolution mechanism is real,
          not a tautology.
+  SE-19  An event after midnight or a missing one, over months of real sun.
 """
 from __future__ import annotations
 
-from datetime import datetime, time, timezone
+import math
+from datetime import datetime, time, timedelta, timezone
 
 import pytest
 
@@ -409,8 +411,8 @@ class TestBothTriggerUsesSunEventOverride:
         )
         now = _local(6, 15, 22, 0)
         sun_times = SunEventTimes(next_dusk=_local(6, 16, 21, 40))  # already passed today
-        # Elevation well above -10° (not met), but dusk already passed.
-        state = engine.get_lifecycle_state(now, -3.0, cfg, LifecycleState.DAY, sun_times)
+        # Elevation well above -10° (not met), but dusk (-6°) already passed.
+        state = engine.get_lifecycle_state(now, -6.5, cfg, LifecycleState.DAY, sun_times)
         assert state is LifecycleState.NIGHT
 
     def test_both_still_fires_via_elevation_when_sun_event_not_yet_passed(self):
@@ -437,8 +439,7 @@ class TestBothTriggerUsesSunEventOverride:
 class TestMidnightBoundary:
     def test_event_shortly_after_midnight_resolves_correctly(self):
         """A dusk event that happens to fall just after midnight (extreme
-        latitude edge case) must still resolve via the same date-comparison,
-        without any special-casing."""
+        latitude edge case) belongs to the evening before it."""
         engine = LifecycleEngine()
         cfg = _config(
             night_trigger=NightTrigger.FIXED_TIME, night_sun_event=SunEvent.DUSK,
@@ -449,20 +450,19 @@ class TestMidnightBoundary:
         # for ANY configured night trigger when elevation is unknown — a
         # pre-existing, deliberate behavior shared with FIXED_TIME, not
         # specific to sun events) does not mask the new-trigger check this
-        # test targets. 0.5° (just above the horizon) makes the carryover's
-        # own elevation cross-check (< 0.0°) false either way.
+        # test targets. The values are those around a real dusk (-6°).
         # Just before the (very late) dusk on 2026-06-16.
         before = _local(6, 16, 0, 5)
         sun_times_before = SunEventTimes(next_dusk=_local(6, 16, 0, 10))
         assert engine.get_lifecycle_state(
-            before, 0.5, cfg, LifecycleState.DAY, sun_times_before
+            before, -5.8, cfg, LifecycleState.DAY, sun_times_before
         ) is LifecycleState.DAY
 
         # Just after — next_dusk has rolled over to tomorrow.
         after = _local(6, 16, 0, 15)
         sun_times_after = SunEventTimes(next_dusk=_local(6, 17, 0, 9))
         assert engine.get_lifecycle_state(
-            after, 0.5, cfg, LifecycleState.DAY, sun_times_after
+            after, -6.1, cfg, LifecycleState.DAY, sun_times_after
         ) is LifecycleState.NIGHT
 
 
@@ -496,3 +496,186 @@ class TestSanityCheck:
         assert state_sunrise is LifecycleState.NIGHT    # sunrise still pending -> no transition
         assert state_dawn is LifecycleState.MORNING     # dawn already passed -> releases
         assert state_sunrise != state_dawn
+
+
+# ---------------------------------------------------------------------------
+# SE-19 — the event of an evening can come after midnight or not at all.
+#
+# Several months with a computed sun: declination and equation of time give the
+# elevation and, from it, the same `next_*` attributes that sun.sun reports.
+# ---------------------------------------------------------------------------
+
+_ALTITUDE = {SunEvent.SUNSET: -0.833, SunEvent.DUSK: -6.0}
+_REYKJAVIK = (64.15, -21.94, 0)   # solar midnight about 01:28
+_OSLO = (59.91, 10.75, 2)         # about 01:17 (summer time)
+_TROMSO = (69.65, 18.96, 2)       # about 00:45 (summer time)
+_BERLIN = (52.52, 13.40, 2)
+
+
+def _sun_angles(when: datetime) -> tuple[float, float]:
+    """Declination in radians and equation of time in minutes."""
+    utc = when.astimezone(timezone.utc)
+    g = 2 * math.pi / 365 * (utc.timetuple().tm_yday - 1 + (utc.hour - 12) / 24)
+    eq_time = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g)
+                        - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g)
+            - 0.006758 * math.cos(2 * g) + 0.000907 * math.sin(2 * g)
+            - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    return decl, eq_time
+
+
+class _Sky:
+    def __init__(self, place) -> None:
+        latitude, self.longitude, offset = place
+        self.latitude = math.radians(latitude)
+        self.tz = timezone(timedelta(hours=offset))
+
+    def elevation(self, when: datetime) -> float:
+        decl, eq_time = _sun_angles(when)
+        utc = when.astimezone(timezone.utc)
+        solar_minutes = utc.hour * 60 + utc.minute + utc.second / 60 + eq_time + 4 * self.longitude
+        hour_angle = math.radians(solar_minutes / 4 - 180)
+        true = math.degrees(math.asin(
+            math.sin(self.latitude) * math.sin(decl)
+            + math.cos(self.latitude) * math.cos(decl) * math.cos(hour_angle)))
+        # sun.sun includes the refraction at the horizon: about -0.37 at sunset.
+        return true + 0.46 if true > -1.0 else true
+
+    def settings(self, altitude: float, first: datetime, days: int) -> list[datetime]:
+        """Every time the sun sinks through `altitude`; none on a day it does not."""
+        found = []
+        for day in range(days):
+            noon = first.astimezone(timezone.utc).replace(hour=12) + timedelta(days=day)
+            decl, eq_time = _sun_angles(noon + timedelta(hours=11 - self.longitude / 15))
+            cos_h = ((math.sin(math.radians(altitude)) - math.sin(self.latitude) * math.sin(decl))
+                     / (math.cos(self.latitude) * math.cos(decl)))
+            if abs(cos_h) <= 1:
+                minutes = 4 * math.degrees(math.acos(cos_h)) - 4 * self.longitude - eq_time
+                found.append((noon + timedelta(minutes=minutes)).astimezone(self.tz))
+        return found
+
+
+def _simulate(place, event, first: tuple[int, int], days: int, **overrides):
+    """Run the engine every five minutes from noon: {evening: [night start, night end]}."""
+    sky = _Sky(place)
+    engine = LifecycleEngine()
+    cfg = _config(night_sun_event=event, morning_sun_event=None, morning_fixed_time=time(7, 0),
+                  **overrides)
+    start = datetime(2026, *first, 12, tzinfo=sky.tz)
+    events = sky.settings(_ALTITUDE[event], start - timedelta(days=1), days + 200)
+    attribute = {SunEvent.SUNSET: "next_sunset", SunEvent.DUSK: "next_dusk"}[event]
+    state, nights = LifecycleState.DAY, {}
+    for step in range(days * 288):
+        now = start + timedelta(minutes=5 * step)
+        elevation = sky.elevation(now)
+        times = SunEventTimes(
+            rising=sky.elevation(now + timedelta(minutes=1)) > elevation,
+            **{attribute: next(e for e in events if e > now)})
+        new = engine.get_lifecycle_state(now, elevation, cfg, state, times)
+        evening = (now - timedelta(hours=12)).date()
+        if new is LifecycleState.NIGHT and state is not LifecycleState.NIGHT:
+            assert evening not in nights, f"second night start at {now}"
+            nights[evening] = [now, None]
+        elif new is not LifecycleState.NIGHT and state is LifecycleState.NIGHT:
+            nights[evening][1] = now
+        state = new
+    by_evening = {(e - timedelta(hours=12)).date(): e for e in events}
+    evenings = [(start + timedelta(days=d)).date() for d in range(days)]
+    return nights, {e: by_evening[e] for e in evenings if e in by_evening}, evenings
+
+
+class TestEventAfterMidnightOrMissing:
+    @pytest.mark.parametrize("place, event, first, days", [
+        (_REYKJAVIK, SunEvent.SUNSET, (6, 1), 45),   # up to 00:03 around the solstice
+        (_REYKJAVIK, SunEvent.DUSK, (5, 1), 110),    # after midnight, then none until late July
+        (_OSLO, SunEvent.DUSK, (5, 20), 70),         # after midnight around the solstice
+        (_TROMSO, SunEvent.SUNSET, (5, 1), 110),     # midnight sun
+        (_BERLIN, SunEvent.DUSK, (6, 1), 30),        # always before midnight
+    ], ids=["reykjavik_sunset", "reykjavik_dusk", "oslo_dusk", "tromso_sunset", "berlin_dusk"])
+    def test_every_night_starts_with_its_event_and_ends_in_the_morning(
+            self, place, event, first, days):
+        nights, events, evenings = _simulate(place, event, first, days)
+        for evening, at in events.items():
+            begin, end = nights[evening]
+            assert timedelta(0) <= begin - at <= timedelta(minutes=5), evening
+            assert (end.hour, end.minute) == (7, 0), evening
+        # No event, no night. Only the evening right next to one with an event may count
+        # as a night: the sun misses the event by a hair there.
+        without = set(nights) - set(events)
+        assert len(without) <= 2
+        for evening in without:
+            assert {evening - timedelta(days=1), evening + timedelta(days=1)} & set(events), evening
+            assert nights[evening][0].hour < 7
+
+    def test_the_simulation_covers_events_after_midnight_and_missing_ones(self):
+        sky_dusk = _simulate(_REYKJAVIK, SunEvent.DUSK, (5, 1), 110)[1:]
+        assert len(sky_dusk[0]) < len(sky_dusk[1]) - 40
+        assert any(e.hour < 2 for e in sky_dusk[0].values())
+        assert len(_simulate(_TROMSO, SunEvent.SUNSET, (5, 1), 110)[1]) < 60
+
+    @pytest.mark.parametrize("not_before, not_after, expected", [
+        (time(21, 0), time(23, 30), (23, 30)),
+        (None, time(23, 30), (23, 30)),
+        (None, time(0, 30), (0, 30)),
+    ])
+    def test_the_latest_time_starts_a_night_without_an_event(self, not_before, not_after, expected):
+        nights, events, evenings = _simulate(
+            _TROMSO, SunEvent.SUNSET, (6, 10), 14,
+            night_not_before=not_before, night_not_after=not_after)
+        assert events == {}
+        assert [(n[0].hour, n[0].minute) for _, n in sorted(nights.items())] == [expected] * 14
+
+    def test_the_earliest_time_alone_does_not_start_a_night(self):
+        nights, _, _ = _simulate(_TROMSO, SunEvent.SUNSET, (6, 10), 14, night_not_before=time(21, 0))
+        assert nights == {}
+
+    def test_the_earliest_time_delays_an_event_after_midnight_only_within_the_same_night(self):
+        nights, events, _ = _simulate(
+            _REYKJAVIK, SunEvent.SUNSET, (6, 18), 5, night_not_before=time(21, 0))
+        for evening, at in events.items():
+            assert timedelta(0) <= nights[evening][0] - at <= timedelta(minutes=5)
+
+    def test_a_restart_before_and_after_an_event_after_midnight(self):
+        cfg = _config(night_sun_event=SunEvent.DUSK, morning_sun_event=None,
+                      morning_fixed_time=time(7, 0))
+        engine = LifecycleEngine()
+        pending = SunEventTimes(next_dusk=_local(6, 16, 0, 20), rising=False)
+        passed = SunEventTimes(next_dusk=_local(6, 17, 0, 21), rising=False)
+        later = passed._replace(rising=True)
+        for now, elevation, times, expected in (
+            (_local(6, 16, 0, 5), -5.8, pending, LifecycleState.DAY),
+            (_local(6, 16, 0, 25), -6.1, passed, LifecycleState.NIGHT),
+            (_local(6, 16, 3, 30), -3.0, later, LifecycleState.NIGHT),
+            (_local(6, 16, 7, 30), 20.0, later, LifecycleState.DAY),
+            (_local(6, 16, 15, 0), 40.0, later, LifecycleState.DAY),
+            (_local(6, 16, 23, 30), -4.0, passed, LifecycleState.DAY),
+        ):
+            assert engine.get_lifecycle_state(
+                now, elevation, cfg, LifecycleState.DAY, times) is expected, now
+            assert check_night_interval_active(now, elevation, cfg, times) is (
+                expected is LifecycleState.NIGHT), now
+
+    def test_a_night_after_midnight_without_a_morning_ends_at_sunrise(self):
+        cfg = _config(night_sun_event=SunEvent.DUSK, morning_enabled=False)
+        times = SunEventTimes(next_dusk=_local(6, 17, 0, 21), rising=True)
+        engine = LifecycleEngine()
+        for previous in (LifecycleState.DAY, LifecycleState.NIGHT):
+            assert engine.get_lifecycle_state(
+                _local(6, 16, 2, 0), -3.0, cfg, previous, times) is LifecycleState.NIGHT
+            assert engine.get_lifecycle_state(
+                _local(6, 16, 4, 0), 1.0, cfg, previous, times) is LifecycleState.DAY
+
+    def test_polar_night_starts_at_noon_and_ends_in_the_morning(self):
+        """The sun has not risen: its last setting still counts, but the morning opens."""
+        cfg = _config(night_sun_event=SunEvent.SUNSET, morning_sun_event=None,
+                      morning_fixed_time=time(7, 0))
+        times = SunEventTimes(next_sunset=_local(12, 31, 12, 30).replace(year=2027))
+        engine = LifecycleEngine()
+        for hour, previous, expected in (
+            (6, LifecycleState.NIGHT, LifecycleState.NIGHT),
+            (7, LifecycleState.NIGHT, LifecycleState.MORNING),
+            (9, LifecycleState.DAY, LifecycleState.DAY),
+            (12, LifecycleState.DAY, LifecycleState.NIGHT),
+        ):
+            assert engine.get_lifecycle_state(
+                _local(12, 15, hour), -5.0, cfg, previous, times) is expected, hour

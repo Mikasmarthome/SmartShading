@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with eighteen fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -72,6 +72,17 @@ features, settings or entities, and safety thresholds are unchanged.
   00:00 or 01:00 the night did not end at the configured morning, so the covers stayed
   closed. The night now lasts from that time until the morning of the same day; without a
   configured morning it ends at sunrise.
+- **A night by sunset or dusk ends in the morning when the event is after midnight.** In
+  northern summers sunset or dusk can come after midnight or not at all. The night then
+  lasted all day, so the covers closed and did not open again. An event after midnight now
+  belongs to the evening before it, and the night ends with the next morning. On an evening
+  without the event the night starts only if a latest night time is set, at that time.
+- **A running night keeps its plan until the morning.** When the active months or the
+  weekday/weekend schedule changed at midnight, covers could open, close or move to the
+  other night position at 00:00. Active months, night time and night position now follow
+  the evening the night started on. The last night of the active months still gets its
+  morning opening, and the first one starts in the evening of the first active day.
+  Morning time and position remain those of the new day.
 - **Missing sun data after the morning opening no longer ends a manual override.** If the
   morning had started by sun elevation and sun data went missing before the fixed morning
   time, the change back to night and to morning again ended a manual override, and the
@@ -115,6 +126,8 @@ features, settings or entities, and safety thresholds are unchanged.
   outside of them.
 - A cover that fails at the morning opening and is back only after more than an hour,
   or after a restart, skips the morning position.
+- Where the sun does not rise in winter, a night by sunset ends in the morning and starts
+  again at noon. Set an earliest night time to move it to the evening.
 
 ### Validation
 

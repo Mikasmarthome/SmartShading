@@ -47,6 +47,11 @@ _DELIBERATELY_STUBBED_NOT_INSTALLED = {
         "collection, so it still finds the import and needs its own "
         "exemption here."
     ),
+    "astral": (
+        "Only used by tests/real_ha/ for a real course of the sun. It is a "
+        "dependency of the homeassistant package itself, so it is installed "
+        "with that tree and never listed in tests/requirements_test.txt."
+    ),
     "freezegun": (
         "Only used by tests/real_ha/test_real_ha_morning_one_shot.py (B3-010 "
         "R14) for real time control against the real, installed "

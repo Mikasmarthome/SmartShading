@@ -3866,9 +3866,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         best: tuple[datetime, str] | None = None
         for day_offset in range(0, 8):
             day = now_local + timedelta(days=day_offset)
-            profile = self.lifecycle_engine.active_profile(day, config)
+            # The night plan changes with the evening, not with the date: ask late for
+            # the day's own night, and early for one after midnight that the evening
+            # before still has to start.
+            profile = self.lifecycle_engine.active_profile(
+                day.replace(hour=23, minute=59), config)
+            early = self.lifecycle_engine.active_profile(day.replace(hour=0, minute=0), config)
             for fixed_time, reason, enabled in (
                 (profile.night_fixed_time, "night_start", night_time_based),
+                (early.night_fixed_time if early.night_after_midnight else None,
+                 "night_start", night_time_based),
                 (profile.morning_fixed_time, "morning_release", morning_time_based),
             ):
                 if not enabled or fixed_time is None:
@@ -5784,7 +5791,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # threaded into _record_decision_trace()'s existing lifecycle_authority
             # block below; never affects control.
             _lc_schedule_diag = self.lifecycle_engine.schedule_diagnostics(
-                local_now, self._lifecycle_config
+                local_now, self._lifecycle_config, self._lifecycle_state
             )
             _effective_lifecycle_config = replace(
                 self._lifecycle_config,

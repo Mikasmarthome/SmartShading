@@ -27,10 +27,17 @@ NightDayLifecycleConfig.active_months (v1.2.0-beta.1), when set, restricts
 night/morning trigger evaluation to the listed calendar months (1-12).
 None (default) is unrestricted — every month, unchanged from prior versions.
 Outside the active months the schedule behaves as if night_enabled and
-morning_enabled were both False for that cycle: no new NIGHT is entered,
-and a NIGHT state carried over from the last active month releases to DAY
-on the next cycle instead of waiting for a morning trigger that may never
-fire while the schedule is inactive.
+morning_enabled were both False for that cycle: no new NIGHT is entered.
+The night of the last active evening still ends with its morning (see "Plan
+of a running night"); if that morning has not come by noon, it releases to DAY
+instead of waiting for a trigger that may never fire.
+
+Plan of a running night
+-----------------------
+A night keeps the plan it started with until its morning: active month, night
+time and night position are those of the evening before (_night_plan_day()), so
+a new month or the change between weekday and weekend moves nothing at midnight.
+Morning time and position are those of the calendar day the morning falls on.
 
 Sun events (v1.2.0-beta.1)
 ---------------------------
@@ -55,6 +62,10 @@ enum value to express that combination; this override-based design doesn't,
 by construction. Sun events are shared across weekday/weekend profiles for
 the same reason sun-elevation thresholds are: a physical property of the
 sky, not a social schedule.
+
+A sunset or dusk as night event belongs to an evening, not to a calendar day:
+in summer it can come after midnight or not at all. _sun_night_start() decides
+these; the resolved time of day described next applies to the other events.
 
 _resolve_sun_event_time() recovers "did today's occurrence of this event
 already happen" from HA's `next_*` attribute (which always points to the
@@ -145,8 +156,8 @@ Night time after midnight
 A fixed night time such as 01:00 lies before the morning of the same calendar
 day. "The clock is past the night time" then stays true until midnight, so the
 time part must end with that morning (_night_time_met()). There is also nothing
-to carry over before that time, unless the previous day's profile had an
-evening night time (weekday/weekend schedules).
+to carry over before that time. With weekday/weekend schedules the plan of the
+evening before decides (see "Plan of a running night").
 """
 from __future__ import annotations
 
@@ -297,6 +308,8 @@ class _ScheduleProfile(NamedTuple):
     night_position: int
     morning_fixed_time: time | None
     morning_position: int
+    # Decided on the schedule of the day the night time comes from.
+    night_after_midnight: bool = False
 
 
 class ScheduleDiagnostics(NamedTuple):
@@ -325,12 +338,62 @@ def _is_month_active(now: datetime, config: NightDayLifecycleConfig) -> bool:
     return now.month in config.active_months
 
 
+def _last_night_day(now: datetime, config: NightDayLifecycleConfig) -> datetime:
+    """The day whose plan applies to the night that ends on `now`'s calendar day.
+
+    That is the day before. Only a night that starts by a fixed time after midnight,
+    on both days, belongs to the day it starts on.
+    """
+    yesterday = now - timedelta(days=1)
+    if (
+        config.night_trigger is NightTrigger.FIXED_TIME
+        and _day_profile(now, config).night_after_midnight
+        and _day_profile(yesterday, config).night_after_midnight
+    ):
+        return now
+    return yesterday
+
+
+def _night_plan_day(now: datetime, config: NightDayLifecycleConfig) -> datetime:
+    """The day whose plan applies to a night at `now`: the last night's until noon,
+    or until a scheduled morning time after noon. See "Plan of a running night"."""
+    morning_time = _day_profile(now, config).morning_fixed_time
+    morning_ahead = (
+        config.morning_enabled
+        and config.morning_trigger in (MorningTrigger.FIXED_TIME, MorningTrigger.BOTH)
+        and morning_time is not None
+        and now.time() < morning_time
+    )
+    return _last_night_day(now, config) if now.time() < time(12, 0) or morning_ahead else now
+
+
 def _active_profile(
     now: datetime,
     config: NightDayLifecycleConfig,
     sun_event_times: SunEventTimes | None = None,
 ) -> _ScheduleProfile:
-    """Return the night/morning times and positions active for this cycle.
+    """Return the night/morning times and positions active for this cycle: the morning
+    of today, the night of the evening it started on (see "Plan of a running night")."""
+    today = _day_profile(now, config, sun_event_times)
+    plan_day = _night_plan_day(now, config)
+    if plan_day == now:
+        return today
+    evening = _day_profile(plan_day, config, sun_event_times, now=now)
+    return today._replace(
+        night_fixed_time=evening.night_fixed_time,
+        night_position=evening.night_position,
+        night_after_midnight=evening.night_after_midnight,
+    )
+
+
+def _day_profile(
+    day: datetime,
+    config: NightDayLifecycleConfig,
+    sun_event_times: SunEventTimes | None = None,
+    *,
+    now: datetime | None = None,
+) -> _ScheduleProfile:
+    """Return the schedule of `day`; sun events are resolved relative to `now`.
 
     SAME_EVERY_DAY: use the shared fields every day.
     WEEKDAY_WEEKEND: select weekday or weekend fields based on local day of week.
@@ -346,7 +409,8 @@ def _active_profile(
     sun events are shared across weekday/weekend, not part of the
     weekday/weekend split itself.
     """
-    if config.schedule_mode is LifecycleScheduleMode.WEEKDAY_WEEKEND and _is_weekend(now):
+    now = day if now is None else now
+    if config.schedule_mode is LifecycleScheduleMode.WEEKDAY_WEEKEND and _is_weekend(day):
         profile = _ScheduleProfile(
             night_fixed_time=(
                 config.weekend_night_fixed_time
@@ -410,7 +474,75 @@ def _active_profile(
             profile.morning_fixed_time, config.morning_not_before, config.morning_not_after
         ),
     )
-    return profile
+    return profile._replace(night_after_midnight=_night_starts_after_midnight(config, profile))
+
+
+# Just above the elevation sun.sun reports at the event (-0.37 and -6.0 degrees, lower
+# for a site above sea level): below it the event has passed.
+_SUN_NIGHT_EVENT_ELEVATION_DEG = {SunEvent.SUNSET: -0.3, SunEvent.DUSK: -5.95}
+
+
+def _sun_night_start(
+    now: datetime,
+    sun_elevation_deg: float | None,
+    config: NightDayLifecycleConfig,
+    sun_event_times: SunEventTimes | None,
+) -> datetime | None:
+    """When the night of the current evening starts by sunset or dusk.
+
+    An evening runs from noon to noon, so an event after midnight still belongs to
+    it. sun.sun reports the next occurrence only. One beyond this evening means that
+    this evening's has passed, or that there is none (midnight sun, white nights, or
+    a sun that did not rise); the sun elevation tells the two apart. Without an
+    event the evening has no start of its own, only a configured latest time.
+    None without sun data.
+    """
+    if sun_event_times is None:
+        return None
+    event = config.night_sun_event
+    upcoming = (
+        sun_event_times.next_sunset if event is SunEvent.SUNSET else sun_event_times.next_dusk
+    )
+    if upcoming is None:
+        return None
+    noon = now.replace(hour=12, minute=0, second=0, microsecond=0)
+    if now < noon:
+        noon -= timedelta(days=1)
+    next_noon = noon + timedelta(days=1)
+    midnight = next_noon.replace(hour=0)
+
+    if upcoming < next_noon:
+        start = upcoming
+    elif (
+        sun_elevation_deg is None
+        or sun_elevation_deg < _SUN_NIGHT_EVENT_ELEVATION_DEG[event]
+        # Twilight before sunrise: this evening's dusk is over, unless the sun still sinks
+        # or the next evening has no dusk either.
+        or (
+            now >= midnight
+            and sun_elevation_deg < 0.0
+            and sun_event_times.rising is not False
+            and upcoming < next_noon + timedelta(days=1)
+        )
+    ):
+        start = min(upcoming - timedelta(days=1), now)
+    else:
+        start = next_noon
+
+    earliest, latest = config.night_not_before, config.night_not_after
+    if earliest is not None and latest is not None and earliest > latest:
+        return start  # invalid window: no clamp, as in clamp_time()
+
+    def in_this_evening(limit: time) -> datetime:
+        return (noon if limit >= time(12, 0) else midnight).replace(
+            hour=limit.hour, minute=limit.minute, second=limit.second)
+
+    # An earliest time after midnight does not hold back an event before midnight.
+    if earliest is not None and (earliest >= time(12, 0) or start >= midnight):
+        start = max(start, in_this_evening(earliest))
+    if latest is not None:
+        start = min(start, in_this_evening(latest))
+    return start
 
 
 def _morning_elevation_met(
@@ -446,10 +578,19 @@ def _night_time_met(
     sunrise, like the carryover. See "Night time after midnight" in the module
     docstring.
     """
-    if not _time_threshold_met(now, profile.night_fixed_time):
-        return False
-    if not _night_starts_after_midnight(config, profile):
-        return True
+    if config.night_sun_event in _SUN_NIGHT_EVENT_ELEVATION_DEG:
+        start = _sun_night_start(now, sun_elevation_deg, config, sun_event_times)
+        if start is None or now < start:
+            return False
+        if now.time() >= time(12, 0):
+            return True
+        if start.date() != now.date():
+            return False  # the carryover's case
+    else:
+        if not _time_threshold_met(now, profile.night_fixed_time):
+            return False
+        if not profile.night_after_midnight:
+            return True
     if morning_done:
         return False
     if not config.morning_enabled or config.morning_trigger is MorningTrigger.DISABLED:
@@ -520,16 +661,12 @@ def _is_night_carryover(
     # time alone — no elevation cross-check is required when data is absent.
     # When elevation is available, require sun below the horizon (< 0°) as a
     # cross-check to prevent false positives in unusual config combinations.
-    if profile.night_fixed_time is None:
-        return False
-    if _night_starts_after_midnight(config, profile):
-        # Tonight begins at its own time; only an evening night of yesterday is carried.
-        yesterday = _active_profile(now - timedelta(days=1), config)
-        if (
-            _time_threshold_met(now, profile.night_fixed_time)
-            or _night_starts_after_midnight(config, yesterday)
-        ):
+    if config.night_sun_event in _SUN_NIGHT_EVENT_ELEVATION_DEG:
+        start = _sun_night_start(now, sun_elevation_deg, config, sun_event_times)
+        if start is None or now < start or start.date() == now.date():
             return False
+    elif profile.night_fixed_time is None or profile.night_after_midnight:
+        return False  # a night time after midnight begins at its own time
     if sun_elevation_deg is None:
         return True  # FIXED_TIME: before noon, morning not fired → carryover confirmed
     return sun_elevation_deg < _CARRYOVER_SUN_ELEVATION_DEG
@@ -563,7 +700,7 @@ def check_night_interval_active(
     config.night_sun_event is set; omitting it (default None) preserves
     prior behavior for every config without a sun-event override.
     """
-    if not config.night_enabled or not _is_month_active(now, config):
+    if not config.night_enabled or not _is_month_active(_night_plan_day(now, config), config):
         return False
     profile = _active_profile(now, config, sun_event_times)
     if LifecycleEngine._check_night_trigger(
@@ -596,7 +733,7 @@ class LifecycleEngine:
         morning_done: bool = False,
     ) -> LifecycleState:
         profile = _active_profile(now, config, sun_event_times)
-        month_active = _is_month_active(now, config)
+        month_active = _is_month_active(_night_plan_day(now, config), config)
         is_night = (
             config.night_enabled
             and month_active
@@ -620,19 +757,14 @@ class LifecycleEngine:
             return LifecycleState.NIGHT
 
         if previous_lifecycle_state is LifecycleState.NIGHT:
-            # When morning trigger is disabled, or the schedule just rolled
-            # out of its active months, skip the MORNING transition event and
-            # go directly to DAY so we don't get stuck in NIGHT indefinitely.
-            if (
-                not config.morning_enabled
-                or config.morning_trigger is MorningTrigger.DISABLED
-                or not month_active
-            ):
+            # When morning trigger is disabled, skip the MORNING transition event
+            # and go directly to DAY so we don't get stuck in NIGHT indefinitely.
+            if not config.morning_enabled or config.morning_trigger is MorningTrigger.DISABLED:
                 return LifecycleState.DAY
-            is_morning_threshold_met = self._check_morning_trigger(
-                now, sun_elevation_deg, config, profile, sun_event_times
-            )
-            return LifecycleState.MORNING if is_morning_threshold_met else LifecycleState.NIGHT
+            if self.is_morning_trigger_due(now, sun_elevation_deg, config, sun_event_times):
+                return LifecycleState.MORNING
+            # Out of the active months the night does not wait for a later morning.
+            return LifecycleState.NIGHT if month_active else LifecycleState.DAY
 
         return LifecycleState.DAY
 
@@ -669,12 +801,13 @@ class LifecycleEngine:
         must never fire before the real trigger would have, regardless of
         what state the coordinator happened to start in.
 
-        False when the month is not active or morning is disabled/
-        DISABLED-triggered -- deferring to _check_morning_trigger()'s own
-        DISABLED handling and the month gate, so there is exactly ONE
-        place (this module) that knows when Morning is due.
+        False when the month of the night that this morning ends is not
+        active or morning is disabled/DISABLED-triggered -- deferring to
+        _check_morning_trigger()'s own DISABLED handling and the month gate,
+        so there is exactly ONE place (this module) that knows when Morning
+        is due.
         """
-        if not config.morning_enabled or not _is_month_active(now, config):
+        if not config.morning_enabled or not _is_month_active(_last_night_day(now, config), config):
             return False
         profile = _active_profile(now, config, sun_event_times)
         return self._check_morning_trigger(
@@ -682,16 +815,23 @@ class LifecycleEngine:
 
     def schedule_diagnostics(
         self, now: datetime, config: NightDayLifecycleConfig,
+        lifecycle_state: LifecycleState = LifecycleState.DAY,
     ) -> ScheduleDiagnostics:
         """Return which schedule source (same_every_day/weekday/weekend) and
         month-gate applied for `now` — read-only, mirrors the exact selection
-        _active_profile() already makes internally (B3-010 Diagnostics-Nachweis)."""
+        _active_profile() already makes internally (B3-010 Diagnostics-Nachweis).
+        A night reports the plan it started with, a morning the month of its night."""
+        night = lifecycle_state is LifecycleState.NIGHT
+        morning = lifecycle_state is LifecycleState.MORNING
+        plan_day = _night_plan_day(now, config) if night else now
+        month_day = _last_night_day(now, config) if morning else plan_day
         source = (
-            ("weekend" if _is_weekend(now) else "weekday")
+            ("weekend" if _is_weekend(plan_day) else "weekday")
             if config.schedule_mode is LifecycleScheduleMode.WEEKDAY_WEEKEND
             else "same_every_day"
         )
-        return ScheduleDiagnostics(source=source, month_active=_is_month_active(now, config))
+        return ScheduleDiagnostics(
+            source=source, month_active=_is_month_active(month_day, config))
 
     @staticmethod
     def _check_night_trigger(

@@ -815,6 +815,25 @@ class TestLifecycleBoundaryComputation:
                                       morning_trigger=MorningTrigger.BOTH))
         assert coord._next_lifecycle_boundary(_local(2026, 6, 30, 5, 0)) is not None
 
+    def test_the_night_time_follows_the_evening_across_a_weekend(self):
+        from custom_components.smartshading.models.lifecycle import LifecycleScheduleMode
+
+        # 2026-06-26 is a Friday.
+        evening, _ = _make_coord_lc(_lc(
+            schedule_mode=LifecycleScheduleMode.WEEKDAY_WEEKEND,
+            weekday_night_fixed_time=_time(23, 0), weekend_night_fixed_time=_time(22, 0)))
+        for now, expected in ((_local(2026, 6, 27, 7, 0), _local(2026, 6, 27, 22, 0)),
+                              (_local(2026, 6, 29, 7, 0), _local(2026, 6, 29, 23, 0))):
+            assert evening._next_lifecycle_boundary(now) == (expected, "night_start")
+
+        # Sunday's night time after midnight is due on Monday, whose own is in the evening.
+        late, _ = _make_coord_lc(_lc(
+            schedule_mode=LifecycleScheduleMode.WEEKDAY_WEEKEND,
+            weekday_night_fixed_time=_time(22, 0), weekend_night_fixed_time=_time(1, 0)))
+        for now in (_local(2026, 6, 28, 12, 0), _local(2026, 6, 29, 0, 30)):
+            assert late._next_lifecycle_boundary(now) == (
+                _local(2026, 6, 29, 1, 0), "night_start")
+
     def test_disabled_has_no_boundary(self):
         coord, _ = _make_coord_lc(_lc(night_enabled=False, morning_enabled=False))
         assert coord._next_lifecycle_boundary(_local(2026, 6, 30, 5, 0)) is None

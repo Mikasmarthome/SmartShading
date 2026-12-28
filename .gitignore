@@ -49,10 +49,10 @@ Thumbs.db
 external_analysis/
 *.zip
 
-# Internal working / audit / research documents — kept locally, not part of the
-# public release. The published package is the integration plus README/LICENSE/
-# hacs.json (see RELEASE_PREP_AUDIT.md for the release allowlist).
-docs/
+# Internal working / audit / research documents — not part of the public release.
+# docs/ is deliberately NOT ignored: it holds only the public changelog and
+# release notes. The allowed top-level entries are enforced by
+# tests/test_a8_repo_hygiene.py.
 ARCHITECTURE.md
 *_AUDIT.md
 TODO.md

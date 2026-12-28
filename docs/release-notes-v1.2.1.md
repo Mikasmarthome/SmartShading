@@ -1,0 +1,135 @@
+# SmartShading v1.2.1
+
+SmartShading 1.2.1 is a stable maintenance release with fifteen fixes. It adds no
+features, settings or entities, and safety thresholds are unchanged.
+
+## Fixed
+
+- **Glare shading after a restart waits for the solar sensor.** If a configured
+  solar sensor had not reported yet, the weather estimate alone could start glare
+  shading shortly after a restart. Glare now waits for the first sensor value; the
+  wait ends after two minutes at the latest, and its end is evaluated at once
+  instead of on the next periodic cycle. Meanwhile the window holds its position
+  unless another rule applies. A scheduled morning opening that is due during the
+  wait waits as well when glare could apply to the window, so a shaded window is
+  not opened and closed again shortly afterwards. The opening is not lost: it
+  follows after the wait unless glare or another protection applies then. Safety,
+  night, absence and installations without a solar sensor are unchanged.
+- **A cover moved by hand while SmartShading holds its position is recognized as a
+  manual override.** During the wait for the solar sensor, while presence could not
+  be determined, and while sun data was missing since the start, such a movement
+  could go unnoticed. The next automatic command then moved the cover away from the
+  position chosen by hand.
+- **A cover's own movement is no longer taken for a manual override when another
+  cover of the same window fails.** If the command to one cover of a window failed,
+  the movement of the others was not remembered as SmartShading's own. The next hold
+  or a new target could then set a manual override. Movements by hand are still
+  recognized.
+- **The morning position is kept when sun data is missing at the change to
+  morning.** The configured morning position was skipped for that day. It now follows
+  once sun data is available again, unless a protection, an absence or a manual
+  override applies then.
+- **The morning opening happens once a day.** If the morning started by sun elevation
+  and sun data was missing before the fixed morning time, SmartShading took the time
+  in between for night again and could move the cover to the morning position a
+  second time, also after a reload. A window that a night really closed again still
+  gets its morning opening.
+- **Hold time and cooldown also apply when another cover of the same window fails.**
+  If the command to one cover failed, the others could move on in the next cycle, for
+  example from the morning position to fully open. They now keep their position as
+  after a cycle without a failure. The failed cover still receives commands, and
+  safety protection is not delayed.
+- **Shading opens promptly when the sun has left the window.** The hold time between
+  two comfort movements was meant to end early in this case, but the last check before
+  the command did not know about it, so the cover stayed shaded for up to an hour. The
+  hold time still applies while the sun is at the window and after the morning position.
+- **A cover moved by hand is not held after the override has ended.** The same check also
+  took back this release, so the next shading or opening could wait for the rest of
+  the hour. A cover that reports its position late or not at all is still held.
+- **A manual override with a fixed duration ends when its time is up.** If the cover
+  had to open afterwards while the sun was still at the window, SmartShading took the
+  unchanged position for a new movement by hand and started the override again, often
+  several times in a row, so the cover could stay where it was for hours. The same
+  could happen with a later shading target. It now stays ended until the cover is
+  really moved by hand.
+- **A cover moved by hand to the same position again is recognized.** After an override
+  had ended by time (at a fixed clock time or through the safety timeout), a later movement
+  by hand to the same position was not seen as an override, and the next automatic
+  command moved the cover away from it.
+- **A morning below the horizon starts at the configured sun elevation.** With a fixed
+  night time and a morning by sun elevation below 0 degrees, such as "Dawn", the time until
+  sunrise was read as night again, in normal operation and after a reload, so the
+  window opened only at sunrise or at the stored morning time. A sun that is
+  still setting after midnight does not start the morning.
+  **Covers can now open earlier than before:** with a morning at -6 degrees or -12 degrees and a
+  fixed night time, or one combined with the sun elevation, they open when the sun reaches
+  that elevation. In summer this can be an hour or more earlier. To open later,
+  set a higher morning sun elevation.
+- **The next cover starts 2 s after the real end of travel, also after a restart.**
+  If a cover was not available yet when SmartShading started, its position feedback
+  was treated as unreliable until the next reload. Between intermediate positions
+  (1 to 99 %) SmartShading then waited for an estimate based on 30 s for the full
+  travel: too long for fast covers, and for slow ones the next cover could start
+  before the travel had ended. The cover is now assessed once it reports a state.
+  Covers without usable feedback still use the estimate. For the affected covers,
+  a stop by hand during a travel and Learning now also use the reported position,
+  as they already did for covers that were available at the start.
+- **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
+  falling back to the recommendation.
+- **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
+  evaluated window.
+- **Diagnostics: the download of a zone contains only that zone.** Every download
+  carried the Support and Research data of all zones, so the downloads of an
+  installation with several zones repeated the same data. A download now holds the
+  selected zone only. The size limit of its Support and Research data depends on the
+  number of active zones: 2 MB with one zone, about 1 MB with two and about 300 KB
+  with eight or more, so that a zone keeps at least the exported history of its
+  former equal share. The truncation data in the download states what was left out.
+  To report a problem that affects several zones, download the diagnostics of each
+  of them. The stored learning history is unchanged.
+
+## Known limitation
+
+If a cover first reports an outdated position after a restart or reload and
+corrects it later, SmartShading cannot tell this from a movement by hand and may set
+a manual override. Automatic commands for that window then pause until the override
+ends; safety protection keeps priority. To end it at once, call
+`smartshading.clear_manual_override` for the window's "Override active" entity.
+
+## Before you upgrade
+
+- Requires Home Assistant 2026.8.0 or newer (unchanged since 1.2.0).
+- Take a full Home Assistant backup first.
+- When you upgrade from v1.1.x, read the upgrade notes of v1.2.0 in the
+  [CHANGELOG](https://github.com/Mikasmarthome/SmartShading/blob/v1.2.1/docs/changelog.md)
+  first. They still apply, above all: check the hardware type of every window
+  before you enable Active Control.
+- SmartShading cannot guarantee the physical safety of your hardware and must not
+  be your only wind protection.
+
+## Installation
+
+1. In HACS, open SmartShading and choose **Update** (or **Download** for a new
+   installation).
+2. Restart Home Assistant.
+
+Manual installation: copy `custom_components/smartshading` from the `v1.2.1`
+source archive into your configuration and restart.
+
+## Validation
+
+- 6324 tests passed (6 skipped) in the complete stub suite, with deprecation
+  warnings treated as errors.
+- 890 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+  and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
+  is not fully validated.
+- The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1
+  itself has not been run there.
+- **Not validated on physical hardware.** The automated tests are not tests on
+  physical devices.
+
+## Feedback
+
+Please open a [GitHub issue](https://github.com/Mikasmarthome/SmartShading/issues)
+with the steps to reproduce, your Home Assistant version, the cover type, a
+**Diagnostics** download of the affected zone and the relevant log lines.

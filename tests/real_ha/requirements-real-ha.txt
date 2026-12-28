@@ -1,5 +1,5 @@
 # Requirements for tests/real_ha/ -- tests that run against a real Home Assistant.
-# Separate from requirements-test.txt (the stub-based suite), which deliberately
+# Separate from tests/requirements_test.txt (the stub-based suite), which deliberately
 # never installs the real `homeassistant` package.
 #
 # pytest-homeassistant-custom-component pins its matching homeassistant, pytest,

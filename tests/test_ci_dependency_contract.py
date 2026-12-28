@@ -1,19 +1,19 @@
 """Dependency contract: every external (non-stdlib, non-repo-internal)
 top-level import actually used by tests/ or custom_components/smartshading/
-must be covered by requirements-test.txt — the single source of truth the
+must be covered by tests/requirements_test.txt — the single source of truth the
 CI Pytest workflow installs from (.github/workflows/pytest.yml).
 
 Deliberately narrow and AST-based (not a "does pip freeze match" check,
 which would be fragile against transitive dependencies, platform-specific
 packages, or dev-only tools unrelated to running the suite). This test only
 asks: "does every module this codebase actually `import`s at the top level
-have an entry in requirements-test.txt, or is it explicitly and
+have an entry in tests/requirements_test.txt, or is it explicitly and
 deliberately exempted with a documented reason?"
 
 `homeassistant` is the one deliberate exemption: the entire test suite
 stubs it via tests/conftest.py and per-file sys.modules injection rather
 than depending on the real (very large) `homeassistant` PyPI package — see
-requirements-test.txt's own header comment for the full rationale.
+tests/requirements_test.txt's own header comment for the full rationale.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-_REQUIREMENTS_FILE = _REPO_ROOT / "requirements-test.txt"
+_REQUIREMENTS_FILE = _REPO_ROOT / "tests" / "requirements_test.txt"
 
 # Modules that are real top-level imports in this codebase but must NOT be
 # installed as a test dependency, with the reason why. Do not add an entry
@@ -52,7 +52,7 @@ _DELIBERATELY_STUBBED_NOT_INSTALLED = {
         "R14) for real time control against the real, installed "
         "homeassistant package's dt_util — pytest-homeassistant-custom-"
         "component pulls freezegun in transitively as its own dependency, "
-        "so it is never listed in requirements-test.txt for the same "
+        "so it is never listed in tests/requirements_test.txt for the same "
         "reason as pytest_homeassistant_custom_component itself above: "
         "installed only via tests/real_ha/requirements-real-ha.txt, never "
         "into this suite's own .venv_t17."
@@ -94,7 +94,7 @@ def _collect_top_level_imports(root: Path) -> dict[str, str]:
 def _parse_requirements_names(path: Path) -> set[str]:
     """Best-effort package-name extraction from a plain requirements.txt
     (no markers/extras/VCS URLs used in this file — kept simple
-    deliberately; see requirements-test.txt itself)."""
+    deliberately; see tests/requirements_test.txt itself)."""
     names = set()
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
@@ -132,20 +132,20 @@ class TestDependencyContract:
                 continue
             # No import-name -> PyPI-name remapping table: every current
             # external import (pytest, voluptuous) already matches its
-            # requirements-test.txt entry verbatim. If a future dependency
+            # tests/requirements_test.txt entry verbatim. If a future dependency
             # ever needs one (e.g. import name != PyPI name), add a small,
             # explicitly-justified mapping here rather than reintroducing a
             # speculative table with no current effect.
             if name.lower() not in requirements:
                 violations.append(
                     f"{name!r} (imported in {example_file}) has no matching entry in "
-                    f"requirements-test.txt and is not in _DELIBERATELY_STUBBED_NOT_INSTALLED"
+                    f"tests/requirements_test.txt and is not in _DELIBERATELY_STUBBED_NOT_INSTALLED"
                 )
         assert not violations, "\n".join(violations)
 
     def test_requirements_file_has_no_unused_entries(self) -> None:
         """Softer, informational-direction check: every package actually
-        listed in requirements-test.txt should correspond to something the
+        listed in tests/requirements_test.txt should correspond to something the
         codebase really imports (tzdata is exempt — it backs zoneinfo's
         runtime data lookup, not a Python-level import name)."""
         requirements = _parse_requirements_names(_REQUIREMENTS_FILE)
@@ -157,7 +157,7 @@ class TestDependencyContract:
         imported_names = {name.lower() for name in all_imports}
 
         unused = requirements - imported_names - runtime_data_only_packages
-        assert not unused, f"requirements-test.txt lists packages never imported: {unused}"
+        assert not unused, f"tests/requirements_test.txt lists packages never imported: {unused}"
 
     def test_zoneinfo_usage_implies_tzdata_dependency(self) -> None:
         """Any file that constructs zoneinfo.ZoneInfo(...) needs the

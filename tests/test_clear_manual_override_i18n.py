@@ -40,7 +40,7 @@ class TestServiceStringsPresentEverywhere:
 
 class TestServicesYaml:
     def test_services_yaml_exists_and_defines_clear_manual_override(self) -> None:
-        # No PyYAML dependency in this test suite (see requirements-test.txt) —
+        # No PyYAML dependency in this test suite (see tests/requirements_test.txt) —
         # a plain top-level-key/structure check is sufficient here; the YAML
         # itself is trivial and Hassfest already validates it as real YAML.
         path = _INTEGRATION_ROOT / "services.yaml"

@@ -26,7 +26,7 @@ reuse of the one field the coordinator already maintains for exactly one
 still-active comfort dispatch at a time.
 
 Because HA's own DataUpdateCoordinator is deliberately NOT a project test
-dependency (see requirements-test.txt's docstring — it pulls a large
+dependency (see tests/requirements_test.txt's docstring — it pulls a large
 dependency tree the test suite never otherwise exercises),
 `_RealBehaviorDataUpdateCoordinator` below is a *behavior-faithful port*,
 not a mock: its locking/timer control flow is reproduced line-for-line from

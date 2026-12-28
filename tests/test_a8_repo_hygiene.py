@@ -8,7 +8,8 @@
   fail silently, and its per-file collection gate compares whole relative paths
   recursively (the gate's own script is executed here against simulated
   repositories and collect results, positive and negative),
-* production docstrings and comments name only modules that exist.
+* production docstrings and comments name only modules that exist,
+* the repository root holds only the agreed files and folders.
 
 The checks ask git itself (``git check-ignore``, ``git ls-files``), so they
 follow the real ignore rules -- ``.gitignore``, ``.git/info/exclude`` and a
@@ -35,6 +36,14 @@ _TEST_FILE = r"(^|/)(test_[^/]*\.py|[^/]*_test\.py|conftest\.py|pytest\.ini|requ
 
 def _git(*args: str, cwd: Path = _ROOT) -> subprocess.CompletedProcess:
     return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=False)
+
+
+# Everything that may be tracked at the top level. A new entry is a deliberate
+# decision of the maintainer, not a side effect of a change.
+_ALLOWED_ROOT_ENTRIES = frozenset({
+    ".github", "brand", "custom_components", "docs", "tests",
+    ".gitignore", "CONTRIBUTING.md", "LICENSE", "README.md", "SECURITY.md", "hacs.json",
+})
 
 
 def _in_git_work_tree() -> bool:
@@ -76,6 +85,23 @@ def _real_ha_files_on_disk_not_tracked(cwd: Path = _ROOT) -> list[str]:
         if "__pycache__" not in p.parts
     }
     return sorted(on_disk - tracked)
+
+
+def _unexpected_root_entries(cwd: Path = _ROOT) -> list[str]:
+    listing = _git("ls-files", "-z", cwd=cwd)
+    assert listing.returncode == 0, listing.stderr
+    tracked = {path.split("/", 1)[0] for path in listing.stdout.split("\0") if path}
+    assert tracked, "git lists no tracked files"
+    return sorted(tracked - _ALLOWED_ROOT_ENTRIES)
+
+
+class TestRepositoryRoot:
+    def test_only_allowed_entries_are_tracked_at_the_root(self) -> None:
+        assert _unexpected_root_entries() == []
+
+    def test_a_new_root_file_or_folder_is_reported(self, tmp_path: Path) -> None:
+        repo = _repo_with(tmp_path, files=["README.md", "docs/changelog.md", "NOTES.md", "extra/file.txt"])
+        assert _unexpected_root_entries(repo) == ["NOTES.md", "extra"]
 
 
 class TestNewTestFilesAreNeverIgnored:

@@ -314,3 +314,31 @@ def test_a_morning_by_sun_event_ends_a_night_after_midnight():
     assert _state(_at(7, 30), config, LifecycleState.NIGHT, -5.0, after) is LifecycleState.MORNING
     for hour in (8, 13, 22):
         assert _state(_at(hour), config, LifecycleState.DAY, 5.0, after) is LifecycleState.DAY
+
+
+@pytest.mark.parametrize("no_morning", [
+    {"morning_enabled": False}, {"morning_trigger": MorningTrigger.DISABLED}],
+    ids=["morning_off", "trigger_disabled"])
+@pytest.mark.parametrize("night_trigger", [NightTrigger.FIXED_TIME, NightTrigger.BOTH])
+@pytest.mark.parametrize("sun", [_winter_sun, lambda now: None], ids=["sun", "no_sun_data"])
+def test_an_evening_night_without_a_morning_does_not_alternate(no_morning, night_trigger, sun):
+    """It used to change between day and night in every cycle after midnight."""
+    config = _config(night_trigger=night_trigger, night_sun_elevation_deg=-28.0,
+                     morning_fixed_time=None, **no_morning)
+    states = _run(config, sun, start=_at(12))
+    seen = list(states.values())
+    end = 8 if sun is _winter_sun else 12
+    # Two days from noon to noon; the second night ends at 8, or only after the run.
+    assert sum(a is not b for a, b in zip(seen, seen[1:])) == (4 if end == 8 else 3)
+    assert _night_hours(states, _TUESDAY + timedelta(days=1)) == [*range(0, end), 22, 23]
+
+
+def test_an_evening_night_by_sun_event_without_a_morning_does_not_alternate():
+    config = _config(night_trigger=NightTrigger.FIXED_TIME, night_fixed_time=None,
+                     night_sun_event=SunEvent.SUNSET, morning_fixed_time=None, morning_enabled=False)
+    times = SunEventTimes(next_sunset=_at(16, day=_TUESDAY + timedelta(days=1)), rising=True)
+    previous = LifecycleState.NIGHT
+    for hour in range(0, 12):
+        now = _at(hour, day=_TUESDAY + timedelta(days=1))
+        previous = _state(now, config, previous, _winter_sun(now), times)
+        assert previous is (LifecycleState.NIGHT if hour < 8 else LifecycleState.DAY), hour

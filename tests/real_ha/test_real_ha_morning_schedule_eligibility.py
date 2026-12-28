@@ -1191,6 +1191,17 @@ def _real_sun(h: MorningMixin):
     return publish
 
 
+def _in_reykjavik(h: MorningMixin) -> None:
+    h.hass.config.latitude, h.hass.config.longitude, h.hass.config.elevation = 64.15, -21.94, 0
+    h.sun, add_zone = _real_sun(h), h.add_zone
+
+    async def add_zone_with_real_sun(*args, **kwargs):
+        h.sun(0.0)                                         # before the first evaluation
+        return await add_zone(*args, **kwargs)
+
+    h.add_zone = add_zone_with_real_sun
+
+
 async def _follow(h: MorningMixin, start: datetime, days: int) -> list[tuple[str, int]]:
     """A cycle every 30 minutes; returns (time, target) of the commands of the first cover."""
     moves = []
@@ -1211,14 +1222,7 @@ async def _follow(h: MorningMixin, start: datetime, days: int) -> list[tuple[str
 ], ids=["sunset_after_midnight", "no_dusk"])
 async def test_a_night_by_sun_event_in_the_far_north_ends_every_morning(morning, event, day, expected):
     h = morning
-    h.hass.config.latitude, h.hass.config.longitude, h.hass.config.elevation = 64.15, -21.94, 0
-    h.sun, add_zone = _real_sun(h), h.add_zone
-
-    async def add_zone_with_real_sun(*args, **kwargs):
-        h.sun(0.0)                                         # before the first evaluation
-        return await add_zone(*args, **kwargs)
-
-    h.add_zone = add_zone_with_real_sun
+    _in_reykjavik(h)
     h.lifecycle = _lifecycle(
         schedule_mode=LifecycleScheduleMode.SAME_EVERY_DAY, night_trigger=NightTrigger.FIXED_TIME,
         night_sun_event=event, morning_fixed_time=dt_time(7, 0))
@@ -1254,3 +1258,40 @@ async def test_the_weekend_night_position_does_not_apply_at_midnight(morning):
         assert await h.cycle(when, -20.0) == [], when
     _once_each(await h.cycle(_at(8, 0, day=FRIDAY), 5.0), h.covers(), 100)
     assert {t for _, t in await h.cycle(_at(22, 5, day=FRIDAY), -45.0)} == {30}
+
+
+@pytest.mark.parametrize("latest, expected", [(None, "06:30"), (dt_time(8, 0), "08:00")])
+async def test_a_morning_by_dawn_does_not_come_at_midnight_without_a_dawn(morning, latest, expected):
+    h = morning
+    _in_reykjavik(h)
+    h.lifecycle = _lifecycle(
+        schedule_mode=LifecycleScheduleMode.SAME_EVERY_DAY, night_trigger=NightTrigger.FIXED_TIME,
+        morning_sun_event=SunEvent.DAWN, morning_fixed_time=dt_time(6, 30), morning_not_after=latest)
+    day = datetime(2027, 6, 21, tzinfo=timezone.utc)
+    await _boot(h, zones=1, day=day)
+    assert await _follow(h, day.replace(hour=12, minute=30), 1) == [
+        ("21 22:00", 0), (f"22 {expected}", 100)]
+
+
+@pytest.mark.parametrize("no_morning", [
+    {"morning_enabled": False}, {"morning_trigger": MorningTrigger.DISABLED}],
+    ids=["morning_off", "trigger_disabled"])
+async def test_a_night_without_a_morning_keeps_a_manual_override(morning, no_morning):
+    """The change back to day at midnight ended it, and the cover left its position."""
+    morning.lifecycle = _lifecycle(night_trigger=NightTrigger.FIXED_TIME, **no_morning)
+    morning.override_policy = OverridePolicyConfig(
+        release_strategy=OverrideReleaseStrategy.LIFECYCLE, duration_min=720, night_duration_min=720)
+    h = await _boot(morning, zones=1)
+    await _into_the_night(h)
+    await h.pass_time(300)
+    h.move_by_hand("cover.z1a", 40)
+    await h.idle()
+    await h.cycle(_at(22, 30, add=0), -48.0)
+    detector = h.coord("z1")._override_detector
+    assert detector.get("z1_a", dt_util.utcnow()) is not None
+    seen = []
+    for minute in range(0, 60, 5):
+        commands = await h.cycle(_at(0, minute), -50.0)
+        seen.append((minute, commands, detector.get("z1_a", dt_util.utcnow()) is not None,
+                     h.lifecycle_states() == {LifecycleState.NIGHT}))
+    assert seen == [(minute, [], True, True) for minute in range(0, 60, 5)]

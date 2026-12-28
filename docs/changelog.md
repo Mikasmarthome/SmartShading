@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty-two fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -83,6 +83,15 @@ features, settings or entities, and safety thresholds are unchanged.
   the evening the night started on. The last night of the active months still gets its
   morning opening, and the first one starts in the evening of the first active day.
   Morning time and position remain those of the new day.
+- **A morning by sunrise or dawn no longer comes at midnight when the event does not
+  occur.** In far northern summers there is no dawn or sunrise for weeks, and in winter no
+  sunrise; the covers then opened at 00:00. On such a day the latest morning time now
+  applies, or the configured morning time if no latest time is set. To choose another time
+  for these days, set a latest morning time.
+- **A night without a configured morning stays stable after midnight.** From 00:00 on,
+  SmartShading changed between day and night in every cycle. This ended a manual override
+  that lasts until the next change of day and night, and the cover left the position chosen
+  by hand. The night now continues without interruption.
 - **Missing sun data after the morning opening no longer ends a manual override.** If the
   morning had started by sun elevation and sun data went missing before the fixed morning
   time, the change back to night and to morning again ended a manual override, and the

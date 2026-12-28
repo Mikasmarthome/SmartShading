@@ -67,6 +67,10 @@ A sunset or dusk as night event belongs to an evening, not to a calendar day:
 in summer it can come after midnight or not at all. _sun_night_start() decides
 these; the resolved time of day described next applies to the other events.
 
+A morning by sunrise or dawn must come every day, or the covers would stay closed
+for weeks. On a day without the event (_morning_event_missing()) the latest morning
+time applies, or the configured morning time if there is none.
+
 _resolve_sun_event_time() recovers "did today's occurrence of this event
 already happen" from HA's `next_*` attribute (which always points to the
 NEXT/future occurrence — once today's has passed, it points to tomorrow's
@@ -265,6 +269,30 @@ def _resolve_sun_event_time(now: datetime, next_event_local: datetime | None) ->
     return next_event_local.time()
 
 
+def _morning_event_missing(
+    now: datetime, event: SunEvent, sun_event_times: SunEventTimes | None
+) -> bool:
+    """True when today has no sunrise or dawn (white nights, midnight sun, polar night).
+
+    sun.sun reports the next occurrence only. One after tomorrow means that today has
+    none. One tomorrow normally means that today's has passed; that cannot be so long
+    before the same time of day, or while the sun still sinks towards solar midnight.
+    """
+    if sun_event_times is None or event not in (SunEvent.SUNRISE, SunEvent.DAWN):
+        return False
+    upcoming = (
+        sun_event_times.next_sunrise if event is SunEvent.SUNRISE else sun_event_times.next_dawn
+    )
+    if upcoming is None or upcoming.date() <= now.date():
+        return False
+    if upcoming.date() > (now + timedelta(days=1)).date():
+        return True
+    # The time of the event shifts by less than an hour from one day to the next.
+    return now < upcoming - timedelta(days=1, hours=1) or (
+        sun_event_times.rising is False and now.time() < time(6, 0)
+    )
+
+
 def _resolve_configured_sun_event_time(
     now: datetime,
     event: SunEvent | None,
@@ -456,7 +484,16 @@ def _day_profile(
                 now, config.night_sun_event, sun_event_times
             )
         )
-    if config.morning_sun_event is not None:
+    if config.morning_sun_event is not None and _morning_event_missing(
+        now, config.morning_sun_event, sun_event_times
+    ):
+        # See "Sun events": the latest time, otherwise the configured morning time.
+        profile = profile._replace(
+            morning_fixed_time=(
+                config.morning_not_after or profile.morning_fixed_time or _DEFAULT_MORNING_TIME
+            )
+        )
+    elif config.morning_sun_event is not None:
         profile = profile._replace(
             morning_fixed_time=_resolve_configured_sun_event_time(
                 now, config.morning_sun_event, sun_event_times
@@ -746,11 +783,16 @@ class LifecycleEngine:
         # Bootstrap carryover: when starting fresh (previous=DAY) after a restart
         # during the night continuation period (after midnight, before morning),
         # the FIXED_TIME trigger doesn't re-fire (00:15 < 21:00). Detect the
-        # carryover so night is correctly maintained after a restart.
+        # carryover so night is correctly maintained after a restart. Without a
+        # morning it also holds a running night, which would otherwise end at
+        # midnight and be bootstrapped again one cycle later, over and over.
+        no_morning = (
+            not config.morning_enabled or config.morning_trigger is MorningTrigger.DISABLED
+        )
         if (
             config.night_enabled
             and month_active
-            and previous_lifecycle_state is LifecycleState.DAY
+            and (previous_lifecycle_state is LifecycleState.DAY or no_morning)
             and _is_night_carryover(
                 now, sun_elevation_deg, config, profile, sun_event_times, morning_done)
         ):
@@ -759,7 +801,7 @@ class LifecycleEngine:
         if previous_lifecycle_state is LifecycleState.NIGHT:
             # When morning trigger is disabled, skip the MORNING transition event
             # and go directly to DAY so we don't get stuck in NIGHT indefinitely.
-            if not config.morning_enabled or config.morning_trigger is MorningTrigger.DISABLED:
+            if no_morning:
                 return LifecycleState.DAY
             if self.is_morning_trigger_due(now, sun_elevation_deg, config, sun_event_times):
                 return LifecycleState.MORNING

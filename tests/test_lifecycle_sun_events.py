@@ -39,6 +39,7 @@ Coverage:
   SE-18  Bug-injection sanity check: prove the resolution mechanism is real,
          not a tautology.
   SE-19  An event after midnight or a missing one, over months of real sun.
+  SE-20  A morning whose sunrise or dawn does not occur.
 """
 from __future__ import annotations
 
@@ -541,16 +542,19 @@ class _Sky:
         # sun.sun includes the refraction at the horizon: about -0.37 at sunset.
         return true + 0.46 if true > -1.0 else true
 
-    def settings(self, altitude: float, first: datetime, days: int) -> list[datetime]:
-        """Every time the sun sinks through `altitude`; none on a day it does not."""
+    def settings(
+        self, altitude: float, first: datetime, days: int, direction: int = 1,
+    ) -> list[datetime]:
+        """Every time the sun sinks (or, with -1, rises) through `altitude`; none on a
+        day it does not."""
         found = []
         for day in range(days):
             noon = first.astimezone(timezone.utc).replace(hour=12) + timedelta(days=day)
-            decl, eq_time = _sun_angles(noon + timedelta(hours=11 - self.longitude / 15))
+            decl, eq_time = _sun_angles(noon + timedelta(hours=11 * direction - self.longitude / 15))
             cos_h = ((math.sin(math.radians(altitude)) - math.sin(self.latitude) * math.sin(decl))
                      / (math.cos(self.latitude) * math.cos(decl)))
             if abs(cos_h) <= 1:
-                minutes = 4 * math.degrees(math.acos(cos_h)) - 4 * self.longitude - eq_time
+                minutes = direction * 4 * math.degrees(math.acos(cos_h)) - 4 * self.longitude - eq_time
                 found.append((noon + timedelta(minutes=minutes)).astimezone(self.tz))
         return found
 
@@ -679,3 +683,83 @@ class TestEventAfterMidnightOrMissing:
         ):
             assert engine.get_lifecycle_state(
                 _local(12, 15, hour), -5.0, cfg, previous, times) is expected, hour
+
+
+# ---------------------------------------------------------------------------
+# SE-20 — a morning whose sunrise or dawn does not occur.
+# ---------------------------------------------------------------------------
+
+def _mornings(place, event, first: tuple[int, int], days: int, **overrides):
+    """Night at 22:00, every five minutes: ({date: morning}, {date: event})."""
+    sky = _Sky(place)
+    engine = LifecycleEngine()
+    cfg = _config(**{**dict(night_sun_event=None, night_fixed_time=time(22, 0),
+                            morning_sun_event=event, morning_fixed_time=time(6, 30)), **overrides})
+    start = datetime(2026, *first, 12, tzinfo=sky.tz)
+    altitude, attribute = {SunEvent.SUNRISE: (-0.833, "next_sunrise"),
+                           SunEvent.DAWN: (-6.0, "next_dawn")}[event]
+    events = sky.settings(altitude, start - timedelta(days=1), days + 200, direction=-1)
+    state, mornings = LifecycleState.DAY, {}
+    for step in range(days * 288):
+        now = start + timedelta(minutes=5 * step)
+        elevation = sky.elevation(now)
+        times = SunEventTimes(
+            rising=sky.elevation(now + timedelta(minutes=1)) > elevation,
+            **{attribute: next(e for e in events if e > now)})
+        state = engine.get_lifecycle_state(now, elevation, cfg, state, times)
+        if state is LifecycleState.MORNING:
+            assert now.date() not in mornings, now
+            mornings[now.date()] = now
+    return mornings, {e.date(): e for e in events if start < e < now}
+
+
+class TestMissingMorningEvent:
+    @pytest.mark.parametrize("place, event, first, days", [
+        (_REYKJAVIK, SunEvent.DAWN, (5, 1), 110),      # white nights
+        (_TROMSO, SunEvent.SUNRISE, (5, 1), 110),      # midnight sun
+        (_TROMSO, SunEvent.SUNRISE, (11, 10), 90),     # polar night
+        (_BERLIN, SunEvent.DAWN, (6, 1), 30),          # always there
+    ], ids=["white_nights", "midnight_sun", "polar_night", "berlin"])
+    def test_the_configured_time_replaces_a_missing_event(self, place, event, first, days):
+        mornings, events = _mornings(place, event, first, days)
+        assert len(mornings) == days
+        odd = []
+        for day, at in mornings.items():
+            if day in events and timedelta(0) <= at - events[day] <= timedelta(minutes=5):
+                continue
+            if day in events or (at.hour, at.minute) != (6, 30):
+                odd.append(day)
+        # Only right next to a gap: the last event looks like a missing one, and the
+        # day before the first one looks like a day with an event.
+        assert len(odd) <= 2
+        for day in odd:
+            neighbours = {day - timedelta(days=1), day + timedelta(days=1)}
+            assert neighbours & set(events) and not neighbours <= set(events), day
+        assert not [at for at in mornings.values() if (at.hour, at.minute) == (0, 0)]
+
+    @pytest.mark.parametrize("overrides, expected", [
+        (dict(morning_not_after=time(8, 0)), (8, 0)),
+        (dict(morning_not_before=time(5, 0), morning_not_after=time(8, 0)), (8, 0)),
+        (dict(morning_not_before=time(7, 15)), (7, 15)),
+        (dict(morning_not_before=time(5, 0)), (6, 30)),
+        (dict(morning_fixed_time=None), (6, 30)),
+    ])
+    def test_the_limits_apply_without_an_event(self, overrides, expected):
+        mornings, events = _mornings(_TROMSO, SunEvent.SUNRISE, (6, 10), 5, **overrides)
+        assert events == {}
+        assert [(at.hour, at.minute) for at in mornings.values()] == [expected] * 5
+
+    def test_the_weekend_uses_its_own_configured_time(self):
+        mornings, _ = _mornings(
+            _TROMSO, SunEvent.SUNRISE, (6, 11), 4,      # Friday to Monday
+            schedule_mode=LifecycleScheduleMode.WEEKDAY_WEEKEND,
+            weekday_night_fixed_time=time(22, 0), weekend_night_fixed_time=time(22, 0),
+            weekday_morning_fixed_time=time(6, 0), weekend_morning_fixed_time=time(9, 0))
+        assert [at.hour for at in mornings.values()] == [6, 9, 9, 6]
+
+    def test_missing_sun_data_still_causes_no_morning(self):
+        cfg = _config(night_sun_event=None, night_fixed_time=time(22, 0),
+                      morning_fixed_time=time(6, 30))
+        for times in (None, SunEventTimes()):
+            assert LifecycleEngine().get_lifecycle_state(
+                _local(6, 16, 9, 0), None, cfg, LifecycleState.NIGHT, times) is LifecycleState.NIGHT

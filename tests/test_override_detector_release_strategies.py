@@ -2,7 +2,7 @@
 
 Complements test_override_detector.py (generic warmup/threshold/renewal/clear
 mechanics, all strategy-agnostic) and test_override_release.py (pure
-compute_expiry/extends_on_renewal/uses_post_expiry_baseline truth tables).
+compute_expiry/extends_on_renewal truth tables).
 This file proves tick() actually wires those pure functions correctly for a
 NEW override's expires_at and for RENEWAL semantics per strategy.
 

@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with thirteen fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with fifteen fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -48,6 +48,16 @@ features, settings or entities, and safety thresholds are unchanged.
 - **A cover moved by hand is not held after the override has ended.** The same check also
   took back this release, so the next shading or opening could wait for the rest of
   the hour. A cover that reports its position late or not at all is still held.
+- **A manual override with a fixed duration ends when its time is up.** If the cover
+  had to open afterwards while the sun was still at the window, SmartShading took the
+  unchanged position for a new movement by hand and started the override again, often
+  several times in a row, so the cover could stay where it was for hours. The same
+  could happen with a later shading target. It now stays ended until the cover is
+  really moved by hand.
+- **A cover moved by hand to the same position again is recognized.** After an override
+  had ended by time (at a fixed clock time or through the safety timeout), a later movement
+  by hand to the same position was not seen as an override, and the next automatic
+  command moved the cover away from it.
 - **A morning below the horizon starts at the configured sun elevation.** With a fixed
   night time and a morning by sun elevation below 0°, such as "Dawn", the time until
   sunrise was read as night again, in normal operation and after a reload, so the

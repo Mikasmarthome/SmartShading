@@ -271,19 +271,8 @@ class ManualOverride:
         release_strategy:      OverrideReleaseStrategy.value (v1.2.0-beta.1, T10;
                               renamed from T7's "duration_mode") — which policy
                               produced this override's expires_at. Needed for
-                              OverrideDetector's renewal and post-expiry re-arm/
-                              baseline semantics: DURATION mode's existing,
-                              intentionally unchanged "several stale cycles
-                              later, a fresh (short) override is expected
-                              again" behavior (see
-                              tests/test_override_detector.py
-                              TestOverrideDetectorTimeoutSuppression) must not
-                              be altered, while every other strategy (a much
-                              longer or unbounded single-boundary expiry)
-                              needs to distinguish "still the same stale
-                              deviation" from "a genuine new manual move"
-                              after a rare natural (safety-timeout) expiry —
-                              see OverrideDetector._maybe_arm_post_expiry_baseline().
+                              OverrideDetector's renewal semantics (only
+                              DURATION extends on a further movement).
                               Defaults to "duration" for entries persisted
                               before this field existed (pre-T7 flat
                               duration, and T7's "legacy" — see

@@ -12,7 +12,7 @@ Critically, this is a PRESENTATION-LAYER change only:
   - OverridePolicyConfig.release_strategy is still an OverrideReleaseStrategy
     (the original 7-value enum), completely UNCHANGED.
   - engines/override_release.py (compute_expiry, resolve_candidate_release,
-    extends_on_renewal, uses_post_expiry_baseline) is completely UNCHANGED.
+    extends_on_renewal) is completely UNCHANGED.
 
 So there is no data migration to perform for existing installs — an active
 override or a stored OverridePolicyConfig created by a pre-T21 build
@@ -35,7 +35,6 @@ from custom_components.smartshading.engines.override_release import (
     compute_expiry,
     extends_on_renewal,
     resolve_candidate_release,
-    uses_post_expiry_baseline,
 )
 from custom_components.smartshading.models.manual_override import (
     ManualOverride,

@@ -4798,6 +4798,70 @@ class TestAMoveByHandEndsTheHoldTime:
         assert s.calls_for("cover.b") == [10, 100]
 
 
+class TestTheEndOfAnOverride:
+    """Once an override has ended by time, the position it leaves behind is no new
+    movement by hand, however many cycles the next command takes.  As soon as the cover
+    has left that position, every movement by hand counts again."""
+
+    _SOLAR = "sensor.solar"
+    _BY_TIME = [OverrideReleaseStrategy.DURATION, OverrideReleaseStrategy.LIFECYCLE]
+
+    def _moved_by_hand(self, monkeypatch, strategy, position):
+        """Shaded to 10, moved by hand, then nothing to shade although the sun is still
+        at the window: the opening has to be confirmed by a second cycle."""
+        _fake_time_completion(monkeypatch)
+        s = _Scenario(ROLLER, cover_position=100)
+        s.coord._override_release_strategy = strategy
+        s.coord._override_duration_min = 30
+        s.coord._solar_radiation_sensor_id = self._SOLAR
+        s.hass.states.set(self._SOLAR, "800")
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=180.0, elevation=45.0)
+
+        async def move(domain, service, data, **kw):
+            s.set_cover_position(data["position"], cover=data["entity_id"])
+
+        s.hass.services.async_call = AsyncMock(side_effect=move)
+        s.cycle(0)
+        s.cycle(5)
+        assert s.position_calls == [10]
+        s.set_cover_position(position)
+        assert s.diag(s.cycle(10)).manual_override_active
+        s.hass.states.set(self._SOLAR, "0")
+        for minute in range(15, 40, 5):
+            assert s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == [10]                         # held for its full time
+        return s
+
+    @pytest.mark.parametrize("strategy", _BY_TIME)
+    def test_the_cover_opens_and_the_override_does_not_return(self, monkeypatch, strategy):
+        s = self._moved_by_hand(monkeypatch, strategy, 60)
+        for minute in range(40, 60, 5):
+            assert not s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == [10, 100]
+
+    @pytest.mark.parametrize("strategy", _BY_TIME)
+    def test_a_later_target_is_no_override_either(self, monkeypatch, strategy):
+        """The hand position equals the target when the override ends; the next target
+        does not turn it into a movement by hand."""
+        s = self._moved_by_hand(monkeypatch, strategy, 100)
+        for minute in (40, 45, 50):
+            assert not s.diag(s.cycle(minute)).manual_override_active
+        s.hass.states.set(self._SOLAR, "800")
+        assert not s.diag(s.cycle(55)).manual_override_active
+        assert s.position_calls == [10, 10]
+
+    @pytest.mark.parametrize("strategy", _BY_TIME)
+    def test_the_same_position_chosen_again_is_a_new_override(self, monkeypatch, strategy):
+        s = self._moved_by_hand(monkeypatch, strategy, 60)
+        for minute in range(40, 60, 5):
+            s.cycle(minute)
+        assert s.position_calls == [10, 100]
+        s.set_cover_position(60)
+        for minute in (60, 65, 70):
+            assert s.diag(s.cycle(minute)).manual_override_active
+        assert s.position_calls == [10, 100]                    # the user's choice stands
+
+
 class TestAMorningBelowTheHorizon:
     """A morning may be configured to start while the sun is still below the horizon.
     From then on the day must last, in normal operation and after a reload."""

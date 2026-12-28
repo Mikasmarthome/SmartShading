@@ -616,14 +616,8 @@ class TestOverrideDetectorTimeoutSuppression:
         # Regression for the exact field report shape: override at 100
         # expires, automatic target becomes 30, cover position stays 100
         # (never actually moved) — the cycle immediately following the
-        # expiry must not resurrect a new override. This is a one-shot
-        # grace cycle (matching the existing Active-Control-enable and
-        # lifecycle-transition suppression precedent, not a new multi-cycle
-        # grace mechanism): it gives the automatic decision one real chance
-        # to dispatch. If the cover genuinely still has not moved several
-        # cycles later, a fresh (shorter, daytime-scoped) override is
-        # expected again — that is unchanged, pre-existing behavior, not
-        # part of this fix's scope.
+        # expiry must not resurrect a new override.  Later cycles are covered by
+        # tests/test_override_fixed_time_rearm_baseline.py.
         _warmup(detector)
         detector.tick(
             window_id=_WINDOW,

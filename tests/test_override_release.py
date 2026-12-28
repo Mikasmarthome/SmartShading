@@ -12,7 +12,6 @@ from custom_components.smartshading.engines.override_release import (
     compute_expiry,
     extends_on_renewal,
     resolve_candidate_release,
-    uses_post_expiry_baseline,
 )
 from custom_components.smartshading.models.manual_override import OverrideReleaseStrategy
 from custom_components.smartshading.state_machine.states import DecisionCategory
@@ -107,22 +106,6 @@ class TestExtendsOnRenewal:
     ])
     def test_others_do_not_extend(self, strategy) -> None:
         assert extends_on_renewal(strategy) is False
-
-
-class TestUsesPostExpiryBaseline:
-    def test_duration_does_not_use_baseline(self) -> None:
-        assert uses_post_expiry_baseline(OverrideReleaseStrategy.DURATION) is False
-
-    @pytest.mark.parametrize("strategy", [
-        OverrideReleaseStrategy.FIXED_TIME,
-        OverrideReleaseStrategy.LIFECYCLE,
-        OverrideReleaseStrategy.FIRST_COMFORT,
-        OverrideReleaseStrategy.FIRST_PROTECTION,
-        OverrideReleaseStrategy.FIRST_ANY_DECISION,
-        OverrideReleaseStrategy.MANUAL,
-    ])
-    def test_others_use_baseline(self, strategy) -> None:
-        assert uses_post_expiry_baseline(strategy) is True
 
 
 class TestResolveCandidateRelease:

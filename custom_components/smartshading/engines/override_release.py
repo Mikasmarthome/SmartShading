@@ -102,16 +102,6 @@ def extends_on_renewal(strategy: OverrideReleaseStrategy) -> bool:
     return strategy in _EXTENDS_ON_RENEWAL
 
 
-def uses_post_expiry_baseline(strategy: OverrideReleaseStrategy) -> bool:
-    """True for every strategy except DURATION — see
-    OverrideDetector._maybe_arm_post_expiry_baseline()'s docstring for the
-    full rationale (DURATION's existing re-arm-after-stale-cycles behavior
-    is historical, tested, and deliberately left unchanged; every other
-    strategy's much longer/unbounded single-boundary expiry needs the
-    baseline to avoid silently re-arming from a stale, unmoved position)."""
-    return strategy is not OverrideReleaseStrategy.DURATION
-
-
 def resolve_candidate_release(
     *, strategy: OverrideReleaseStrategy, category: DecisionCategory
 ) -> bool:

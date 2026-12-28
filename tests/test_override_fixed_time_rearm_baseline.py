@@ -1,27 +1,11 @@
-"""Post-expiry re-arm/baseline semantics for FIXED_TIME overrides — T7
-pre-push review point 4.
+"""Post-expiry baseline semantics of OverrideDetector.
 
-Audit finding: OverrideDetector only ever compares the CURRENT observed
-position against a reference (smartshading_target / smartshading_assumed /
-existing.override_position) — it has no concept of "new movement" vs.
-"persisted stale deviation". Pre-existing (legacy) behavior already relies
-on this: after the one-shot F30 post-expiry suppression cycle, if the cover
-still hasn't moved on a LATER cycle, a fresh override is intentionally
-re-armed (see tests/test_override_detector.py
-TestOverrideDetectorTimeoutSuppression::test_no_reborn_override_on_the_cycle_right_after_timeout,
-whose own docstring explicitly documents this as unchanged, in-scope
-behavior).
-
-For FIXED_TIME mode this same mechanism would silently re-create an
-override that lasts up to ~24h from nothing more than an unmoved, stale
-position — a materially different (and surprising) consequence from
-legacy's modest duration_min-scale re-arm. This file proves the fix:
-ManualOverride now carries duration_mode; OverrideDetector records a
-post-expiry baseline ONLY for a just-expired FIXED_TIME override, and
-withholds new-override detection while the observed position still matches
-that baseline. Legacy mode is completely unaffected (no baseline is ever
-recorded for it) — proven by the counterpart test class here and by the
-full existing regression suite remaining green unchanged.
+OverrideDetector compares the observed position with a reference; it cannot see
+a movement as such.  After an override has ended by time the cover still stands
+at the hand-set position, and the first automatic command may take several
+cycles.  That unchanged position must not start a new override, for any release
+strategy, while a genuine movement (also one back to the same position after the
+cover has left it) must.
 """
 from __future__ import annotations
 
@@ -70,9 +54,7 @@ class TestNoAutomaticRearmFromPersistedStaleDeviation:
         )
         assert det.get("w1", t1) is None
 
-        # Cycles 2, 3, 4 — still no movement, several cycles later. Under
-        # legacy mode this would re-arm (documented, unchanged behavior);
-        # under fixed_time mode it must NOT.
+        # Cycles 2, 3, 4 — still no movement, several cycles later.
         for minutes in (10, 30, 120):
             t_n = t1 + timedelta(minutes=minutes)
             det.tick(
@@ -159,47 +141,41 @@ class TestGenuineNewMovementAfterExpiryStillArmsANewOverride:
         # override WAS created at 70, not withheld).
 
 
-class TestLegacyModeUnaffectedByRearmBaseline:
-    def test_legacy_mode_still_rearms_from_persisted_stale_deviation(self) -> None:
-        """Explicit counterpart proof: DURATION mode (T7's "legacy",
-        renamed)'s pre-existing behavior (a stale, unmoved deviation DOES
-        eventually re-arm a fresh override several cycles after natural
-        expiry) is completely unchanged — no baseline is ever recorded for
-        it (uses_post_expiry_baseline() is False only for DURATION; every
-        other strategy, including tick()'s own new default LIFECYCLE, DOES
-        use the baseline — see override_release.py). DURATION must
-        therefore be passed explicitly here, not relied on as a default."""
+class TestDurationOverrideEndsForGood:
+    """The plain timer follows the same rule as every other release strategy."""
+
+    def _tick(self, det, observed, now, *, target=0, assumed=None):
+        det.tick(
+            window_id="w1", observed_position=observed, smartshading_target=target,
+            smartshading_assumed=assumed, prev_state=ShadingState.OPEN, tolerance=10,
+            duration_min=120, now=now, release_strategy=OverrideReleaseStrategy.DURATION,
+        )
+        return det.get("w1", now)
+
+    def _expired(self):
         det = _detector_past_warmup()
         t0 = datetime(2026, 6, 15, 7, 0, tzinfo=_UTC)
-        det.tick(
-            window_id="w1", observed_position=30, smartshading_target=0,
-            prev_state=ShadingState.OPEN, tolerance=10, duration_min=120, now=t0,
-            release_strategy=OverrideReleaseStrategy.DURATION,
-        )  # DURATION ("legacy") mode, explicit
-        ov1 = det.get("w1", t0)
-        assert ov1 is not None
-        assert ov1.release_strategy == "duration"
+        assert self._tick(det, 30, t0).release_strategy == "duration"
+        end = t0 + timedelta(minutes=121)
+        assert det.get("w1", end) is None
+        return det, end
 
-        expired_now = t0 + timedelta(minutes=121)
-        assert det.get("w1", expired_now) is None
+    def test_an_unmoved_cover_does_not_start_it_again(self) -> None:
+        det, end = self._expired()
+        for minutes in (0, 5, 10, 120, 600):
+            assert self._tick(det, 30, end + timedelta(minutes=minutes)) is None
 
-        # F30 suppression cycle — cover still unmoved.
-        det.tick(
-            window_id="w1", observed_position=30, smartshading_target=0,
-            prev_state=ShadingState.OPEN, tolerance=10, duration_min=120, now=expired_now,
-            release_strategy=OverrideReleaseStrategy.DURATION,
-        )
-        assert det.get("w1", expired_now) is None
+    def test_a_new_movement_starts_a_new_one(self) -> None:
+        det, end = self._expired()
+        assert self._tick(det, 30, end) is None
+        now = end + timedelta(minutes=5)
+        renewed = self._tick(det, 70, now)
+        assert renewed.override_position == 70
+        assert renewed.expires_at == now + timedelta(minutes=120)
 
-        # A LATER cycle, still unmoved: DURATION mode re-arms (unchanged,
-        # pre-existing, explicitly documented behavior).
-        later = expired_now + timedelta(minutes=10)
-        det.tick(
-            window_id="w1", observed_position=30, smartshading_target=0,
-            prev_state=ShadingState.OPEN, tolerance=10, duration_min=120, now=later,
-            release_strategy=OverrideReleaseStrategy.DURATION,
-        )
-        rearmed = det.get("w1", later)
-        assert rearmed is not None
-        assert rearmed.override_position == 30
-        assert rearmed.release_strategy == "duration"
+    def test_the_same_position_counts_again_after_an_own_command(self) -> None:
+        det, end = self._expired()
+        assert self._tick(det, 30, end) is None
+        assert self._tick(det, 0, end + timedelta(minutes=5), assumed=0) is None
+        again = self._tick(det, 30, end + timedelta(minutes=10), assumed=0)
+        assert again is not None and again.override_position == 30

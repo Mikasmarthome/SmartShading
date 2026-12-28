@@ -48,7 +48,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, time, timedelta
 
-from .override_release import compute_expiry, extends_on_renewal, uses_post_expiry_baseline
+from .override_release import compute_expiry, extends_on_renewal
 from ..models.manual_override import ManualOverride, OverrideReleaseStrategy
 from ..state_machine.states import ShadingState
 
@@ -78,13 +78,9 @@ class OverrideDetector:
         self._active_overrides: dict[str, ManualOverride] = {}
         self._warmup_counters: dict[str, int] = {}
         self._suppress_ticks: set[str] = set()
-        # T7 review point 4 (generalized in T10 — see
-        # engines.override_release.uses_post_expiry_baseline()): post-expiry
-        # re-arm baseline, every release_strategy except DURATION. Not used
-        # by DURATION at all — DURATION's existing, intentionally-unchanged
-        # "several stale cycles later, a fresh (short) override forms again"
-        # behavior (tests/test_override_detector.py
-        # TestOverrideDetectorTimeoutSuppression) is untouched.
+        # Post-expiry re-arm baseline: the position an override that ended by
+        # time left behind, until the cover leaves it (see
+        # _arm_post_expiry_baseline()).
         self._post_expiry_baseline: dict[str, int] = {}
 
     # ------------------------------------------------------------------
@@ -105,39 +101,28 @@ class OverrideDetector:
         existing = self._active_overrides.get(window_id)
         if existing is not None and now >= existing.expires_at:
             del self._active_overrides[window_id]
-            self._maybe_arm_post_expiry_baseline(existing)
+            self._arm_post_expiry_baseline(existing)
             self.suppress_next_override_tick(window_id)
             return None
         return existing
 
-    def _maybe_arm_post_expiry_baseline(self, expired: ManualOverride) -> None:
-        """T7 review point 4, generalized in T10: an override released via
-        its own (optional, defensive) expires_at safety-net can expire with
-        the cover still sitting at its old, un-moved manual position (no new
-        user action, no dispatch has happened yet). Without this, the very
-        next tick() cycle after the one-shot F30 suppression is consumed
-        would see that unchanged position deviate from the automatic target
-        and immediately re-arm a BRAND NEW override — for a long/unbounded
-        single-boundary strategy, that means silently extending the hold by
-        up to the full safety-timeout again, from a stale deviation alone,
-        not a genuine new manual movement.
+    def _arm_post_expiry_baseline(self, expired: ManualOverride) -> None:
+        """Remember the position of an override that has just ended by time.
 
-        Recording the just-expired override's own position as a baseline
-        lets tick() (see the "existing is None" branch) recognize "this is
-        still the same old deviation" and withhold detection until the
-        observed position genuinely changes away from that baseline — at
-        which point it IS a real new movement and re-arms normally.
+        The cover still stands there and nobody has moved it, but the first
+        automatic command may take several cycles (the fallback open needs a
+        confirming cycle, the action interval may still run, the cover may be
+        unavailable).  The one-shot suppression covers only the first of them;
+        without the baseline a later tick() would take the unchanged position
+        for a new manual movement and start the override again, for its full
+        duration, over and over.
 
-        Scoped to every release_strategy except DURATION (see
-        engines.override_release.uses_post_expiry_baseline()) — DURATION's
-        existing "several stale cycles later, a fresh (short) override is
-        expected again" behavior is unchanged (see class docstring /
-        __init__ comment) — the consequence there (a modest duration_min-
-        scale extension) does not warrant changing well-established,
-        explicitly-tested behavior.
+        tick() therefore withholds detection until the observed position has
+        left the baseline.  From then on every manual movement counts again,
+        including one back to the same position.  Applies to every
+        release_strategy.
         """
-        if uses_post_expiry_baseline(OverrideReleaseStrategy(expired.release_strategy)):
-            self._post_expiry_baseline[expired.window_id] = expired.override_position
+        self._post_expiry_baseline[expired.window_id] = expired.override_position
 
     # ------------------------------------------------------------------
     # Restart-safe persistence
@@ -281,7 +266,7 @@ class OverrideDetector:
         existing = self._active_overrides.get(window_id)
         if existing is not None and now >= existing.expires_at:
             del self._active_overrides[window_id]
-            self._maybe_arm_post_expiry_baseline(existing)
+            self._arm_post_expiry_baseline(existing)
             existing = None
             self.suppress_next_override_tick(window_id)
 
@@ -300,6 +285,16 @@ class OverrideDetector:
         if observed_position is None:
             return
 
+        # The cover has left the position of the expired override (moved by
+        # SmartShading or by hand): from now on that position is an ordinary one
+        # again.  Checked before the own-command guard below, which would
+        # otherwise keep the baseline alive after SmartShading's own command and
+        # hide a later manual move back to the same position.
+        baseline = self._post_expiry_baseline.get(window_id)
+        if baseline is not None and abs(observed_position - baseline) > tolerance:
+            del self._post_expiry_baseline[window_id]
+            baseline = None
+
         if existing is None:
             # Own-command guard: if the cover is at SmartShading's last commanded
             # position (within tolerance), the new target simply changed on
@@ -317,17 +312,10 @@ class OverrideDetector:
             # to compare against, so override detection is skipped for this cycle.
             if smartshading_target is None:
                 return
-            # T7 review point 4 (generalized in T10): post-expiry re-arm baseline.
-            # If the observed position still matches the just-expired override's
-            # own position (within tolerance), this is the SAME stale deviation,
-            # not a genuine new manual move — do NOT create a new override. The
-            # baseline is consumed (cleared) only once the position genuinely
-            # changes away from it.
-            baseline = self._post_expiry_baseline.get(window_id)
-            if baseline is not None and abs(observed_position - baseline) <= tolerance:
+            # Still at the position of the just-expired override: the same stale
+            # deviation, not a new manual move.
+            if baseline is not None:
                 return
-            if window_id in self._post_expiry_baseline:
-                del self._post_expiry_baseline[window_id]
             # Check for a NEW override (none was active before this cycle, or the
             # previous one just expired above).  expires_at is always freshly
             # computed here — see engines/override_release.compute_expiry().

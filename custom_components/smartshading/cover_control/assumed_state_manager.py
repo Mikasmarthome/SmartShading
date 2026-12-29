@@ -62,6 +62,10 @@ def confidence_level(confidence: float) -> str:
     return "Unreliable"
 
 
+# position_uncertainty_pct is a percentage; more unconfirmed travels add nothing.
+_MAX_UNCERTAINTY_PCT = 100.0
+
+
 @dataclass
 class AssumedPositionState:
     """ARCHITECTURE.md §6.2 - exact field set."""
@@ -72,7 +76,7 @@ class AssumedPositionState:
     last_commanded_at: datetime | None
     last_known_good_at: datetime  # last point in time with high certainty (e.g. endstop reached)
     confidence: float  # 0.0-1.0, recomputed on read - see AssumedStateManager.get_state()
-    position_uncertainty_pct: float  # monotonically grows per unconfirmed travel, see update()
+    position_uncertainty_pct: float  # 0-100, grows per unconfirmed travel, see update()
     is_drift_suspected: bool
     interrupted_travel: bool  # True after a restart was detected mid-travel
     last_commanded_position: int | None = None  # internal convention; set ONLY by update(). Never overwritten by observe().
@@ -103,7 +107,11 @@ class AssumedStateManager:
         """Hydrate from a previously persisted AssumedPositionState (HA
         RestoreEntity / Storage, read elsewhere).
         """
-        self._records[restored.cover_id] = replace(restored)
+        self._records[restored.cover_id] = replace(
+            restored,
+            position_uncertainty_pct=min(
+                restored.position_uncertainty_pct, _MAX_UNCERTAINTY_PCT),
+        )
 
     def export_for_restore(self, cover_id: str) -> AssumedPositionState | None:
         """Snapshot for persistence. Returns a copy, not the live record."""
@@ -134,7 +142,7 @@ class AssumedStateManager:
 
         For covers WITHOUT reliable feedback (Somfy RTS etc.), this models
         one more "travel without external confirmation":
-        position_uncertainty_pct grows monotonically (§6.2).
+        position_uncertainty_pct grows with each one (§6.2), up to 100 %.
         """
         record = self._records.get(cover_id)
 
@@ -154,7 +162,8 @@ class AssumedStateManager:
             return
 
         uncertainty = record.position_uncertainty_pct if record is not None else 0.0
-        uncertainty += self._config.uncertainty_increment_pct
+        uncertainty = min(
+            uncertainty + self._config.uncertainty_increment_pct, _MAX_UNCERTAINTY_PCT)
         last_known_good_at = record.last_known_good_at if record is not None else commanded_at
 
         self._records[cover_id] = AssumedPositionState(

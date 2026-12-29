@@ -124,6 +124,7 @@ from custom_components.smartshading.const import (  # noqa: E402
 from custom_components.smartshading.evaluators.tier_orchestrator import TierOrchestrator  # noqa: E402
 from custom_components.smartshading.models.comfort import ComfortConfig  # noqa: E402
 from custom_components.smartshading.models.config import (  # noqa: E402
+    ConfigResolver,
     GlobalDefaults,
     ShadePositionDefaults,
 )
@@ -201,8 +202,8 @@ class TestPrefill:
         {"zones": [{"absence_position": None}]},
         {"zones": None},
     ])
-    def test_missing_or_none_falls_back_to_the_default(self, data):
-        assert _prefill(data) == DEFAULT_ABSENCE_POSITION
+    def test_an_unset_position_shows_the_value_that_is_driven(self, data):
+        assert _prefill(data) == GlobalDefaults().absence_position
 
 
 # ---------------------------------------------------------------------------
@@ -223,6 +224,21 @@ class TestSaveAndStorage:
         shown = _prefill(data)
         saved = _gate_submit(_make_flow(data), shown)
         assert saved["zones"][0]["absence_position"] == position
+
+    @pytest.mark.parametrize("position", _VALID_POSITIONS)
+    def test_saving_an_unset_position_unchanged_does_not_change_the_target(self, position):
+        # ``position`` is an own value of the window, which still goes first.
+        def driven(zone_position, window_position=None):
+            window = WindowConfig(id="w1", name="W", zone_id="z1", azimuth=180.0, floor_level=0,
+                                  cover_group_id="cg1", absence_position=window_position)
+            return ConfigResolver.resolve(
+                window, ZoneConfig(id="z1", name="Zone", absence_position=zone_position),
+                GlobalDefaults(), "absence_position")
+
+        data = _zone_data(None)
+        saved = _gate_submit(_make_flow(data), _prefill(data))["zones"][0]["absence_position"]
+        assert driven(saved) == driven(None)
+        assert driven(saved, position) == driven(None, position) == position
 
     @pytest.mark.parametrize("position", _VALID_POSITIONS)
     def test_storage_round_trip_preserves_the_position(self, position):

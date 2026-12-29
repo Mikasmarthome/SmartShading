@@ -74,6 +74,7 @@ from custom_components.smartshading.engines.learning_persistence import (  # noq
     LearningPersistenceConfig,
     LearningStore,
     _serialize_transition,
+    serialize_learning_store,
 )
 from custom_components.smartshading.models.learning import (  # noqa: E402
     StateTransitionRecord,
@@ -226,6 +227,80 @@ class TestCorruptedPayload:
             "a malformed sibling window entry must not take down the whole "
             "restore — the well-formed window's data must still land"
         )
+
+
+class TestOneDamagedFieldKeepsTheRest:
+    """A field of the wrong type costs that field only, not the learning history,
+    the manual overrides and the restart markers next to it."""
+
+    _TRANSITION = StateTransitionRecord(
+        timestamp=datetime(2026, 1, 10, 12, 0, 0, tzinfo=timezone.utc), window_id="w1",
+        from_state=ShadingState.NORMAL_SHADE, to_state=ShadingState.STRONG_SHADE,
+        decided_by="HeatEvaluator", lifecycle_state="day", absence_active=False,
+        is_in_solar_sector=True)
+    _OVERRIDES = [{"window_id": "w1", "marker": "kept"}]
+    _STREAMS = ("overrides", "snapshots", "outcomes", "decisions")
+    _BAD = ([1], ["x"], [["a", 1]], "text", 5, 1.5, True, {"w1": 5}, {"w1": ["x"]}, None)
+
+    def _payload(self) -> dict:
+        store = LearningStore()
+        store.record_transition(self._TRANSITION)
+        return serialize_learning_store(
+            store, LearningPersistenceConfig(), _NOW, active_window_ids={"w1"},
+            active_overrides=list(self._OVERRIDES), current_states={"w1": ShadingState.ABSENCE_CLOSED},
+            morning_last_processed={"w1": "2026-01-15"}, night_last_started={"w1": "2026-01-14"},
+            absence_resume_pending=True)
+
+    @staticmethod
+    def _restore(payload: dict, entry_id: str = "damaged-field-entry"):
+        _preload(entry_id, payload)
+        adapter, store = _make_adapter(entry_id), LearningStore()
+        asyncio.run(adapter.async_restore(store, _NOW))
+        return adapter.last_restore_extras, store
+
+    @pytest.mark.parametrize("bad", _BAD, ids=repr)
+    def test_every_top_level_field(self, bad):
+        fields = sorted(set(self._payload()) - {"version", "schema_version", "exported_at"})
+        assert {"current_states", "assumed_state", "research_daily_buckets",
+                "morning_last_processed", "night_last_started"} <= set(fields)
+        lost = []
+        for field in fields:
+            extras, store = self._restore({**self._payload(), field: bad})
+            if extras is None:
+                lost.append(field)
+                continue
+            if field != "windows":
+                assert len(store.get_transitions("w1")) == 1, field
+            if field != "active_overrides":
+                assert extras.active_overrides == self._OVERRIDES, field
+            if field != "current_states":
+                assert extras.current_states == {"w1": "absence_closed"}, field
+            if field != "morning_last_processed":
+                assert extras.morning_last_processed == {"w1": "2026-01-15"}, field
+            if field != "night_last_started":
+                assert extras.night_last_started == {"w1": "2026-01-14"}, field
+        assert lost == []
+
+    @pytest.mark.parametrize("bad", _BAD, ids=repr)
+    def test_every_stream_of_a_window(self, bad):
+        lost = []
+        for stream in self._STREAMS:
+            payload = self._payload()
+            payload["windows"]["w1"][stream] = bad
+            extras, store = self._restore(payload)
+            if extras is None:
+                lost.append(stream)
+                continue
+            assert len(store.get_transitions("w1")) == 1, stream
+            assert extras.active_overrides == self._OVERRIDES, stream
+        payload = self._payload()
+        payload["windows"]["w1"]["transitions"] = bad
+        extras, _ = self._restore(payload)
+        assert lost == [] and extras is not None
+
+    def test_the_loss_is_logged(self, caplog):
+        self._restore({**self._payload(), "current_states": [1]})
+        assert "current_states" in caplog.text
 
 
 class TestMultiEntryIsolation:

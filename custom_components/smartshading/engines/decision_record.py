@@ -138,7 +138,9 @@ def resolve_dispatch_action(rec: dict | None) -> str:
         dispatch_auth.get("applied") is False
         and dispatch_auth.get("blocked") is False
         and bool(no_dispatch.get("recommendation_exists"))
-        and primary not in ("dispatch_not_required", "command_filter_suppressed", "")
+        and primary not in (
+            "dispatch_not_required", "command_filter_suppressed",
+            "startup_grace", "safety_preempted", "")
     ):
         return "failed"
     return "suppressed"

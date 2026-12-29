@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with thirty-three fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with forty-one fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -162,10 +162,32 @@ features, settings or entities, and safety thresholds are unchanged.
   assignments are not changed; they are still reported under Repairs.
 - **The absence position of a zone can be cleared.** The old value stayed stored. Clearing
   the field now restores the default of 10%.
+- **The absence position of a zone is shown as it is used.** A zone without a stored value
+  moves to 30%, but the form showed 10%, and saving the page changed the position to 10%.
+  It now shows 30%, and saving it unchanged changes nothing.
+- **"Shading result" rates the newest results.** Once more than 30 rated results were
+  stored for a window, it kept using the oldest of them. The value can change after the
+  update; control is not affected.
+- **A damaged field no longer discards the stored learning data.** If one stored field had an
+  unexpected type, the whole learning history was dropped at the start, together with
+  active manual overrides and the restart markers. Now only that field is ignored, with a
+  warning in the log.
+- **Forecast temperatures in °F are converted.** Forecast Learning stored the forecast and the
+  measured outdoor temperature without converting them. They do not control anything.
+  Records already stored in °F are not corrected; they expire after 90 days.
+- **The position uncertainty of a cover without feedback stops at 100%.** It grew with every
+  command without a limit.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
   evaluated window.
+- **Diagnostics: rain protection is reported for the right window.** In a zone with several
+  windows each one showed the rain state and remaining dry time of the last window.
+- **Diagnostics: the reason for a missing command is named.** Holds by the behavior mode or by
+  an unknown presence, the minimum interval and the pause after a start appeared as a general
+  block or, in some cases, as a failed command.
+- **Diagnostics: references to shortened decisions are marked.** `current_window_decisions`
+  could refer to a decision that the download no longer contains.
 - **Diagnostics: the download of a zone contains only that zone.** Every download
   carried the Support and Research data of all zones, so the downloads of an
   installation with several zones repeated the same data. A download now holds the
@@ -219,9 +241,9 @@ source archive into your configuration and restart.
 
 ## Validation
 
-- 6559 tests passed (6 skipped) in the complete stub suite, with deprecation
+- 6613 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 1003 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+- 1004 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
   and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
   is not fully validated.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1

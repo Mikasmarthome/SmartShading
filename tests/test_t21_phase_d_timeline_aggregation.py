@@ -9,7 +9,10 @@ Covers:
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
+
+import pytest
 
 from custom_components.smartshading.engines.support_export import (
     _GUARANTEED_EVENT_TYPES,
@@ -205,6 +208,24 @@ class TestEndToEndTimelineWiring:
         hold_events = [e for e in tl["events"] if e["event_type"] == "behavior_hold"]
         assert hold_events[0]["severity"] == "info"
         assert hold_events[0]["is_critical"] is False
+
+    @pytest.mark.parametrize("reason, event_type, action", [
+        ("behavior_mode_hold", "behavior_hold", "blocked"),
+        ("presence_uncertain", "presence_hold", "blocked"),
+        ("guard_action_interval", "min_interval", "blocked"),
+        ("startup_grace", "startup_grace", "suppressed"),
+        ("safety_preempted", "command_blocked", "suppressed"),
+    ])
+    def test_a_hold_is_neither_a_general_block_nor_a_failure(self, reason, event_type, action):
+        # The record as the coordinator writes it: only a filter block counts as "blocked".
+        rec = _hold_ring_rec(_NOW.isoformat(), reason=reason)
+        rec["no_dispatch"]["recommendation_exists"] = True
+        rec["authorities"] = {"dispatch_authority": {"applied": False, "blocked": action == "blocked"}}
+        out = build_support_export_v3(_Coord(ring_records=[rec]), now=_NOW)
+        assert [e["event_type"] for e in out["support_timeline"]["events"]] == [event_type]
+        assert next(iter(out["current_decisions"].values()))["dispatch_action"] == action
+        if reason != "safety_preempted":
+            assert reason in json.dumps(out["reason_codes"])
 
     def test_guaranteed_event_types_are_exactly_the_documented_set(self):
         assert _GUARANTEED_EVENT_TYPES == frozenset({

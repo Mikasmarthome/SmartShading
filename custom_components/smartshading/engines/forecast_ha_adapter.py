@@ -5,7 +5,7 @@ Forecast Collector Foundation.
 
 Two functions:
 
-  _parse_forecast_item(raw, cutoff_utc) -> ForecastEntry | None
+  _parse_forecast_item(raw, cutoff_utc, temperature_unit) -> ForecastEntry | None
       Pure Python.  No HA imports.  Converts one item from the
       weather.get_forecasts response dict into a ForecastEntry.
       Returns None when the item is missing required fields, contains
@@ -28,6 +28,7 @@ Field mapping
   raw["datetime"]          → target_utc   (required; UTC-aware datetime)
   raw["temperature"]       → temperature  (primary; float | None)
   raw["native_temperature"]→ temperature  (fallback if temperature absent)
+                             stored in °C; read in the entity's temperature_unit
   raw["cloud_coverage"]    → cloud_coverage (optional; float | None)
   solar_irradiance         → always None  (not available in standard entities)
   raw["templow"]           → ignored      (different statistical quantity)
@@ -56,6 +57,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .forecast_collector import ForecastEntry
+from .weather_engine import WeatherEngine
 
 _log = logging.getLogger(__name__)
 
@@ -74,6 +76,7 @@ _MAX_HORIZON_HOURS: int = 24
 def _parse_forecast_item(
     raw: dict[str, Any],
     cutoff_utc: datetime,
+    temperature_unit: Any = None,
 ) -> ForecastEntry | None:
     """Parse one forecast item from weather.get_forecasts into a ForecastEntry.
 
@@ -94,6 +97,8 @@ def _parse_forecast_item(
     cutoff_utc:
         Inclusive upper bound for target_utc
         (normally forecast_created_utc + 24 h).
+    temperature_unit:
+        The weather entity's ``temperature_unit``; °F is converted to °C.
     """
     # --- datetime (required) ------------------------------------------------
     dt_raw = raw.get("datetime")
@@ -127,7 +132,8 @@ def _parse_forecast_item(
         val = raw.get(key)
         if val is not None:
             try:
-                temperature = float(val)
+                temperature = WeatherEngine.normalize_temperature_c(
+                    float(val), temperature_unit)
                 break
             except (ValueError, TypeError):
                 pass
@@ -228,9 +234,10 @@ async def async_fetch_forecast_entries(
     cutoff_utc = forecast_created_utc + timedelta(hours=_MAX_HORIZON_HOURS)
 
     # --- Per-item parsing ---------------------------------------------------
+    temperature_unit = state.attributes.get("temperature_unit")
     entries: list[ForecastEntry] = []
     for raw_item in forecast_list:
-        entry = _parse_forecast_item(raw_item, cutoff_utc)
+        entry = _parse_forecast_item(raw_item, cutoff_utc, temperature_unit)
         if entry is not None:
             entries.append(entry)
 

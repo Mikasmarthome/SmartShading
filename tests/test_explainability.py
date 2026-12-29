@@ -100,12 +100,12 @@ class TestWhyNotReasons:
     def test_primary_reason_surfaced_when_not_dispatched(self) -> None:
         rec = _rec(no_dispatch={
             "recommendation_exists": True, "command_sent": False,
-            "primary_reason": "min_interval_not_elapsed", "contributing_reasons": [],
+            "primary_reason": "guard_action_interval", "contributing_reasons": [],
         })
         exp = build_decision_explanation(rec)
         assert len(exp.why_not) == 1
         assert exp.why_not[0].category == "dispatch"
-        assert exp.why_not[0].code == "min_interval_not_elapsed"
+        assert exp.why_not[0].code == "guard_action_interval"
         assert "interval" in exp.why_not[0].description.lower()
 
     def test_contributing_reasons_appended_without_duplicating_primary(self) -> None:

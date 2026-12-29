@@ -1753,8 +1753,8 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 CONF_PRESENCE_ENTITY_IDS: user_input.get(CONF_PRESENCE_ENTITY_IDS, []),
                 CONF_PRESENCE_POLICY: _policy.value,
             }
-            # An emptied optional field is missing from the input: back to the
-            # default, which is also what the form shows without a stored value.
+            # An emptied optional field is missing from the input: the default
+            # position is stored, as the field description says.
             raw_pos = user_input.get(CONF_ABSENCE_POSITION)
             zones = list(current.get("zones") or [])
             if zones:
@@ -1773,11 +1773,13 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 return self._save_and_reload(self._pending_presence_updates)
             return await self.async_step_presence_custom()
 
-        # Prefill absence_position from the first zone's stored value; fall back to
-        # the default only when nothing is stored (0 is a valid stored position).
+        # Prefill absence_position from the first zone's stored value (0 is a valid
+        # one).  Without one the zone drives to the GlobalDefaults position, so that
+        # is what the form shows: saving it unchanged keeps the zone's behaviour.
         stored_absence_position = ((current.get("zones") or [{}])[0]).get("absence_position")
         current_absence_position = (
-            DEFAULT_ABSENCE_POSITION if stored_absence_position is None else stored_absence_position
+            GlobalDefaults().absence_position
+            if stored_absence_position is None else stored_absence_position
         )
 
         schema = vol.Schema(

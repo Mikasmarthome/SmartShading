@@ -1102,7 +1102,7 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
                 and (no_disp.get("recommendation_exists") is True)
                 and primary not in (
                     "active_control_off", "dispatch_not_required",
-                    "command_filter_suppressed",
+                    "command_filter_suppressed", "startup_grace", "safety_preempted",
                 )
             )
 
@@ -1118,9 +1118,9 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
                 evt_type = "manual_override"
             elif primary in ("behavior_mode_hold",):
                 evt_type = "behavior_hold"
-            elif primary in ("presence_uncertain_hold",):
+            elif primary in ("presence_uncertain",):
                 evt_type = "presence_hold"
-            elif primary in ("min_interval_not_elapsed",):
+            elif primary in ("guard_action_interval",):
                 evt_type = "min_interval"
             elif primary in ("startup_grace",):
                 evt_type = "startup_grace"
@@ -1419,7 +1419,8 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
     contract["current_decisions"] = cur
     # current_window_decisions: the latest decision of EVERY window of the zone, as a
     # compact reference (the full payload stays in recent_decisions, found via
-    # decision_ref, so no decision payload is repeated).  current_decisions keeps
+    # decision_ref, so no decision payload is repeated; a decision that list no longer
+    # holds is marked by _resolve_decision_refs).  current_decisions keeps
     # one record per zone (its schema, unchanged), which in a zone with several
     # windows is only the newest window's decision.
     cur_win: dict = {}
@@ -1487,20 +1488,7 @@ def zone_history_slots(zone) -> list:
 NO_DISPATCH_REF_UNRESOLVED = "unresolved_trimmed"
 
 
-def _resolve_no_dispatch_refs(zone) -> int:
-    """``recent_no_dispatches`` records point at their full decision in
-    ``recent_decisions`` via ``decision_ref``.  After the final trim some of those
-    decisions are gone; a reference that points nowhere is replaced by an explicit
-    marker (the record keeps its own, compact content -- the decision is never
-    copied back).  Returns the number of unresolved references (idempotent)."""
-    if not isinstance(zone, dict):
-        return 0
-    section = zone.get("recent_no_dispatches")
-    records = section.get("records") if isinstance(section, dict) else None
-    if not isinstance(records, list):
-        return 0
-    decisions = zone.get("recent_decisions")
-    present = {r.get("decision_ref") for r in decisions if isinstance(r, dict)}         if isinstance(decisions, list) else set()
+def _mark_unresolved_refs(records: list, present: set) -> int:
     marked = 0
     for rec in records:
         if not isinstance(rec, dict):
@@ -1512,6 +1500,30 @@ def _resolve_no_dispatch_refs(zone) -> int:
         rec["decision_ref"] = None
         rec["decision_ref_status"] = NO_DISPATCH_REF_UNRESOLVED
         marked += 1
+    return marked
+
+
+def _resolve_decision_refs(zone) -> int:
+    """``recent_no_dispatches`` and ``current_window_decisions`` records point at
+    their full decision in ``recent_decisions`` via ``decision_ref``.  That list is
+    bounded and trimmed, so some of those decisions are gone; a reference that
+    points nowhere is replaced by an explicit marker (the record keeps its own,
+    compact content -- the decision is never copied back).  Returns the number of
+    unresolved ``recent_no_dispatches`` references (idempotent)."""
+    if not isinstance(zone, dict):
+        return 0
+    decisions = zone.get("recent_decisions")
+    present = {r.get("decision_ref") for r in decisions if isinstance(r, dict)} \
+        if isinstance(decisions, list) else set()
+    current = zone.get("current_window_decisions")
+    for entries in (current.values() if isinstance(current, dict) else ()):
+        if isinstance(entries, list):
+            _mark_unresolved_refs(entries, present)
+    section = zone.get("recent_no_dispatches")
+    records = section.get("records") if isinstance(section, dict) else None
+    if not isinstance(records, list):
+        return 0
+    marked = _mark_unresolved_refs(records, present)
     if marked:
         section["unresolved_decision_refs"] = marked
     else:
@@ -1756,7 +1768,7 @@ def finalize_support_all_zones(contract: dict, report, *, now=None,
     for z, rep in zip(zones, reps):
         if isinstance(z, dict) and rep is not None:
             _refresh_zone_after_trim(z, rep.sections)
-        _resolve_no_dispatch_refs(z)        # after the final trim, always
+        _resolve_decision_refs(z)           # after the final trim, always
     contract["history_metadata"] = _aggregate_history_metadata(zones)
     # Exact size of what is exported, measured after the refresh and before the
     # truncation records (which carry these numbers) are added.
@@ -1808,11 +1820,10 @@ def _enforce_byte_cap(contract: dict, cap: int = MAX_SUPPORT_EXPORT_BYTES) -> di
     report = trim_to_cap(contract, [zone_history_slots(contract)], cap,
                          reserve=meta_reserve(0))
     rep = report.groups[0]
-    final_bytes = report.final_bytes
     if report.applied:
         _refresh_zone_after_trim(contract, rep.sections)
-        _resolve_no_dispatch_refs(contract)
-        final_bytes = json_size(contract)   # exact: after the refresh, before the truncation record
+    _resolve_decision_refs(contract)        # always: the record limit drops decisions too
+    final_bytes = json_size(contract)       # exact: after the refresh, before the truncation record
     contract["truncation"] = {"applied": report.applied,
                               "original_bytes": report.original_bytes,
                               "final_bytes": final_bytes,

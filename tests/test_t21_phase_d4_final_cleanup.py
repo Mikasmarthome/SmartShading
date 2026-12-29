@@ -75,7 +75,7 @@ class TestExplainabilityDeadDescriptionsRemoved:
     def test_genuinely_uncovered_codes_still_present(self) -> None:
         # codes with no registry entry must still have a local description.
         for code in ("command_filter_suppressed", "same_position_no_change",
-                     "min_interval_not_elapsed", "not_recorded",
+                     "not_recorded",
                      "held_by_hysteresis"):
             assert code not in rc._REGISTRY
             assert code in _REASON_DESCRIPTIONS

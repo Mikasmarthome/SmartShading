@@ -126,12 +126,12 @@ class TestExplainabilitySection:
     def test_why_not_surfaces_no_dispatch_reason(self) -> None:
         rec = _decision_record(no_dispatch={
             "recommendation_exists": True, "command_sent": False,
-            "primary_reason": "min_interval_not_elapsed", "contributing_reasons": [],
+            "primary_reason": "guard_action_interval", "contributing_reasons": [],
         })
         export = build_support_export_v3(_Coord(records=[rec]), now=_NOW)
         entry = next(iter(export["explainability"].values()))
         assert entry["dispatched"] is False
-        assert any(r["code"] == "min_interval_not_elapsed" for r in entry["why_not"])
+        assert any(r["code"] == "guard_action_interval" for r in entry["why_not"])
 
     def test_decision_ref_pseudonymized_not_raw_id(self) -> None:
         export = build_support_export_v3(_Coord(), now=_NOW)

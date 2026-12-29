@@ -37,7 +37,7 @@ from . import reason_codes as _rc
 # T21 Phase D: reason_codes.py's registry is the canonical description
 # source for any code it covers (_describe() below checks it first) — this
 # table now only needs entries for codes reason_codes.py doesn't have (heat
-# hysteresis reasons, command-filter suppression, presence-hold variants),
+# hysteresis reasons, command-filter suppression),
 # avoiding two independently-maintained descriptions for the same code.
 #
 # T21 Phase D4: confirmed-duplicate audit — 9 codes that used to live here
@@ -52,8 +52,6 @@ from . import reason_codes as _rc
 _REASON_DESCRIPTIONS: dict[str, str] = {
     "command_filter_suppressed": "The command filter suppressed dispatch (see contributing reasons).",
     "same_position_no_change": "Target position unchanged from the current position.",
-    "min_interval_not_elapsed": "The minimum action interval since the last command has not elapsed yet.",
-    "presence_uncertain_hold": "Presence status is uncertain; the position is being held.",
     "not_recorded": "No specific reason was recorded for this cycle.",
     "held_missing_data": "Heat hysteresis held: required sensor data is missing.",
     "insufficient_data": "Heat hysteresis held: not enough data to evaluate the thresholds yet.",

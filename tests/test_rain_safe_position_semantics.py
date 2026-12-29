@@ -172,6 +172,7 @@ from custom_components.smartshading.engines.observability_evaluator import (  # 
     build_reason,
 )
 from custom_components.smartshading.engines.rain_engine import RainStatus  # noqa: E402
+from custom_components.smartshading.engines.decision_record import resolve_dispatch_action  # noqa: E402
 from custom_components.smartshading.engines.safety_hold import (  # noqa: E402
     HARDWARE_RAIN_SAFE_POSITIONS,
     HARDWARE_SAFE_POSITIONS,
@@ -5505,3 +5506,68 @@ class TestSafetyDoesNotStarveNormalControl:
             ordered, lambda w, safety: [{"a": "cover.x", "b": "cover.y", "c": "cover.x"}[w.id]])
         assert [w for w, _ in kept] == ["b"]
 
+
+class TestRainDiagnosticsBelongToTheirWindow:
+    """Rain state and remaining time are those of the window, not of the last one."""
+
+    @pytest.mark.parametrize("first, second", [(AWNING, ROLLER), (ROLLER, AWNING)])
+    def test_only_the_protected_window_reports_rain(self, first, second):
+        s = _Scenario(first, extra=[_Win("w2", second, ["cover.second"])])
+        protected, other = ("w1", "w2") if first is AWNING else ("w2", "w1")
+        s.set_rain(True)
+        data = s.cycle(0)
+        assert s.state(data, protected) is ShadingState.RAIN_SAFE
+        assert s.diag(data, protected).rain_safe_active is True
+        assert s.diag(data, other).rain_safe_active is False
+        s.set_rain(False)
+        data = s.cycle(10)                                   # 30 min dry time
+        assert s.diag(data, protected).rain_safe_active is True
+        assert s.diag(data, protected).rain_release_remaining_s == 20 * 60
+        assert s.diag(data, other).rain_safe_active is False
+        assert s.diag(data, other).rain_release_remaining_s is None
+
+
+class TestHoldsAreNamedInTheDiagnostics:
+    """A hold is reported as what it is, not as a general block or a failed command."""
+
+    @staticmethod
+    def _behaviour(s):
+        s.coord.windows["w1"].behavior_mode = _coord_mod.WindowBehaviorMode.DISABLED_AUTOMATIC
+
+    @staticmethod
+    def _presence(s):
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=20.0)
+        s.coord._presence_uncertain = lambda: True
+
+    @staticmethod
+    def _startup(s):
+        s.coord._startup_cycles_remaining = 3
+
+    @staticmethod
+    def _interval(s):
+        s.cycle(0)                                           # sends; the next one is too early
+        assert s.position_calls == [10]
+        s.coord.windows["w1"].strong_shade_position = 60
+
+    @pytest.mark.parametrize("prepare, reason, event, bucket", [
+        ("_behaviour", "behavior_mode_hold", "behavior_hold", "behavior_hold"),
+        ("_presence", "presence_uncertain", "presence_hold", "presence_hold"),
+        ("_startup", "startup_grace", "startup_grace", None),
+        ("_interval", "guard_action_interval", "min_interval", None),
+    ])
+    def test_reason_event_and_counter(self, prepare, reason, event, bucket):
+        s = _Scenario(ROLLER)
+        s.coord.zones["z1"].execution = ZoneExecutionConfig(
+            learning_enabled=True, active_control_enabled=True)     # records decisions
+        getattr(self, prepare)(s)
+        sent = len(s.position_calls)
+        s.cycle(1)
+        assert len(s.position_calls) == sent
+        recorded = s.coord._support_critical_events[-1]
+        assert (recorded["reason"], recorded["event_type"]) == (reason, event)
+        day = next(iter(s.coord._research_daily_buckets.values()))
+        assert {k for k in ("behavior_hold", "presence_hold") if day[k]} == ({bucket} - {None})
+
+        trace = [r for z in s.coord.decision_trace_snapshot().values() for r in z["records"]]
+        assert trace[-1]["no_dispatch"]["primary_reason"] == reason
+        assert resolve_dispatch_action(trace[-1]) != "failed"

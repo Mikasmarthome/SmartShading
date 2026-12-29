@@ -44,6 +44,7 @@ from .forecast_orchestrator import (
     async_collect_forecast_cycle,
     async_collect_reality_cycle,
 )
+from .weather_engine import WeatherEngine
 from ..models.forecast_store import ForecastLearningStore
 
 _log = logging.getLogger(__name__)
@@ -87,6 +88,15 @@ def _read_sensor(hass: Any, entity_id: str | None) -> float | None:
         return float(state.state)
     except (ValueError, TypeError):
         return None
+
+
+def _read_temperature_c(hass: Any, entity_id: str | None) -> float | None:
+    """Like _read_sensor, converted to °C with the sensor's unit_of_measurement."""
+    value = _read_sensor(hass, entity_id)
+    if value is None:
+        return None
+    unit = hass.states.get(entity_id).attributes.get("unit_of_measurement")
+    return WeatherEngine.normalize_temperature_c(value, unit)
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +189,7 @@ async def async_setup_forecast_learning(
                 adapter,
                 observed_at_utc=datetime.now(timezone.utc),
                 cloud_coverage=_read_sensor(hass, cloud_entity_id),
-                temperature=_read_sensor(hass, temp_entity_id),
+                temperature=_read_temperature_c(hass, temp_entity_id),
                 solar_irradiance=_read_sensor(hass, solar_entity_id),
             )
         except Exception:

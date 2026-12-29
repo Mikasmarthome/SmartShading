@@ -285,3 +285,20 @@ class TestUnloadOrdering:
             f"async_unload_entry so no new refresh is scheduled during "
             f"teardown/flush; found order: {call_order}"
         )
+
+
+class TestPositionUncertaintyIsAPercentage:
+    def test_it_stops_growing_at_100(self) -> None:
+        manager = AssumedStateManager()
+        for i in range(80):
+            manager.update("cover.rts", 50, _NOW + timedelta(minutes=i),
+                           has_reliable_position_feedback=False)
+        assert manager.get_state("cover.rts", _NOW).position_uncertainty_pct == 100.0
+
+    def test_a_larger_stored_value_is_limited(self) -> None:
+        manager = AssumedStateManager()
+        manager.initialize_from_restore(AssumedPositionState(
+            cover_id="cover.rts", assumed_position=50, assumed_tilt=None, last_commanded_at=None,
+            last_known_good_at=_NOW, confidence=0.0, position_uncertainty_pct=640.0,
+            is_drift_suspected=False, interrupted_travel=False))
+        assert manager.export_for_restore("cover.rts").position_uncertainty_pct == 100.0

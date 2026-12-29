@@ -738,7 +738,7 @@ def compute_zone_shading_result(
     for wid in eligible_ids:
         outcomes = learning_store.get_outcomes(wid)
         resolved = [o for o in outcomes if o.outcome_score is not None]
-        recent = resolved[-_RECENT_OUTCOMES_COUNT:]
+        recent = resolved[:_RECENT_OUTCOMES_COUNT]      # get_outcomes() is newest first
         for o in recent:
             if o.outcome_score is not None:
                 all_scores.append(o.outcome_score)

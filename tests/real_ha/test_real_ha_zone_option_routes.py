@@ -32,6 +32,7 @@ from custom_components.smartshading.config_entry_data import (
     to_storage_dict,
 )
 from custom_components.smartshading.const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
+from custom_components.smartshading.models.config import ConfigResolver
 from custom_components.smartshading.models.cover_group import CoverGroup
 from custom_components.smartshading.models.window import WindowConfig
 from custom_components.smartshading.models.zone import ZoneConfig
@@ -474,6 +475,28 @@ async def test_clearing_the_absence_position_of_a_zone_restores_the_default(hass
     assert entry.data["zones"][0]["absence_position"] == 10
     assert next(iter(entry.runtime_data.coordinator.zones.values())).absence_position == 10
     assert _suggested(await _open(hass, "presence"), "absence_position") == 10
+
+
+async def test_a_zone_without_a_stored_absence_position_shows_the_driven_one(hass) -> None:
+    """Shown, driven and stored by saving the unchanged page: the same position."""
+    data = copy.deepcopy(dict(_entry(2).data))
+    data["zones"][0]["absence_position"] = None
+    entry = await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+
+    def driven() -> int:
+        coordinator = entry.runtime_data.coordinator
+        zone = next(iter(coordinator.zones.values()))
+        window = next(iter(coordinator.windows.values()))
+        return ConfigResolver.resolve(
+            window, zone, coordinator.global_defaults, "absence_position")
+
+    before = driven()
+    result = await _open(hass, "presence")
+    assert _suggested(result, "absence_position") == before == 30
+    result = await _send(hass, result, {
+        "presence_entity_ids": [], "presence_policy": "any_home", "absence_position": before})
+    await _finish(hass, await _send(hass, result, {"absence_delay_min": 30}))
+    assert driven() == before
 
 
 # --- what the inputs do in the running zone ---------------------------------------------------------------

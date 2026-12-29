@@ -33,6 +33,7 @@ from custom_components.smartshading.engines.research_export_v3 import (
 from custom_components.smartshading.engines.support_export import (
     _history_factor,
     build_support_export_all_zones,
+    build_support_export_v3,
     iter_support_export_all_zones,
     privacy_scan as support_privacy_scan,
     zone_history_slots,
@@ -66,7 +67,7 @@ def _ring_record(z: int, i: int, n: int, pad: int) -> dict:
         "target_chain": {"final_dispatched_target_ha": 40 if i % 2 == 0 else None,
                          "resolved_target_position_ha": 40, "trace": "t" * 120},
         "no_dispatch": {"command_sent": i % 2 == 0,
-                        "primary_reason": None if i % 2 == 0 else "min_interval_not_elapsed"},
+                        "primary_reason": None if i % 2 == 0 else "guard_action_interval"},
         "authorities": {},
     }
 
@@ -449,12 +450,62 @@ class TestA6DecisionRefsNeverDangle:
                 assert "candidates" not in r and "target_chain" not in r
 
     def test_validation_is_idempotent(self):
-        from custom_components.smartshading.engines.support_export import _resolve_no_dispatch_refs
+        from custom_components.smartshading.engines.support_export import _resolve_decision_refs
         support, _, _ = _fit_budget(_heavy(2), 60_000)
         before = json.dumps(support, sort_keys=True, default=str)
         for z in support["zones"]:
-            assert _resolve_no_dispatch_refs(z) == z["recent_no_dispatches"].get("unresolved_decision_refs", 0)
+            assert _resolve_decision_refs(z) == z["recent_no_dispatches"].get("unresolved_decision_refs", 0)
         assert json.dumps(support, sort_keys=True, default=str) == before
+
+
+class TestCurrentWindowDecisionRefsNeverDangle:
+    """``current_window_decisions`` points into ``recent_decisions`` as well."""
+
+    @staticmethod
+    def _quiet_window(ring: int):
+        """Window 2 decided once, long ago; the other two filled the list since."""
+        coords = _heavy(1, ring=ring, dispatches=5, learning_per_window=5)
+        records = coords[0].decision_trace_snapshot()["zone_secret_0"]["records"]
+        for i, rec in enumerate(records):
+            rec["window_id"] = "window_secret_0_2" if i == 0 else f"window_secret_0_{i % 2}"
+        coords[0].decision_trace_snapshot = lambda: {
+            "zone_secret_0": {"records": records, "count": len(records)}}
+        return coords
+
+    @staticmethod
+    def _entries(support):
+        zone = support["zones"][0]
+        return ({r["decision_ref"] for r in zone["recent_decisions"]},
+                next(iter(zone["current_window_decisions"].values())))
+
+    def test_a_trimmed_decision_is_marked(self):
+        support, _, _ = _fit_budget(self._quiet_window(300), 60_000)
+        present, entries = self._entries(support)
+        assert len(entries) == 3
+        marked = [e for e in entries if e["decision_ref"] is None]
+        assert [e["decision_ref_status"] for e in marked] == ["unresolved_trimmed"]
+        assert marked[0]["resolved_state"] == "normal_shade"      # its own content stays
+        for e in entries:
+            if e not in marked:
+                assert e["decision_ref"] in present and "decision_ref_status" not in e
+
+    def test_a_decision_beyond_the_record_limit_is_marked(self):
+        support, _, _ = _fit(self._quiet_window(320))
+        _, entries = self._entries(support)
+        assert [e["decision_ref_status"] for e in entries if e["decision_ref"] is None] == [
+            "unresolved_trimmed"]
+
+    def test_the_single_zone_export_marks_it_too(self):
+        zone = build_support_export_v3(self._quiet_window(320)[0], now=_NOW)
+        _, entries = self._entries({"zones": [zone]})
+        assert [e["decision_ref_status"] for e in entries if e["decision_ref"] is None] == [
+            "unresolved_trimmed"]
+
+    def test_nothing_is_marked_when_every_decision_is_there(self):
+        support, _, _ = _fit(self._quiet_window(40))
+        present, entries = self._entries(support)
+        assert len(entries) == 3
+        assert all(e["decision_ref"] in present and "decision_ref_status" not in e for e in entries)
 
 
 class TestA6SynchronousSlice:
@@ -608,7 +659,9 @@ class TestDiagnosticsHook:
             # the comparison only means something while the budget really limits the history
             assert any(result[part]["truncation"]["applied"]
                        for part in ("support_export", "research_export"))
-            assert {k: v for k, v in former.items() if now.get(k, 0) < v} == {}, (former, now)
+            # one record of tolerance: the two exports differ by a few bytes of metadata, so
+            # a record boundary can fall between them
+            assert {k: v for k, v in former.items() if now.get(k, 0) < v - 1} == {}, (former, now)
             assert result["research_export"]["long_term_summary"]["bucket_count"] == 180
 
     @pytest.mark.parametrize("zones, budget", [

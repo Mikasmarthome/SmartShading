@@ -821,6 +821,29 @@ class RestoreExtras:
     absence_resume_pending: bool = False
 
 
+def _mapping_or_empty(value: Any, name: str) -> dict:
+    """*value* if it is a mapping, else an empty one.  A stored field of the wrong
+    type costs that field only, never the restore of everything next to it."""
+    if isinstance(value, dict):
+        return value
+    if value is not None:
+        _LOGGER.warning(
+            "Learning: ignoring stored %s: expected a mapping, found %s",
+            name, type(value).__name__)
+    return {}
+
+
+def _list_or_empty(value: Any, name: str) -> list:
+    """Same as _mapping_or_empty for a stored list."""
+    if isinstance(value, list):
+        return value
+    if value is not None:
+        _LOGGER.warning(
+            "Learning: ignoring stored %s: expected a list, found %s",
+            name, type(value).__name__)
+    return []
+
+
 def deserialize_into_learning_store(
     data: dict,
     store: LearningStore,
@@ -899,14 +922,14 @@ def deserialize_into_learning_store(
             _LOGGER.warning("Learning: skipping malformed pending outcome #%d (%s: %s)", i, type(_exc).__name__, _exc)
     _protected_ids: set[str] = {po.decision_id for po in pending_outcomes if po.decision_id}
 
-    windows: dict = data.get("windows", {})
+    windows = _mapping_or_empty(data.get("windows"), "windows")
     for window_id, streams in windows.items():
         if not isinstance(window_id, str) or not isinstance(streams, dict):
             _LOGGER.warning("Learning: skipping malformed window entry %r", window_id)
             continue
 
         # --- Transitions ---
-        raw_transitions = streams.get("transitions", [])
+        raw_transitions = _list_or_empty(streams.get("transitions"), "transitions")
         transitions: list[StateTransitionRecord] = []
         for i, d in enumerate(raw_transitions):
             try:
@@ -923,7 +946,7 @@ def deserialize_into_learning_store(
             store.record_transition(r)
 
         # --- Overrides ---
-        raw_overrides = streams.get("overrides", [])
+        raw_overrides = _list_or_empty(streams.get("overrides"), "overrides")
         overrides: list[OverrideRecord] = []
         for i, d in enumerate(raw_overrides):
             try:
@@ -940,7 +963,7 @@ def deserialize_into_learning_store(
             store.record_override(r)
 
         # --- Snapshots ---
-        raw_snapshots = streams.get("snapshots", [])
+        raw_snapshots = _list_or_empty(streams.get("snapshots"), "snapshots")
         snapshots: list[WindowCycleSnapshot] = []
         for i, d in enumerate(raw_snapshots):
             try:
@@ -1026,7 +1049,8 @@ def deserialize_into_learning_store(
             _LOGGER.warning("Learning: skipping malformed thermal model for %s (%s: %s)", zid, type(_exc).__name__, _exc)
     thermal_observations: dict = {}
     _to_agg = validate_records([], now=now)
-    for zid, raw_list in (data.get("thermal_observations") or {}).items():
+    for zid, raw_list in _mapping_or_empty(
+            data.get("thermal_observations"), "thermal_observations").items():
         _to_res = validate_records(
             raw_list, now=now, timestamp_fields=("observed_at", "created_at", "timestamp"))
         _to_agg.merge(_to_res)
@@ -1052,7 +1076,8 @@ def deserialize_into_learning_store(
             _LOGGER.warning("Learning: skipping malformed contribution model for %s (%s: %s)", wid, type(_exc).__name__, _exc)
     contribution_evidence: dict = {}
     _ce_agg = validate_records([], now=now)
-    for wid, raw_list in (data.get("window_contribution_evidence") or {}).items():
+    for wid, raw_list in _mapping_or_empty(
+            data.get("window_contribution_evidence"), "window_contribution_evidence").items():
         _ce_res = validate_records(
             raw_list, now=now, expected_window_id=wid,
             timestamp_fields=("created_at", "updated_at", "timestamp"))
@@ -1128,14 +1153,15 @@ def deserialize_into_learning_store(
     restore_diagnostics = merge_section_diagnostics(_sv)
 
     # P4c — persisted support critical events (non-authority, additive).
-    _raw_se = data.get("support_critical_events") or []
+    _raw_se = _list_or_empty(
+        data.get("support_critical_events"), "support_critical_events")
     support_critical_events: list = [
         e for e in _raw_se
         if isinstance(e, dict) and "ts" in e and "event_type" in e
     ]
 
     # P4c — daily research accumulation buckets (non-authority, additive).
-    _raw_db = data.get("research_daily_buckets") or {}
+    _raw_db = _mapping_or_empty(data.get("research_daily_buckets"), "research_daily_buckets")
     research_daily_buckets: dict = {
         k: v for k, v in _raw_db.items()
         if isinstance(k, str) and isinstance(v, dict)
@@ -1145,7 +1171,7 @@ def deserialize_into_learning_store(
     # dict; the coordinator restores it into _current_states before the first
     # dispatch decision. An unknown/corrupt value is skipped individually —
     # that window simply falls back to the existing OPEN default, never raises.
-    _raw_cs = data.get("current_states") or {}
+    _raw_cs = _mapping_or_empty(data.get("current_states"), "current_states")
     _valid_state_values = {s.value for s in ShadingState}
     current_states: dict = {
         k: v for k, v in _raw_cs.items()
@@ -1158,7 +1184,7 @@ def deserialize_into_learning_store(
     # assumed_state_manager.initialize_from_restore(). A malformed entry is
     # skipped individually — that cover simply starts with no assumed state,
     # exactly like a fresh install, never raises.
-    _raw_as = data.get("assumed_state") or {}
+    _raw_as = _mapping_or_empty(data.get("assumed_state"), "assumed_state")
     assumed_state: dict = {
         k: v for k, v in _raw_as.items()
         if isinstance(k, str) and isinstance(v, dict) and "last_known_good_at" in v
@@ -1171,7 +1197,7 @@ def deserialize_into_learning_store(
     # today's real Morning). Only basic shape validation (str keys, str
     # values) happens here — date parsing itself happens coordinator-side
     # so a malformed date string is skipped individually, never raises.
-    _raw_mlp = data.get("morning_last_processed") or {}
+    _raw_mlp = _mapping_or_empty(data.get("morning_last_processed"), "morning_last_processed")
     morning_last_processed: dict = {
         k: v for k, v in _raw_mlp.items() if isinstance(k, str) and isinstance(v, str)
     }
@@ -1179,7 +1205,7 @@ def deserialize_into_learning_store(
     # B3-010 R14 item 2: minimal missed_transition_proven evidence marker
     # (additive) -- same shape-only validation pattern as
     # morning_last_processed immediately above.
-    _raw_nls = data.get("night_last_started") or {}
+    _raw_nls = _mapping_or_empty(data.get("night_last_started"), "night_last_started")
     night_last_started: dict = {
         k: v for k, v in _raw_nls.items() if isinstance(k, str) and isinstance(v, str)
     }

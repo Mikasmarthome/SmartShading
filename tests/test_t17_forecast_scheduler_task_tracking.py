@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
 from custom_components.smartshading.engines import forecast_scheduler
+from custom_components.smartshading.engines.forecast_ha_adapter import async_fetch_forecast_entries
 from custom_components.smartshading.models.forecast_store import ForecastLearningStore
 
 
@@ -142,3 +144,58 @@ class TestStartupTasksAreEntryTrackedNotBareHassTask:
         assert result is None
         hass.async_create_task.assert_not_called()
         entry.async_create_background_task.assert_not_called()
+
+
+class TestTemperaturesAreCollectedInCelsius:
+    """Forecast and measurement are compared in °C, whatever unit they arrive in."""
+
+    @staticmethod
+    def _hass(**states):
+        hass = _make_hass()
+        by_id = {eid.replace("__", "."): SimpleNamespace(state=state, attributes=attrs)
+                 for eid, (state, attrs) in states.items()}
+        hass.states.get = MagicMock(side_effect=by_id.get)
+        return hass
+
+    @pytest.mark.parametrize("unit, raw, expected", [
+        ("°F", 68, 20.0), ("°C", 20, 20.0), (None, 20, 20.0),
+    ])
+    def test_forecast_of_the_weather_entity(self, unit, raw, expected):
+        attrs = {} if unit is None else {"temperature_unit": unit}
+        hass = self._hass(weather__home=("sunny", attrs))
+        hass.services.async_call = AsyncMock(return_value={"weather.home": {"forecast": [
+            {"datetime": "2026-06-15T13:00:00+00:00", "temperature": raw, "cloud_coverage": 40},
+            {"datetime": "2026-06-15T14:00:00+00:00", "cloud_coverage": 50}]}})
+        entries = asyncio.run(async_fetch_forecast_entries(
+            hass, "weather.home", datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)))
+        assert entries[0].temperature == pytest.approx(expected)
+        assert entries[0].cloud_coverage == 40
+        assert entries[1].temperature is None
+
+    @pytest.mark.parametrize("unit, raw, expected", [
+        ("°F", "68", 20.0), ("°C", "20", 20.0), (None, "20", 20.0), ("°F", "unavailable", None),
+    ])
+    def test_measured_outdoor_temperature(self, unit, raw, expected):
+        attrs = {} if unit is None else {"unit_of_measurement": unit}
+        hass = self._hass(sensor__outdoor=(raw, attrs),
+                          sensor__cloud=("68", {"unit_of_measurement": "%"}))
+        collected = AsyncMock()
+
+        async def scenario():
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(forecast_scheduler, "async_collect_forecast_cycle", AsyncMock())
+                mp.setattr(forecast_scheduler, "async_collect_reality_cycle", collected)
+                tasks = []
+                await forecast_scheduler.async_setup_forecast_learning(
+                    hass, MagicMock(), ForecastLearningStore.empty(), MagicMock(),
+                    forecast_entity_id="weather.home", temp_entity_id="sensor.outdoor",
+                    cloud_entity_id="sensor.cloud", solar_entity_id=None,
+                    _track_interval=lambda *_a: (lambda: None),
+                    _create_background_task=lambda coro, _name: tasks.append(
+                        asyncio.ensure_future(coro)) or tasks[-1])
+                await asyncio.gather(*tasks)
+
+        asyncio.run(scenario())
+        got = collected.await_args.kwargs
+        assert got["temperature"] == (None if expected is None else pytest.approx(expected))
+        assert got["cloud_coverage"] == 68.0

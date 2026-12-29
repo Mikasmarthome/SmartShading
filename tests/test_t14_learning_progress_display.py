@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import sys
 import types
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
@@ -74,13 +75,17 @@ sys.modules.setdefault("homeassistant.helpers.storage", _stub(
 ))
 
 from custom_components.smartshading.engines.adaptation_layer import AdaptiveProfile
+from custom_components.smartshading.engines.learning_store import LearningStore
 from custom_components.smartshading.entities.zone_summary import (
     _LEARNING_STATUS_ADAPTING,
     _LEARNING_STATUS_COLLECTING,
     _LEARNING_STATUS_CONFIDENT,
     _LEARNING_STATUS_LEARNING,
     compute_learning_progress,
+    compute_zone_shading_result,
 )
+from custom_components.smartshading.models.learning import DecisionOutcome
+from custom_components.smartshading.state_machine.states import ShadingState
 
 _VALID_STATUSES = {
     _LEARNING_STATUS_COLLECTING, _LEARNING_STATUS_LEARNING,
@@ -198,3 +203,26 @@ class TestLearningProgressOnlyRealData:
         pct, attrs = compute_learning_progress(["w1", "w2"], data, window_configs)
         assert attrs["eligible_windows"] == 1
         assert attrs["excluded_windows"] == 1
+
+
+class TestShadingResultUsesTheNewestOutcomes:
+    """The shading result rates the 30 newest results of a window, not the oldest."""
+
+    @staticmethod
+    def _store(old_score: float, new_score: float) -> LearningStore:
+        store = LearningStore()
+        start = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+        for i in range(80):
+            store.record_outcome(DecisionOutcome(
+                window_id="w1", decision_timestamp=start + timedelta(hours=i),
+                decided_state=ShadingState.NORMAL_SHADE, decided_by="SolarEvaluator",
+                outcome_score=old_score if i < 40 else new_score))
+        return store
+
+    @pytest.mark.parametrize("old, new, expected", [
+        (1.0, -1.0, "poor"), (-1.0, 1.0, "excellent"),
+    ])
+    def test_recent_results_decide(self, old, new, expected) -> None:
+        state, attrs = compute_zone_shading_result(["w1"], self._store(old, new))
+        assert attrs["resolved_outcomes"] == 30
+        assert (state, attrs["avg_outcome_score"]) == (expected, new)

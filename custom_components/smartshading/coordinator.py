@@ -607,6 +607,10 @@ class _WindowComputeState:
     # are excluded from harmonization — they must not be pulled into shade by
     # another window whose sun IS within sector.
     in_solar_sector: bool = True
+    # Rain protection of THIS window (diagnostics): active or held, and the dry time
+    # left before release (None while it still rains or nothing is held).
+    rain_safe_active: bool = False
+    rain_release_remaining_s: float | None = None
     # A1: True when this window was evaluated in sun-less safety mode (sun.sun
     # unusable, Tier-1 active or latched).  Diagnostics only.
     sunless_safety: bool = False
@@ -1384,6 +1388,37 @@ def _comfort_states_unaffected_by_safety(ordered_window_states, cover_ids_for):
             continue
         kept.append((window_id, st))
     return kept
+
+
+_HOLD_REASONS = {
+    "BehaviorMode:hold": "behavior_mode_hold",
+    "PresenceUncertain:hold": "presence_uncertain",
+}
+
+
+def _no_dispatch_reason(s, dispatch_prov, exec_result=None) -> str:
+    """Why no command was sent for this window (codes of engines/reason_codes.py).
+
+    The command filter only sees a missing target for the two holds below, and a
+    startup suppression never reaches the dispatch: both are named here, so that
+    diagnostics do not report them as a general block.  Diagnostics only."""
+    filt = getattr(s, "exec_filter_result", None)
+    if not getattr(s, "active_control_enabled", False):
+        return "active_control_off"
+    if filt is not None and not getattr(filt, "allowed", True):
+        reason = getattr(filt, "blocked_reason", None) or "command_filter_suppressed"
+        if reason == "no_target_position":
+            return _HOLD_REASONS.get(getattr(s, "tier_decided_by", None), reason)
+        return reason
+    filter_reason = getattr(dispatch_prov, "dispatch_filter_reason", None)
+    if not getattr(dispatch_prov, "dispatch_attempted", False):
+        if filter_reason == "startup_grace_active":
+            return "startup_grace"
+        # A comfort item deferred by a safety cycle is not an ordinary no-op cycle.
+        if getattr(exec_result, "reason", None) == "safety_preempted":
+            return "safety_preempted"
+        return "dispatch_not_required"
+    return filter_reason or "not_recorded"
 
 
 def _harmonized_filter_for_dispatch(exec_filter_result, harm, exec_cap):
@@ -7954,6 +7989,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 target_tilt_ha=_effective_tilt_ha,
                 in_solar_sector=_effective_in_solar_sector,
                 sunless_safety=_sunless_safety,
+                rain_safe_active=(
+                    _rain_held
+                    or current_state is ShadingState.RAIN_SAFE
+                    or new_state is ShadingState.RAIN_SAFE
+                ),
+                rain_release_remaining_s=(
+                    max(0.0, _rain_delay_min * 60 - (_rain_h.seconds_held(now) or 0.0))
+                    if _rain_held and not _eval_is_rain
+                    else None
+                ),
                 measured_solar_may_be_locally_shaded=_measured_solar_underrepresentation_flag,
                 comfort_hold_last_dispatch_age_min=_comfort_hold_last_dispatch_age_min,
                 comfort_hold_remaining_min=_comfort_hold_remaining_min,
@@ -8833,16 +8878,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 lifecycle_trigger=_lifecycle_trigger,
                 startup_grace_active=(self._startup_cycles_remaining > 0),
                 rain_status=_rain_status_global.value,
-                rain_safe_active=(
-                    _rain_held
-                    or current_state is ShadingState.RAIN_SAFE
-                    or new_state is ShadingState.RAIN_SAFE
-                ),
-                rain_release_remaining_s=(
-                    max(0.0, _rain_delay_min * 60 - (_rain_h.seconds_held(now) or 0.0))
-                    if _rain_held and not _eval_is_rain
-                    else None
-                ),
+                rain_safe_active=s.rain_safe_active,
+                rain_release_remaining_s=s.rain_release_remaining_s,
                 cover_ownership_role=self._window_ownership_info(s.window)[0],
                 cover_ownership_kind=self._window_ownership_info(s.window)[1],
                 cover_ownership_owner_count=self._window_ownership_info(s.window)[2],
@@ -9287,28 +9324,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         contributing: list = []
         primary = None
         if not command_sent:
-            if not getattr(s, "active_control_enabled", False):
-                primary = "active_control_off"
-            elif cf_blocked:
-                primary = filt.blocked_reason or "command_filter_suppressed"
-            elif not dispatch_prov.dispatch_attempted:
-                # T22 Phase 5c supplement: a comfort item deferred this
-                # cycle by cross-cycle safety preemption carries its own
-                # specific ExecutionResult.reason ("safety_preempted") —
-                # surface that distinct diagnostic value instead of the
-                # generic "dispatch_not_required" fallback, which would
-                # otherwise make a real preemption indistinguishable from
-                # an ordinary no-op cycle in Decision Trace / Support
-                # Export's no_dispatch.primary_reason.
-                primary = (
-                    "safety_preempted"
-                    if getattr(exec_result, "reason", None) == "safety_preempted"
-                    else "dispatch_not_required"
-                )
-            else:
-                primary = dispatch_prov.dispatch_filter_reason or "not_recorded"
-            if dispatch_prov.dispatch_filter_reason and dispatch_prov.dispatch_filter_reason != primary:
-                contributing.append(dispatch_prov.dispatch_filter_reason)
+            primary = _no_dispatch_reason(s, dispatch_prov, exec_result)
+            _filter_reason = dispatch_prov.dispatch_filter_reason
+            if (_filter_reason and _filter_reason != primary
+                    and not (primary == "startup_grace"
+                             and _filter_reason == "startup_grace_active")):
+                contributing.append(_filter_reason)
         # F31a: real post-throttle dispatch timestamp, distinct from the
         # shared per-cycle decision_timestamp_utc above. None when nothing
         # was actually dispatched this cycle (blocked/no-op).
@@ -9378,26 +9399,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         )
         decided_by = (getattr(s, "tier_decided_by", None)
                       or getattr(s, "baseline_decided_by", None))
-        cf_blocked = bool(filt is not None and not getattr(filt, "allowed", True))
 
-        primary = None
-        if not command_sent:
-            if not getattr(s, "active_control_enabled", False):
-                primary = "active_control_off"
-            elif cf_blocked:
-                primary = getattr(filt, "blocked_reason", None) or "command_filter_suppressed"
-            elif not getattr(dispatch_prov, "dispatch_attempted", False):
-                # T22 Phase 5c supplement: same distinct-reason preservation
-                # as _record_decision_trace() — a safety-preempted comfort
-                # item must not collapse into the generic "dispatch_not_
-                # required" support event.
-                primary = (
-                    "safety_preempted"
-                    if getattr(last_exec_result, "reason", None) == "safety_preempted"
-                    else "dispatch_not_required"
-                )
-            else:
-                primary = getattr(dispatch_prov, "dispatch_filter_reason", None) or "not_recorded"
+        primary = None if command_sent else _no_dispatch_reason(
+            s, dispatch_prov, last_exec_result)
 
         ps = primary or ""
         if command_sent:
@@ -9410,9 +9414,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             evt_type = "manual_override"
         elif ps == "behavior_mode_hold":
             evt_type = "behavior_hold"
-        elif ps == "presence_uncertain_hold":
+        elif ps == "presence_uncertain":
             evt_type = "presence_hold"
-        elif ps == "min_interval_not_elapsed":
+        elif ps == "guard_action_interval":
             evt_type = "min_interval"
         elif ps == "startup_grace":
             evt_type = "startup_grace"
@@ -9428,7 +9432,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         _CRITICAL_SE = frozenset({
             "dispatch_sent", "dispatch_failed", "command_blocked", "recommendation_only",
             "safety", "manual_override", "absence", "night_transition", "presence_hold",
-            "behavior_hold",
+            "behavior_hold", "min_interval", "startup_grace",
         })
         if evt_type not in _CRITICAL_SE:
             return
@@ -9493,23 +9497,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             "safety": 0, "absence": 0, "night": 0,
             "behavior_hold": 0, "presence_hold": 0, "command_blocked": 0, "adapted": 0,
         })
-        filt = getattr(s, "exec_filter_result", None)
         command_sent = bool(getattr(dispatch_prov, "dispatch_succeeded", False))
         state = getattr(getattr(s, "new_state", None), "value", None)
         decided_by = (getattr(s, "tier_decided_by", None)
                       or getattr(s, "baseline_decided_by", None) or "")
-        cf_blocked = bool(filt is not None and not getattr(filt, "allowed", True))
 
-        primary = None
-        if not command_sent:
-            if not getattr(s, "active_control_enabled", False):
-                primary = "active_control_off"
-            elif cf_blocked:
-                primary = getattr(filt, "blocked_reason", None) or "command_filter_suppressed"
-            elif not getattr(dispatch_prov, "dispatch_attempted", False):
-                primary = "dispatch_not_required"
-            else:
-                primary = getattr(dispatch_prov, "dispatch_filter_reason", None) or "not_recorded"
+        primary = None if command_sent else _no_dispatch_reason(s, dispatch_prov)
 
         bucket["decisions"] = bucket.get("decisions", 0) + 1
         if command_sent:
@@ -9524,11 +9517,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             bucket["night"] = bucket.get("night", 0) + 1
         if primary == "behavior_mode_hold":
             bucket["behavior_hold"] = bucket.get("behavior_hold", 0) + 1
-        if primary == "presence_uncertain_hold":
+        if primary == "presence_uncertain":
             bucket["presence_hold"] = bucket.get("presence_hold", 0) + 1
         if (primary is not None
                 and primary not in ("active_control_off", "dispatch_not_required",
-                                    "same_position", "same_position_no_change")
+                                    "same_position", "same_position_no_change", "startup_grace")
                 and not command_sent):
             bucket["command_blocked"] = bucket.get("command_blocked", 0) + 1
         if window_id in getattr(self, "_cycle_adoption_applied", set()):

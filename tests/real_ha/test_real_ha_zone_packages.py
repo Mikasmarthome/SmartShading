@@ -605,6 +605,24 @@ async def test_a_further_cover_without_a_known_state_still_gets_safety(zones, fi
     assert ("cover.a2", 0) in [c[1:] for c in h.clock.calls()]
 
 
+@pytest.mark.parametrize("kind", ["rain", "wind", "storm"])
+@pytest.mark.parametrize("covers", [["cover.a1"], ["cover.a1", "cover.a2"]])
+async def test_the_first_or_only_cover_without_a_known_state_gets_safety(zones, kind, covers):
+    h = await _safety_zone(zones, covers=covers)
+    _lose(h, "cover.a1", "unknown")
+    _trigger(h, kind)
+    await h.drive(horizon=20)
+    assert h.clock.calls() == [(2.0 * i, cover, 0) for i, cover in enumerate(covers)]
+
+
+async def test_a_cover_without_a_known_state_gets_no_normal_command(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)])
+    _lose(h, "cover.a1", "unknown")
+    h.sun_up()
+    await h.drive(h.refresh("ea"))
+    assert h.clock.calls() == []
+
+
 async def test_safety_judges_each_cover_when_its_turn_comes(zones):
     h = await _safety_zone(zones)
     _lose(h, "cover.a3")
@@ -637,3 +655,116 @@ async def test_first_cover_unavailable_does_not_hold_back_normal_shading(zones):
 async def test_all_covers_unavailable_sends_nothing(zones):
     h = await _three_covers(zones, unavailable=("cover.a1", "cover.a2", "cover.a3"))
     assert h.clock.calls() == []
+
+
+# --- the same protection asked for again while other covers still wait for theirs ---
+
+async def test_a_second_evaluation_does_not_delay_the_covers_still_waiting(zones):
+    h = await _safety_zone(zones)
+    _trigger(h, "rain")
+    await h.drive(until=lambda: len(h.clock.calls()) == 1)
+    h.refresh("ea")
+    await h.drive(horizon=30)
+    assert h.clock.calls() == [(2.0 * i, cover, 0) for i, cover in enumerate(THREE + THREE)]
+
+
+@pytest.mark.parametrize("repeating", [["cover.a1"], ["cover.a1", "cover.a2"]])
+async def test_a_repeat_does_not_delay_the_first_protection_of_another_zone(zones, repeating):
+    h = await zones.boot([
+        ("ea", {"wa": repeating}, 50, RAIN_A),
+        ("eb", {"wb": ["cover.b1", "cover.b2", "cover.b3"]}, 50, "binary_sensor.rain_b"),
+    ])
+    h.rain(RAIN_A)
+    await h.drive(h.refresh("ea"))
+    start, done = h.clock.t, len(h.clock.calls())
+    h.rain("binary_sensor.rain_b")
+    h.refresh("ea")                         # zone A repeats while zone B protects for the first time
+    await h.drive(horizon=start + 40)
+    calls = h.clock.calls()[done:]
+    first = [c[0] for c in calls if c[1].startswith("cover.b")]
+    assert [b - a for a, b in zip(first, first[1:])] == [2.0, 2.0]
+    assert first[0] <= start + 2.0
+    # the repeats are sent afterwards, none is dropped
+    repeats = [c for c in calls if c[1].startswith("cover.a")]
+    assert [c[1] for c in repeats] == repeating and repeats[0][0] == first[-1] + 2.0
+
+
+async def test_zones_that_only_repeat_do_not_block_each_other(zones):
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1"]}, 50, RAIN_A),
+        ("eb", {"wb": ["cover.b1"]}, 50, "binary_sensor.rain_b"),
+    ])
+    h.rain(RAIN_A)
+    h.rain("binary_sensor.rain_b")
+    await h.drive(horizon=20)
+    h.clock.t += 10                         # the interval has passed
+    done, start = len(h.clock.calls()), h.clock.t
+    await h.serial.admission.acquire()      # a holder that ends up sending nothing
+    tasks = h.refresh("ea", "eb")
+    await h.settle(100)
+    h.serial.admission.release()
+    await h.drive(tasks)
+    calls = h.clock.calls()[done:]
+    assert sorted(c[1] for c in calls) == ["cover.a1", "cover.b1"]
+    assert [c[0] - start for c in calls] == [0.0, 2.0]
+
+
+async def test_a_new_event_ends_the_waiting_of_a_repeating_zone(zones):
+    # The running evaluation holds back the next one of its zone, which may carry a
+    # first protective command: it must not keep letting the other zone go ahead.
+    others = [f"cover.b{i}" for i in range(1, 7)]
+    zones.hass.states.async_set(WIND_A, "2", {"unit_of_measurement": "m/s"})
+    zones.zone_extra["ea"] = {"wind_sensor": WIND_A}
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1"]}, 50, RAIN_A), ("eb", {"wb": others}, 50, "binary_sensor.rain_b"),
+    ])
+    h.rain(RAIN_A)
+    await h.drive(h.refresh("ea"))
+    before = len(h.clock.calls_of("cover.a"))
+    h.rain("binary_sensor.rain_b")
+    h.refresh("ea")
+    await h.drive(until=lambda: len(h.clock.calls_of("cover.b")) == 2)
+    waited = len(h.clock.calls_of("cover.a")) == before     # still letting zone B go ahead
+    _trigger(h, "storm")
+    await h.drive(horizon=h.clock.t + 40)
+    order = [c[1] for c in h.clock.calls()][before:]
+    assert waited and order.index("cover.a1") < order.index(others[-1])
+
+
+async def test_a_new_protection_after_a_release_is_a_first_one_again(zones):
+    h = await _safety_zone(zones, covers=["cover.a1"])
+    _trigger(h, "rain")
+    await h.drive(horizon=5)
+    assert h.coord("ea")._protection_sent == {"cover.a1": 0}
+    h.rain(RAIN_A, on=False)
+    h.coord("ea")._rain_holds.clear()
+    await h.drive(h.refresh("ea"))
+    assert h.coord("ea")._protection_sent == {}
+
+
+async def test_a_later_evaluation_still_repeats_the_protection(zones):
+    h = await _safety_zone(zones)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    before = len(h.clock.calls())
+    await h.drive(h.refresh("ea"))
+    assert [c[1:] for c in h.clock.calls()[before:]] == [(c, 0) for c in THREE]
+
+
+async def test_a_failed_protection_is_tried_again_by_the_next_evaluation(zones):
+    h = await _safety_zone(zones)
+    failed = []
+
+    async def set_position(call):
+        cover = call.data["entity_id"]
+        if cover == "cover.a1" and not failed:
+            failed.append(cover)
+            raise RuntimeError("gateway busy")
+        h.clock.event("CALL", f"{cover}->{call.data['position']}")
+
+    h.hass.services.async_register("cover", "set_cover_position", set_position)
+    _trigger(h, "rain")
+    await h.drive(until=lambda: bool(failed))
+    h.refresh("ea")
+    await h.drive(horizon=30)
+    assert [c[1] for c in h.clock.calls()][:3] == ["cover.a2", "cover.a3", "cover.a1"]

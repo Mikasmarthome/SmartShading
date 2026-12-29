@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty-four fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty-five fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -114,11 +114,17 @@ features, settings or entities, and safety thresholds are unchanged.
   even rain, wind or storm protection. Each cover is now judged on its own: an
   unavailable one is skipped without waiting time and is tried again with the next
   evaluation.
+- **A first or only cover without a known state now gets its protection.** If the first
+  or only cover of a window reported "unknown", which covers without position feedback
+  can do permanently, it received no rain, wind or storm command. It now gets them like
+  every further cover. Normal shading still waits for a known state.
 - **Protective commands leave at least 2 s apart.** With several covers, all commands of
   a rain, wind or storm protection were sent at the same moment, which can overload a
   radio gateway. They now follow each other every 2 s, across all zones; the first one
   still leaves at once unless another command was sent less than 2 s before. With ten
-  covers the last one starts about 18 s after the first. The thresholds are unchanged.
+  covers the last one starts about 18 s after the first. While a protection is active
+  its commands are still repeated with every evaluation; such a repeat lets the first
+  protective commands of other zones go ahead. The thresholds are unchanged.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer

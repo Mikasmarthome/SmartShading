@@ -389,15 +389,18 @@ class ZoneHarness:
         self.monkeypatch.setattr(cm, "wait_for_travel_completion", wrapped)
         for entry_id, windows, shade, rain in specs:
             await self.add_zone(entry_id, windows, shade, rain, entry_id in learning)
+        # The minimum interval between two commands runs on the virtual clock as well,
+        # like the sleeps that wait for it: on the frozen one it would never elapse.
+        throttle = self.serial._throttle
+        throttle._mono_clock = lambda: clock.t
+        if throttle._last_dispatch_mono is not None:
+            throttle._last_dispatch_mono = clock.t
         for entry in self.entries.values():
             # driven: a Safety command may have to wait for its slot on the virtual clock
             await self.drive([asyncio.ensure_future(entry.runtime_data.coordinator.async_refresh())])
             await hass.async_block_till_done()
         clock.log.clear()
         clock.t = 0.0
-        # The minimum interval between two commands runs on the virtual clock as well.
-        throttle = self.serial._throttle
-        throttle._mono_clock = lambda: clock.t
         throttle._last_dispatch_mono = None
         return self
 

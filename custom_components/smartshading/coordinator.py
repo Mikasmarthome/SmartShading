@@ -1843,6 +1843,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # plain runtime-only int, reset to 0 on every restart/reload, used
         # only by the two dispatch-time staleness checks in the Pass-2 loop.
         self._dispatch_generation: int = 0
+        # Cover -> position (HA) its running protection was last sent to.
+        self._protection_sent: dict[str, int | None] = {}
         # T22 Phase 4b: cancellation signal for the currently-running
         # DispatchPlanExecutor comfort dispatch (if any). Set on coordinator
         # unload so an in-flight executor stops promptly instead of racing
@@ -3283,16 +3285,25 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         """True when a command to this cover of the window can be delivered right now.
 
         A cover that reports "unknown" (common without position feedback) still
-        receives the Safety commands of its window, unless it is the window's first
-        cover, for which "unknown" counts as unavailable."""
+        receives the Safety commands of its window, but no normal ones."""
         _, _, snap = self._build_cover_entity_snapshot_for_window(window, now, cover_id)
-        if snap is None or snap.available:
-            return snap is not None
-        first = self.cover_groups[window.cover_group_id].cover_ids[0]
-        return (
-            is_safety and snap.state == "unknown"
-            and _normalize_cover_id(cover_id) != _normalize_cover_id(first)
-        )
+        return snap is not None and (
+            snap.available or (is_safety and snap.state == "unknown"))
+
+    async def _let_first_protection_pass(self, dispatch_gen: int) -> None:
+        """Wait for a free slot WITHOUT holding the global admission.
+
+        For a repeated Safety command: the cover has already been sent to this
+        position, so the first protective command of another zone's cover goes
+        ahead.  The repeat is only sent later, never dropped.  A newer event of this
+        zone ends the waiting: its evaluation can only start after this one."""
+        serial = self._serial_dispatch
+        while not self._unloading and self._dispatch_generation == dispatch_gen:
+            async with serial.admit(safety=True):
+                wait = serial.time_until_next_allowed().total_seconds()
+            if wait <= 0:
+                return
+            await asyncio.sleep(wait)
 
     def _window_ownership_info(self, window: WindowConfig) -> tuple[str, str, int, tuple[str, ...]]:
         """(role, kind, owner_count, differing aspects) of the window's primary cover."""
@@ -8052,6 +8063,21 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             _ordered_window_states
         )
 
+        # Which covers were already sent to the position their protection asks for
+        # (a repeat), and which still wait for their first protective command.
+        _protection_targets = {
+            _cover: s.exec_filter_result.target_position_ha
+            for _, s in _ordered_window_states
+            if s.is_safety and s.exec_filter_result is not None and s.exec_filter_result.allowed
+            for _cover in self._dispatchable_cover_ids(s.window, True)
+            if self._cover_can_be_commanded(s.window, _cover, True, now)
+        }
+        self._protection_sent = {
+            _cover: _target for _cover, _target in self._protection_sent.items()
+            if _protection_targets.get(_cover) == _target
+        }
+        _first_protection = _protection_targets.keys() - self._protection_sent.keys()
+
         # Comfort dispatch has exactly ONE fixed rule (FULL_OPEN/FULL_CLOSE:
         # 2.0 s start pacing, no completion wait; INTERMEDIATE: strictly one
         # cover at a time, completion wait + 2.0 s settle -- see
@@ -8146,6 +8172,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 )
                 _exec_results = []
                 for _intent in _exec_plan.intents:
+                    _first_protection.discard(_intent.cover_entity_id)
                     if not _intent.allowed:
                         # CommandFilter blocked this intent — no dispatch.
                         _exec_results.append(build_blocked_result(
@@ -8262,6 +8289,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         #
                         # POSITION INVARIANT: dispatch_cover_intent uses
                         # target_position_ha, never target_position_internal.
+                        if (
+                            _intent.cover_entity_id in self._protection_sent
+                            and not _first_protection
+                        ):
+                            # A repeat.  It does not step back while a cover of
+                            # this same evaluation still waits behind it.
+                            await self._let_first_protection_pass(_deferred_comfort_gen)
                         async with self._serial_dispatch.admit(
                             safety=_intent.is_safety
                         ) as _admission:
@@ -8372,6 +8406,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                 ExecutionStatus.SENT, ExecutionStatus.FAILED
                             ):
                                 self._serial_dispatch.record_dispatch(_dispatch_now)
+                                if _intent_result.status is ExecutionStatus.SENT:
+                                    self._protection_sent[_intent.cover_entity_id] = (
+                                        _intent.target_position_ha)
+                                else:
+                                    self._protection_sent.pop(_intent.cover_entity_id, None)
                                 if self._debug_logging_enabled:
                                     _LOGGER.debug(
                                         "SmartShading: dispatched cover=%s "

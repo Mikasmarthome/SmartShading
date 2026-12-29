@@ -63,6 +63,36 @@ def _b3013_real_wait_for_completion_safe_sleep(monkeypatch):
     yield
 
 
+@pytest.fixture(autouse=True)
+def _command_interval_elapses_under_a_stopped_clock(monkeypatch):
+    """Safety waits out the minimum interval between two commands.  While freezegun
+    holds the clock still, that interval never elapses and a nonzero sleep never
+    returns (see above): the test would hang.  Only then the interval counts as
+    elapsed; no other wait is touched.  With a real or ticking clock, and on the
+    virtual clock of the ``zones`` harness, which asserts it, it is kept.
+    """
+    from freezegun import api as _freezegun_api
+
+    from custom_components.smartshading import coordinator as _coordinator_module
+    from custom_components.smartshading.cover_control.global_dispatch_throttle import (
+        GlobalSerialDispatch,
+    )
+
+    real_wait_for_interval = GlobalSerialDispatch.time_until_next_allowed
+
+    def _time_until_next_allowed(self):
+        factories = _freezegun_api.freeze_factories
+        stopped = bool(factories) and isinstance(
+            factories[-1], _freezegun_api.FrozenDateTimeFactory)
+        if stopped and _coordinator_module.asyncio is asyncio:      # no virtual clock
+            return timedelta(0)
+        return real_wait_for_interval(self)
+
+    monkeypatch.setattr(
+        GlobalSerialDispatch, "time_until_next_allowed", _time_until_next_allowed)
+    yield
+
+
 @pytest.fixture
 def virtual_completion_clock(monkeypatch):
     """Run the real completion logic against a virtual monotonic clock.
@@ -268,7 +298,7 @@ class Sim:
 
 def zone_entry(entry_id: str, windows: dict, shade: int, rain=None, learning: bool = False,
                presence=None, absence_position=None, comfort_off: bool = False,
-               solar_sensor=None, absence_delay_min: int = 0) -> MockConfigEntry:
+               solar_sensor=None, absence_delay_min: int = 0, wind_sensor=None) -> MockConfigEntry:
     """One zone = one config entry.  ``windows`` maps window id -> cover ids (one
     cover group per window)."""
     zone_id = f"z_{entry_id}"
@@ -283,7 +313,7 @@ def zone_entry(entry_id: str, windows: dict, shade: int, rain=None, learning: bo
                                  hardware_type=CoverHardwareType.AWNING))
     data = SmartShadingConfigEntryData(
         name=entry_id, use_home_location=False, zones=[zone], windows=wins, cover_groups=groups,
-        rain_sensor_id=rain, solar_radiation_sensor_id=solar_sensor,
+        rain_sensor_id=rain, solar_radiation_sensor_id=solar_sensor, wind_speed_sensor_id=wind_sensor,
         presence_entity_ids=list(presence or []), absence_delay_min=absence_delay_min,
         **({"comfort_config": ComfortConfig(heat_protection_enabled=False, glare_protection_enabled=False,
                                            solar_gain_enabled=False)} if comfort_off else {}),
@@ -314,7 +344,7 @@ class ZoneHarness:
         self.entries: dict[str, MockConfigEntry] = {}
         self.rains: list[str] = []
         #: per entry id: extra ``zone_entry`` keywords (``presence``, ``absence_position``,
-        #: ``comfort_off``, ``solar_sensor``, ``absence_delay_min``)
+        #: ``comfort_off``, ``solar_sensor``, ``absence_delay_min``, ``wind_sensor``)
         self.zone_extra: dict[str, dict] = {}
 
     # -- setup -----------------------------------------------------------------
@@ -360,10 +390,15 @@ class ZoneHarness:
         for entry_id, windows, shade, rain in specs:
             await self.add_zone(entry_id, windows, shade, rain, entry_id in learning)
         for entry in self.entries.values():
-            await entry.runtime_data.coordinator.async_refresh()
+            # driven: a Safety command may have to wait for its slot on the virtual clock
+            await self.drive([asyncio.ensure_future(entry.runtime_data.coordinator.async_refresh())])
             await hass.async_block_till_done()
         clock.log.clear()
         clock.t = 0.0
+        # The minimum interval between two commands runs on the virtual clock as well.
+        throttle = self.serial._throttle
+        throttle._mono_clock = lambda: clock.t
+        throttle._last_dispatch_mono = None
         return self
 
     async def add_zone(self, entry_id, windows, shade, rain=None, learning=False):

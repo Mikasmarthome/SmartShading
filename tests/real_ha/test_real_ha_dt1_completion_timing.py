@@ -230,7 +230,7 @@ async def test_safety_is_dispatched_at_once_during_a_completion_wait_and_leaves_
     tasks += h.refresh("eb")
     await h.drive(tasks)
     assert _calls(h, "cover.a1") == [0.0] and _calls(h, "cover.a2") == []       # the sequence never went on
-    assert _calls(h, "cover.b1") and _calls(h, "cover.b1")[0] == rain_at         # Safety: not one second late
+    assert _calls(h, "cover.b1") and _calls(h, "cover.b1")[0] == rain_at + 2.0   # Safety: only the 2 s after a1's command
     assert counts["subscribed"] >= 1 and counts["subscribed"] == counts["unsubscribed"]
 
 

@@ -175,18 +175,19 @@ SCENARIOS = {
 
 #: The commands (virtual second, "cover->target") of the zone-only baseline.  Recorded once from a
 #: fresh installation; the upgraded installation has to reproduce them exactly.  The repeated
-#: identical Tier-1 commands at one instant are pre-existing behavior (one per evaluation while
-#: the simulated cover has not reported its new position yet), identical in both modes, and are
-#: handed to the separate Dispatch Timing investigation (see the PA-5 notes in the roadmap).
+#: identical Tier-1 commands are pre-existing behavior (one per evaluation that was started before
+#: the simulated cover reported its new position), identical in both modes; like all commands they
+#: are 2 s apart.  The clock restarts at 0 after the boot, so "rain_at_start" shows the commands of
+#: the start itself (0 s, 2 s) and then the one of the first evaluation after it.
 GOLDEN: dict[str, list] = {
     "rain_after_start": [(0.0, "cover.a1->50"), (22.0, "cover.b1->50"),
-                         (42.0, "cover.a1->0"), (42.0, "cover.a1->0"), (42.0, "cover.a1->0")],
-    "rain_at_start": [(0.0, "cover.a1->0"), (0.0, "cover.a1->0"), (0.0, "cover.a1->0")],
+                         (42.0, "cover.a1->0"), (44.0, "cover.a1->0"), (46.0, "cover.a1->0")],
+    "rain_at_start": [(0.0, "cover.a1->0"), (2.0, "cover.a1->0"), (0.0, "cover.a1->0")],
     "absence": None,        # order-insensitive across zones, see check_absence_log()
     "manual_stop": [(0.0, "cover.a1->50")],
     "restart_cycle": [(0.0, "cover.a1->50"), (22.0, "cover.b1->50")],
     "shared_cover": [(0.0, "cover.s1->50")],
-    "priority": [(0.0, "cover.a1->50"), (0.0, "cover.b1->0"), (0.0, "cover.b1->0")],
+    "priority": [(0.0, "cover.a1->50"), (2.0, "cover.b1->0"), (4.0, "cover.b1->0")],
 }
 
 

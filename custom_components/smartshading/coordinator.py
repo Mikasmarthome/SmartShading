@@ -17,15 +17,9 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-# T22 Phase 4b: `from datetime import ..., time, ...` below shadows the
-# `time` MODULE (imported above) with `datetime.time` at module scope —
-# a pre-existing condition in this file (any bare `time.monotonic()` call
-# was always actually broken, dormant only because the legacy dispatch
-# throttle code below only reaches it when an actual wait is needed).
-# `_monotonic` keeps a live reference to the real module for code added in
-# Phase 4b, which calls it unconditionally. The pre-existing legacy
-# `time.monotonic()` call sites are left untouched — fixing that dormant
-# bug is out of Phase 4b's scope; see the Phase 4b closing report.
+# `from datetime import ..., time, ...` below shadows the `time` MODULE
+# (imported above) with `datetime.time` at module scope: a bare
+# `time.monotonic()` raises AttributeError in this file.  Use `_monotonic()`.
 _monotonic = time.monotonic
 from collections import deque
 from collections.abc import Callable
@@ -3282,6 +3276,23 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             ):
                 return True
         return False
+
+    def _cover_can_be_commanded(
+        self, window: WindowConfig, cover_id: str, is_safety: bool, now: datetime,
+    ) -> bool:
+        """True when a command to this cover of the window can be delivered right now.
+
+        A cover that reports "unknown" (common without position feedback) still
+        receives the Safety commands of its window, unless it is the window's first
+        cover, for which "unknown" counts as unavailable."""
+        _, _, snap = self._build_cover_entity_snapshot_for_window(window, now, cover_id)
+        if snap is None or snap.available:
+            return snap is not None
+        first = self.cover_groups[window.cover_group_id].cover_ids[0]
+        return (
+            is_safety and snap.state == "unknown"
+            and _normalize_cover_id(cover_id) != _normalize_cover_id(first)
+        )
 
     def _window_ownership_info(self, window: WindowConfig) -> tuple[str, str, int, tuple[str, ...]]:
         """(role, kind, owner_count, differing aspects) of the window's primary cover."""
@@ -7548,6 +7559,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     and self._group_member_off_target(window, _exec_target_internal, now)
                 ):
                     _filter_current_internal = None
+                # One unavailable cover, the first one included, must not hold back
+                # the others; it is left out on its own at the dispatch.
+                _any_cover_available = _exec_snapshot.available or any(
+                    self._cover_can_be_commanded(window, cover, _is_safety, now)
+                    for cover in self._dispatchable_cover_ids(window, _is_safety)
+                )
                 # T16: widen the position-tolerance check instead of trusting
                 # a low-confidence assumed position enough to keep issuing
                 # corrective commands (ARCHITECTURE.md §6.2). No-op for
@@ -7561,7 +7578,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     execution_mode=_exec_mode,
                     is_safety=_is_safety,
                     is_manual_override=current_override is not None,
-                    is_cover_available=_exec_snapshot.available,
+                    is_cover_available=_any_cover_available,
                     state_guard_allowed=_guard_action_allowed,
                     execution_capability=ExecutionCapability(),
                     invert_position=_exec_cap.invert_position,
@@ -8208,6 +8225,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         self._package_stats["normal_bypass_refused"] += 1
                         _exec_results.append(build_not_attempted_result(
                             _intent, reason="normal_dispatch_requires_package"))
+                    elif not self._cover_can_be_commanded(
+                        s.window, _intent.cover_entity_id, True, dt_util.utcnow()
+                    ):
+                        # Judged live, when its turn comes, and before the admission:
+                        # a cover that cannot be reached costs the others no slot.
+                        # The next evaluation tries it again.
+                        _exec_results.append(build_blocked_result(
+                            _intent, reason="command blocked: cover_unavailable",
+                            blocked_reason=BLOCKED_COVER_UNAVAILABLE))
                     else:
                         # Serial Dispatch (Step 10): acquire the integration-wide
                         # lock before every cover command.  The lock is shared
@@ -8264,7 +8290,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                     )
                                 # ACTUAL wait = monotonic elapsed across the real await.
                                 try:
-                                    _global_wait_started_mono = time.monotonic()
+                                    _global_wait_started_mono = _monotonic()
                                     if _intent.is_safety:
                                         await asyncio.sleep(_wait.total_seconds())
                                     else:
@@ -8274,7 +8300,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                         await _sleep_or_abort(
                                             asyncio.sleep, _wait.total_seconds(),
                                             _safety_yield)
-                                    _global_slot_granted_mono = time.monotonic()
+                                    _global_slot_granted_mono = _monotonic()
                                     _actual_global_wait_ms = max(
                                         0.0,
                                         (_global_slot_granted_mono - _global_wait_started_mono)

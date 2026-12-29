@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty-two fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty-four fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -107,6 +107,16 @@ features, settings or entities, and safety thresholds are unchanged.
   Covers without usable feedback still use the estimate. For the affected covers,
   a stop by hand during a travel and Learning now also use the reported position,
   as they already did for covers that were available at the start.
+- **An unavailable cover no longer holds back the other covers of its window.** If the
+  first cover of a window was unavailable, none of the others received a command, not
+  even rain, wind or storm protection. Each cover is now judged on its own: an
+  unavailable one is skipped without waiting time and is tried again with the next
+  evaluation.
+- **Protective commands leave at least 2 s apart.** With several covers, all commands of
+  a rain, wind or storm protection were sent at the same moment, which can overload a
+  radio gateway. They now follow each other every 2 s, across all zones; the first one
+  still leaves at once unless another command was sent less than 2 s before. With ten
+  covers the last one starts about 18 s after the first. The thresholds are unchanged.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
@@ -133,6 +143,9 @@ features, settings or entities, and safety thresholds are unchanged.
   outside of them.
 - A cover that fails at the morning opening and is back only after more than an hour,
   or after a restart, skips the morning position.
+- Home Assistant only reports the next sunrise or dawn. On the day directly before it
+  occurs again after a gap, the morning can still come shortly after midnight, once a
+  year.
 - Where the sun does not rise in winter, a night by sunset ends in the morning and starts
   again at noon. Set an earliest night time to move it to the evening.
 
@@ -160,7 +173,7 @@ source archive into your configuration and restart.
 
 - 6410 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 900 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+- 918 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
   and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
   is not fully validated.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1

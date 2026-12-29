@@ -478,7 +478,8 @@ Cover movement follows one fixed rule; there are no pacing modes to choose from.
 - **Each cover on its own** — a cover is judged by its own state, not by the first cover of its window. One
   that is already at its target, already travelling there, unavailable or not controlled by this zone is
   skipped individually and causes no waiting time.
-- **Safety first** — storm, wind and rain protection never wait for a package. They are served before
+- **Safety first** — storm, wind and rain protection never wait for a package; their commands are only kept at
+  least 2 seconds apart, and an unavailable cover does not hold back the others. They are served before
   normal movements that are still waiting, across all zones, and they end running waits and settle pauses of
   normal movements. Nothing of the interrupted movements is replayed: the affected zones evaluate afresh
   afterwards. SmartShading does not send stop commands to movements that were already running.

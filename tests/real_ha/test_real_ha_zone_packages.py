@@ -178,6 +178,13 @@ def _retractions(h):
     return [c for c in h.clock.calls() if c[2] == 0]
 
 
+def _first_slot(h, at):
+    """When a Safety command triggered at ``at`` may leave: at once, or 2 s after the
+    command that was sent last (the minimum interval is kept by Safety too)."""
+    sent = [c[0] for c in h.clock.calls() if c[0] <= at]
+    return max(at, sent[-1] + 2.0) if sent else at
+
+
 async def _rain_scenario(zones, *, rain_on_zone="ec", when):
     """Zone A (3 covers) is the active package, zone B (2 covers) waits, zone C has
     a rain sensor.  ``when`` picks the moment of the rain: ``completion``,
@@ -198,21 +205,21 @@ async def _rain_scenario(zones, *, rain_on_zone="ec", when):
         await h.drive(tasks, until=lambda: h.clock.times_of("WAIT_START", "cover.a1"))
         assert h.coord("eb")._package_state == "waiting", "zone B must be waiting for the package"
     rain_at = h.clock.t
-    sent_before = len(h.clock.calls())
+    sent_before, slot = len(h.clock.calls()), _first_slot(h, rain_at)
     h.rain(RAIN)
-    return h, tasks, rain_at, sent_before
+    return h, tasks, slot, sent_before
 
 
 @pytest.mark.parametrize("when", ["completion", "settle", "queued"])
 async def test_safety_of_a_third_zone_is_sent_at_once_and_ends_the_normal_plans(zones, when):
-    h, tasks, rain_at, sent_before = await _rain_scenario(zones, when=when)
+    h, tasks, slot, sent_before = await _rain_scenario(zones, when=when)
     rain_wall = h.coord("ea").data.updated_at
     await h.drive(tasks, until=lambda: any(c[1] == "cover.c1" and c[2] == 0 for c in h.clock.calls()))
     retraction = [c for c in h.clock.calls() if c[1] == "cover.c1" and c[2] == 0]
-    assert retraction and retraction[0][0] == rain_at, "Safety must not wait for any package or pacing"
+    assert retraction and retraction[0][0] == slot, "Safety must not wait for any package or pacing"
     await h.settle()
-    # nothing normal was sent from the preempted plans at the moment of the rain
-    assert [c for c in h.clock.calls()[sent_before:] if c[2] == 50 and c[0] == rain_at] == []
+    # nothing normal was sent from the preempted plans before or with the protection
+    assert [c for c in h.clock.calls()[sent_before:] if c[2] == 50 and c[0] <= slot] == []
     # fresh evaluation, not a replay: every normal cover ends up with its target
     # exactly once (the debounced request is driven with controlled HA time)
     for _ in range(8):
@@ -239,12 +246,12 @@ async def test_safety_in_a_zone_whose_own_cycle_waits_for_the_package(zones):
     await h.drive(tasks, until=lambda: h.clock.times_of("WAIT_START", "cover.a1"))
     assert h.coord("eb")._package_state == "waiting"
     assert h.serial.packages.waiting_position("eb", h.coord("eb")) == 1
-    rain_at = h.clock.t
+    slot = _first_slot(h, h.clock.t)
     h.rain("binary_sensor.rain_b")
     await h.drive(tasks, until=lambda: len([c for c in _retractions(h) if c[1].startswith("cover.b")]) == 2)
     retract = [c for c in _retractions(h) if c[1].startswith("cover.b")]
     assert sorted(c[1] for c in retract) == ["cover.b1", "cover.b2"]
-    assert all(c[0] == rain_at for c in retract), "the waiting zone's own Safety is evaluated and sent at once"
+    assert [c[0] for c in retract] == [slot, slot + 2.0], "the waiting zone's own Safety is evaluated and sent at once"
     assert h.clock.calls_of("cover.b") and all(c[2] == 0 for c in h.clock.calls_of("cover.b"))
     await h.settle()
 
@@ -257,10 +264,11 @@ async def test_safety_in_the_active_package_during_execution(zones):
     tasks = h.refresh("ea", "eb")
     await h.drive(tasks, until=lambda: h.clock.times_of("WAIT_START", "cover.a1"))
     rain_at = h.clock.t
+    slot = _first_slot(h, rain_at)
     h.rain("binary_sensor.rain_a")
     await h.drive(tasks, until=lambda: len(_retractions(h)) >= 2)
     assert {c[1] for c in _retractions(h)} >= {"cover.a1", "cover.a2"}
-    assert all(c[0] == rain_at for c in _retractions(h))
+    assert [c[0] for c in _retractions(h)][:2] == [slot, slot + 2.0]
     assert [c for c in _normal(h, rain_at) if c[1] in ("cover.a2",)] == []
     await h.settle()
 
@@ -275,12 +283,12 @@ async def test_several_simultaneous_safety_requests_all_overtake_the_package_que
     h.sun_up()
     tasks = h.refresh("ea")
     await h.drive(tasks, until=lambda: h.clock.times_of("WAIT_START", "cover.a1"))
-    rain_at = h.clock.t
+    slot = _first_slot(h, h.clock.t)
     h.rain("binary_sensor.rain_b")
     h.rain(RAIN)
     await h.drive(tasks, until=lambda: {c[1] for c in _retractions(h)} >= {"cover.b1", "cover.c1"})
     assert {c[1] for c in _retractions(h)} >= {"cover.b1", "cover.c1"}
-    assert all(c[0] == rain_at for c in _retractions(h) if c[1] in ("cover.b1", "cover.c1"))
+    assert [c[0] for c in _retractions(h) if c[1] in ("cover.b1", "cover.c1")][:2] == [slot, slot + 2.0]
     await h.settle()
 
 
@@ -506,3 +514,126 @@ async def test_a_debounced_refresh_drops_the_plan_of_a_waiting_zone(zones):
     await h.fire_ha_timers(15)
     await h.drive(horizon=h.clock.t + 60)
     assert [c[1] for c in h.clock.calls()].count("cover.b1") <= 1
+
+
+# ============================================================================
+# Safety commands: per cover, and at least 2 s apart
+# ============================================================================
+
+RAIN_A = "binary_sensor.rain_a"
+WIND_A = "sensor.wind_a"
+THREE = ["cover.a1", "cover.a2", "cover.a3"]
+
+
+def _lose(h, cover, state="unavailable"):
+    if cover in h.sim.covers:
+        h.sim.covers.remove(cover)          # the simulation must not publish over it
+    h.hass.states.async_set(cover, state)
+
+
+def _bring_back(h, cover):
+    h.sim.covers.append(cover)
+    h.sim.tick()
+
+
+async def _safety_zone(zones, covers=THREE, windows=None):
+    """One zone of extended awnings with a rain and a wind sensor, nothing moving."""
+    windows = windows or {"wa": list(covers)}
+    zones.hass.states.async_set(WIND_A, "2", {"unit_of_measurement": "m/s"})
+    zones.zone_extra["ea"] = {"wind_sensor": WIND_A, "comfort_off": True}
+    h = await zones.boot([("ea", windows, 50, RAIN_A)])
+    return h
+
+
+def _trigger(h, kind):
+    if kind == "rain":
+        h.rain(RAIN_A)
+    else:
+        speed = {"wind": "16", "storm": "25"}[kind]
+        h.hass.states.async_set(WIND_A, speed, {"unit_of_measurement": "m/s"})
+
+
+@pytest.mark.parametrize("kind", ["rain", "wind", "storm"])
+@pytest.mark.parametrize("dead", THREE)
+async def test_safety_reaches_every_other_cover_when_one_is_unavailable(zones, kind, dead):
+    h = await _safety_zone(zones)
+    _lose(h, dead)
+    _trigger(h, kind)
+    await h.drive(horizon=20)
+    alive = [c for c in THREE if c != dead]
+    # the unavailable cover gets no command and costs no waiting time either
+    assert h.clock.calls() == [(0.0, alive[0], 0), (2.0, alive[1], 0)]
+
+
+async def test_safety_commands_are_two_seconds_apart(zones):
+    h = await _safety_zone(zones)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    assert h.clock.calls() == [(0.0, "cover.a1", 0), (2.0, "cover.a2", 0), (4.0, "cover.a3", 0)]
+
+
+async def test_safety_commands_of_two_zones_are_two_seconds_apart(zones):
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1", "cover.a2"]}, 50, RAIN_A),
+        ("eb", {"wb": ["cover.b1", "cover.b2"]}, 50, "binary_sensor.rain_b"),
+    ])
+    h.rain(RAIN_A)
+    h.rain("binary_sensor.rain_b")
+    await h.drive(horizon=30)
+    assert {c[1] for c in h.clock.calls()} == {"cover.a1", "cover.a2", "cover.b1", "cover.b2"}
+    assert [c[0] for c in h.clock.calls()] == [0.0, 2.0, 4.0, 6.0]
+
+
+async def test_safety_waits_only_for_the_rest_of_the_interval(zones):
+    h = await _safety_zone(zones, windows={"wa": ["cover.a1"]})
+    h.serial.record_dispatch(None)
+    h.clock.t = 1.5
+    _trigger(h, "rain")
+    await h.drive(horizon=10)
+    assert h.clock.calls() == [(2.0, "cover.a1", 0)]
+
+
+@pytest.mark.parametrize("first", ["open", "unavailable"])
+async def test_a_further_cover_without_a_known_state_still_gets_safety(zones, first):
+    # Covers without feedback can stay "unknown"; Home Assistant delivers commands to them.
+    h = await _safety_zone(zones, covers=["cover.a1", "cover.a2"])
+    if first != "open":
+        _lose(h, "cover.a1", first)
+    _lose(h, "cover.a2", "unknown")
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    assert ("cover.a2", 0) in [c[1:] for c in h.clock.calls()]
+
+
+async def test_safety_judges_each_cover_when_its_turn_comes(zones):
+    h = await _safety_zone(zones)
+    _lose(h, "cover.a3")
+    _trigger(h, "rain")
+    await h.drive(until=lambda: len(h.clock.calls()) == 1)
+    _bring_back(h, "cover.a3")              # back while the second cover waits for its slot
+    await h.drive(horizon=20)
+    assert [c[1] for c in h.clock.calls()] == THREE
+
+
+async def test_a_cover_that_returns_gets_its_protection_with_the_next_evaluation(zones):
+    h = await _safety_zone(zones)
+    for cover in THREE:
+        _lose(h, cover)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    assert h.clock.calls() == []
+    _bring_back(h, "cover.a1")
+    tasks = h.refresh("ea")
+    await h.drive(tasks)
+    assert [c[1:] for c in h.clock.calls()] == [("cover.a1", 0)]
+
+
+async def test_first_cover_unavailable_does_not_hold_back_normal_shading(zones):
+    h = await _three_covers(zones, unavailable=("cover.a1",))
+    assert [c[1] for c in h.clock.calls()] == ["cover.a2", "cover.a3"]
+    assert _gaps(h) == [2.0]
+
+
+async def test_all_covers_unavailable_sends_nothing(zones):
+    h = await _three_covers(zones, unavailable=("cover.a1", "cover.a2", "cover.a3"))
+    assert h.clock.calls() == []

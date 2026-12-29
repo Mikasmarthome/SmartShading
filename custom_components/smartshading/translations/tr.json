@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Seçili pencere: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Temel bilgiler ve gölgelik",
+          "edit_window_shading": "Gölgeleme davranışı",
           "edit_window_solar": "Güneş sektörü ve engel bölgeleri",
           "edit_window_contact": "Pencere kontağı ve gece havalandırması"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Temel bilgiler ve gölgelik",
         "data": {
           "window_name": "Pencere adı",
           "floor_level": "Kat (-1 = bodrum, 0 = zemin kat, 1 = 1. kat, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Gölgeleme davranışı",
         "data": {
           "absence_position": "Yokluk konumu (bölge varsayılanını geçersiz kılar)",
           "night_position": "Gece konumu (bölge varsayılanını geçersiz kılar)",
@@ -300,15 +300,15 @@
         "title": "Pencere kontağı ve gece havalandırması",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Pencere açıkken gece hareketini engelle (Seçenek A)",
+          "night_lift_on_window_open": "Pencere gece açıldığında havalandırma konumuna getir (Seçenek B)",
+          "window_open_night_position": "Gece pencere açıkken havalandırma konumu (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Seçenek A: gece hareketi zamanı geldiğinde pencere açıksa veya kontak durumu belirsizse otomatik gece hareketi engellenir. SmartShading gölgeliği ancak pencere kesin olarak kapandığında kapatır. Pencere kontağı gerektirir.",
+          "night_lift_on_window_open": "Seçenek B: gece konumuna ulaşıldıktan sonra pencere gece açılırsa SmartShading gölgeliği havalandırma konumuna getirir; pencere kapatıldığında gölgelik gece konumuna döner. Pencere kontağı gerektirir (Seçenek A değil).",
+          "window_open_night_position": "Seçenek B için hedef gölgelik konumu (HA kuralı: 0=kapalı, 100=açık). %100 açık (havalandırma için tamamen açık) için boş bırakın. Biraz mahremiyet koruyarak havalandırmak için daha düşük bir değer ayarlayın."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Kontrolün geri verileceği saati girin.",
       "invalid_custom_azimuth": "0 ile 359 derece arasında özel bir azimut girin veya bir pusula yönü seçin.",
       "no_covers_selected": "Bu pencere için en az bir gölgelik varlığı seçin.",
-      "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir."
+      "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir.",
+      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: yalnızca açma ve kapatmayı destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
     },
     "abort": {
       "legacy_system_entry": "Bu, eski SmartShading Sistem girdisidir. Artık kendi ayarları yoktur ve hiçbir bölge ona bağlı kalmadığında otomatik olarak kaldırılır. Manuel geçersiz kılmayı veya bulunma ayarını değiştirmek için bölgenin kendi seçeneklerini açın."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Seçenek B için bir kontak sensörü seçilmesi gerekir.",
       "night_clamp_window_invalid": "En erken gece tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
       "morning_clamp_window_invalid": "En erken sabah tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
-      "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir."
+      "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir.",
+      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: yalnızca açma ve kapatmayı destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
     },
     "abort": {
       "single_instance_allowed": "SmartShading zaten yapılandırılmış.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Kapak aynı ayarlarla iki kez atanmış",
       "description": "{cover} kapağı aynı ayarlarla birden fazla kez görünüyor: {locations}. SmartShading onu yalnızca bu atamalardan birinden kontrol eder. Her kapağın yalnızca bir kez atanması için SmartShading seçeneklerinde yinelenen atamayı kaldırın."
+    },
+    "cover_no_position_command": {
+      "title": "Konum denetimi olmayan gölgelik",
+      "description": "{zone} bölgesinin bu gölgelikleri hareket ettirmesi gerekiyor, ancak bunlar konum ayarlamayı desteklemiyor: {covers}. SmartShading bu nedenle onlara konum komutu göndermez; yağmur, rüzgâr ve fırtına koruması için de göndermez. Bölgedeki diğer gölgelikler etkilenmez. Bu gölgeliklerin entegrasyonunun konum denetimi sunup sunmadığını kontrol edin; sunmuyorsa onları SmartShading pencerelerinden kaldırın ve başka bir yolla kullanın. Hiçbir şey otomatik olarak kaldırılmaz. Gölgelikler konumları desteklediğinde, kaldırıldığında veya etkin denetim kapatıldığında bu bildirim kendiliğinden kapanır."
     },
     "system_retirement_zone_blocked": {
       "title": "Eski Sistem ayarları hâlâ kullanılıyor",

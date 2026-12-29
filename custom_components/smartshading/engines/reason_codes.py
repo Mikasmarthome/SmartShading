@@ -89,6 +89,8 @@ _REGISTRY: dict[str, ReasonCode] = {r.code: r for r in (
        "No cover command: active control is off (recommendation-only).", SEV_OPERATIONAL),
     _r("cover_unavailable", CAT_NO_DISPATCH, "cover unavailable",
        "No cover command: cover entity unavailable.", SEV_DEGRADED),
+    _r("cover_no_position_command", CAT_NO_DISPATCH, "cover cannot be set to a position",
+       "No cover command: the cover only supports open/close, not a position.", SEV_DEGRADED),
     _r("behavior_mode_hold", CAT_NO_DISPATCH, "behavior mode holds",
        "No cover command: behavior mode holds the cover.", SEV_INFO),
     _r("startup_grace", CAT_NO_DISPATCH, "startup grace period",

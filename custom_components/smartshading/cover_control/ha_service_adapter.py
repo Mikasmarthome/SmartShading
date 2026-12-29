@@ -32,7 +32,9 @@ WHAT THIS MODULE DOES NOT DO
 -----------------------------
   - No position conversion.  target_position_ha / target_tilt come pre-converted.
   - No Stop dispatch (future use).
-  - No state reading.  CoverEntitySnapshot is produced upstream.
+  - No state reading, except whether the cover takes a position command at all:
+    async_call() does not wait, so Home Assistant's refusal would go unnoticed and
+    the command would count as sent.  CoverEntitySnapshot is produced upstream.
   - No StateGuard update.  The Coordinator calls StateGuard.record_action_sent()
     ONLY when ExecutionPlanResult.any_sent=True AND any_failed=False.
   - No retry logic.  One attempt per cycle; the next cycle retries naturally.
@@ -59,6 +61,7 @@ Each gate is evaluated in order; the first matching gate produces the result.
 1. now_utc is naive datetime            → ValueError
 2. intent.allowed = False               → BLOCKED
 3. execution_mode = recommendation_only → BLOCKED (defensive)
+   cover without a position command     → NOT_ATTEMPTED, or its tilt target only
 4. command_type = NO_OP / BLOCKED / STOP → NOT_ATTEMPTED
 5. command_type = MOVE_TO_POSITION      → send position → SENT or FAILED
 6. command_type = MOVE_TO_TILT         → send tilt → SENT(tilt_sent=True) or FAILED
@@ -90,7 +93,12 @@ from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from .command_filter import BLOCKED_RECOMMENDATION_ONLY, ExecutionMode
+from .command_filter import (
+    BLOCKED_COVER_NO_POSITION_COMMAND,
+    BLOCKED_RECOMMENDATION_ONLY,
+    ExecutionMode,
+)
+from .cover_capabilities import accepts_tilt_command, lacks_position_command
 from .execution_plan import CoverCommandType, CoverIntent
 from .execution_result import (
     ExecutionResult,
@@ -236,6 +244,18 @@ async def dispatch_cover_intent(
             reason="execution_mode is recommendation_only — no service call sent",
             blocked_reason=BLOCKED_RECOMMENDATION_ONLY,
         )
+
+    # A cover without a position command: Home Assistant would refuse the call.  A
+    # blind that can only be tilted still gets its tilt target.
+    if intent.target_position_ha is not None:
+        state = hass.states.get(intent.cover_entity_id)
+        if lacks_position_command(state):
+            if intent.target_tilt is None or not accepts_tilt_command(state):
+                return build_not_attempted_result(
+                    intent, reason=BLOCKED_COVER_NO_POSITION_COMMAND)
+            intent = replace(
+                intent, command_type=CoverCommandType.MOVE_TO_TILT,
+                target_position_ha=None, target_position_internal=None)
 
     # Gate 3: Dispatch by command type.
     if intent.command_type is CoverCommandType.MOVE_TO_POSITION:

@@ -254,3 +254,29 @@ async def test_two_zones_restarting_together_leave_the_dispatch_order_and_pacing
     assert sorted(c[1] for c in opened) == ["cover.a1", "cover.a2", "cover.b1"]
     times = [c[0] for c in opened]
     assert times == sorted(times) and len(set(times)) == len(times), "one after the other"
+
+
+@pytest.mark.parametrize("left", ["nobody", "an_away_person"])
+async def test_how_an_absence_that_waits_for_a_dead_tracker_ends(zones, left):
+    """The way the README names: remove the person from the presence settings."""
+    h = await _boot(zones)
+    await _away_and_closed(h)
+    sent = len(h.clock.calls())
+    h.hass.states.async_set(PERSON, "unavailable")
+    h.hass.states.async_set("person.second", "not_home")
+    await _restart(h)
+    await _warm_up(h, 4)
+    assert h.clock.calls()[sent:] == [], "neither time nor a restart ends it"
+
+    persons = [] if left == "nobody" else ["person.second"]
+    for entry in h.entries.values():
+        h.hass.config_entries.async_update_entry(
+            entry, data={**entry.data, "presence_entity_ids": persons})
+    await _restart(h)
+    await _warm_up(h)
+    if left == "an_away_person":
+        assert h.clock.calls()[sent:] == [], "the others are away: the absence goes on"
+        h.hass.states.async_set("person.second", "home")
+        await _events(h)
+        await _warm_up(h)
+    assert sorted(c[1] for c in _openings(h, sent)) == ["cover.a1", "cover.a2", "cover.b1"]

@@ -44,7 +44,11 @@ from .cover_control.assumed_state_manager import (
     AssumedStateManager,
     confidence_level,
 )
-from .cover_control.cover_capabilities import CoverCapability
+from .cover_control.cover_capabilities import (
+    CoverCapability,
+    accepts_tilt_command,
+    lacks_position_command,
+)
 from .engines.comfort_engine import ComfortEngine
 from .engines.exposure_engine import ExposureEngine
 from .engines.solar_source import (
@@ -125,6 +129,7 @@ from .engines.weather_engine import (
     effective_wind_ms,
 )
 from .models.behavior_config import DEFAULT_WIND_THRESHOLD_MS
+from .cover_ownership_runtime import NoPositionCommandIssue
 from .wind_availability_runtime import (
     async_sync_wind_availability_issue,
     async_sync_wind_degraded_issue,
@@ -1842,6 +1847,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # In memory only: since when no wind source has delivered a usable value.
         self._wind_lost_since: datetime | None = None
         self._wind_visibility_failing = False
+        self._no_position_issue = NoPositionCommandIssue(config_entry.entry_id)
         # In memory only: since when an unusable dedicated wind sensor has mattered.
         self._wind_degraded_since: datetime | None = None
         self._wind_degraded_failing = False
@@ -3305,8 +3311,30 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
     def _dispatchable_cover_ids(self, window: WindowConfig, is_safety: bool) -> list[str]:
         """The window's covers this window may command: a cover listed twice is
-        commanded once, and covers owned by someone else (or quarantined) are
-        left out entirely, so no intent and no service call exists for them."""
+        commanded once, and covers owned by someone else (or quarantined) and
+        covers without a position command are left out entirely, so no intent and
+        no service call exists for them."""
+        return [
+            cover for cover in self._owned_cover_ids(window, is_safety)
+            if self._takes_commands(window, cover, is_safety)
+        ]
+
+    def _takes_commands(self, window: WindowConfig, cover_id: str, is_safety: bool) -> bool:
+        """False for a cover Home Assistant would refuse to set to a position.
+
+        A venetian blind that can only be tilted still gets its tilt targets; there
+        are none for Safety."""
+        state = self.hass.states.get(cover_id)
+        if not lacks_position_command(state):
+            return True
+        group = self.cover_groups.get(window.cover_group_id)
+        return (
+            not is_safety and group is not None
+            and group.hardware_type is CoverHardwareType.VENETIAN_BLIND
+            and accepts_tilt_command(state)
+        )
+
+    def _owned_cover_ids(self, window: WindowConfig, is_safety: bool) -> list[str]:
         group = self.cover_groups.get(window.cover_group_id)
         if group is None:
             return []
@@ -3332,7 +3360,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if target_internal is None:
             return False
         tolerance = ExecutionCapability().position_tolerance
-        for cover in self._dispatchable_cover_ids(window, False)[1:]:
+        first = self.cover_groups[window.cover_group_id].cover_ids[:1]
+        for cover in self._dispatchable_cover_ids(window, False):
+            if cover in first:
+                continue
             _, _, snap = self._build_cover_entity_snapshot_for_window(window, now, cover)
             if snap is None or not snap.available or snap.current_position_internal is None:
                 continue
@@ -3688,6 +3719,25 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 exc_info=True)
         else:
             self._wind_visibility_failing = False
+
+    def _sync_no_position_issue(self) -> None:
+        """Name the covers of this zone that cannot be moved (Repairs only, isolated
+        like _sync_wind_availability).  Only covers the zone is supposed to move."""
+        try:
+            covers: list[str] = []
+            for window in self.windows.values():
+                if (
+                    window.zone_id in self.zones
+                    and self.effective_zone_execution(window.zone_id).active_control_enabled
+                ):
+                    covers += [
+                        c for c in self._owned_cover_ids(window, True) if c not in covers]
+            self._no_position_issue.sync(
+                self.hass, zone_name=self.config_entry.title, covers=covers,
+                now=dt_util.utcnow())
+        except Exception:  # visibility only: must never disturb safety
+            _LOGGER.debug(
+                "SmartShading: could not update the cover repair (non-fatal)", exc_info=True)
 
     def _wind_band_of_inputs(self, weather_inputs: Any) -> tuple[WindBand, float | None]:
         return classify_wind_band(
@@ -5255,6 +5305,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             weather_inputs)
         self._last_wind_sources = dict(weather_inputs.wind_source_status)
         self._sync_wind_availability(weather_inputs)
+        self._sync_no_position_issue()
         self._last_wind_crossed = self._wind_thresholds_crossed(self._last_wind_effective_ms)
         _glare_awaiting_solar_sensor = self._update_solar_sensor_startup_wait(
             weather_inputs.solar_radiation)
@@ -7670,7 +7721,14 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     _filter_current_internal = None
                 # One unavailable cover, the first one included, must not hold back
                 # the others; it is left out on its own at the dispatch.
-                _any_cover_available = _exec_snapshot.available or any(
+                # When no cover at all takes a position command, nothing can be sent.
+                _no_position_command = (
+                    not self._dispatchable_cover_ids(window, _is_safety)
+                    and any(
+                        not self._takes_commands(window, cover, _is_safety)
+                        for cover in self._owned_cover_ids(window, _is_safety))
+                )
+                _any_cover_available = _exec_snapshot.available or _no_position_command or any(
                     self._cover_can_be_commanded(window, cover, _is_safety, now)
                     for cover in self._dispatchable_cover_ids(window, _is_safety)
                 )
@@ -7694,6 +7752,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     comfort_hold_allowed=not _comfort_hold_held,
                     fallback_release_allowed=not _fallback_open_release_pending,
                     position_confidence_low=_position_confidence_low,
+                    has_position_command=not _no_position_command,
                 )
 
             # Cover group + hardware settings — resolved once and shared between
@@ -8583,12 +8642,20 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     _mr_record_dispatch = self._morning_reconciliation.get(window_id)
                     if _mr_record_dispatch is not None:
                         _mr_cg_dispatch = self.cover_groups.get(s.window.cover_group_id)
-                        _mr_expected_cover_ids = (
-                            list(_mr_cg_dispatch.cover_ids) if _mr_cg_dispatch is not None else []
-                        )
+                        # A cover without a position command never has a morning
+                        # position: it must not keep the opening of the others open.
+                        _mr_expected_cover_ids = [
+                            _cover for _cover in (
+                                _mr_cg_dispatch.cover_ids if _mr_cg_dispatch is not None else ())
+                            if not lacks_position_command(self.hass.states.get(_cover))
+                        ]
+                        _mr_results = [
+                            r for r in _exec_plan_result.results
+                            if not lacks_position_command(self.hass.states.get(r.entity_id))
+                        ]
                         _mr_open = _mr_record_dispatch
                         _mr_record_dispatch = _resolve_morning_occurrence_after_dispatch(
-                            _mr_record_dispatch, results=_exec_plan_result.results,
+                            _mr_record_dispatch, results=_mr_results,
                             expected_cover_ids=_mr_expected_cover_ids, now=now,
                         )
                         # A cover that failed or is unavailable has not had its
@@ -8601,8 +8668,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                             and now - _mr_open.created_at
                             < timedelta(minutes=COMFORT_MOVEMENT_MIN_HOLD_MINUTES)
                             and self._morning_cover_missing(
-                                s.window, _mr_expected_cover_ids,
-                                _exec_plan_result.results, now)
+                                s.window, _mr_expected_cover_ids, _mr_results, now)
                         )
                         if _mr_retry and _mr_record_dispatch.status == "dispatched":
                             # "Same position" is judged for the window as a whole
@@ -8642,7 +8708,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         _mr_any_not_attempted = any(
                             r.status is ExecutionStatus.NOT_ATTEMPTED
                             and not (r.reason or "").startswith("no_movement")
-                            for r in _exec_plan_result.results
+                            for r in _mr_results
                         )
                         if not _mr_any_not_attempted and not _mr_retry:
                             _mr_record_dispatch = _morning_reconciliation_module.mark_dispatch_attempted(

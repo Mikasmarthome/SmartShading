@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Finestra selezionata: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Dati di base e tapparella",
+          "edit_window_shading": "Comportamento di ombreggiatura",
           "edit_window_solar": "Settore solare e zone di ostruzione",
           "edit_window_contact": "Contatto finestra e ventilazione notturna"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Dati di base e tapparella",
         "data": {
           "window_name": "Nome della finestra",
           "floor_level": "Piano (-1 = seminterrato, 0 = piano terra, 1 = 1° piano, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Comportamento di ombreggiatura",
         "data": {
           "absence_position": "Posizione di assenza (sostituisce il valore predefinito della zona)",
           "night_position": "Posizione notturna (sostituisce il valore predefinito della zona)",
@@ -300,15 +300,15 @@
         "title": "Contatto finestra e ventilazione notturna",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Blocca il movimento notturno mentre la finestra è aperta (opzione A)",
+          "night_lift_on_window_open": "Porta in posizione di ventilazione quando la finestra viene aperta di notte (opzione B)",
+          "window_open_night_position": "Posizione di ventilazione con finestra aperta di notte (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Opzione A: se la finestra è aperta quando è previsto il movimento notturno, o lo stato del contatto non è chiaro, il movimento notturno automatico viene bloccato. SmartShading chiude la tapparella solo quando la finestra è chiusa con certezza. Richiede un contatto finestra.",
+          "night_lift_on_window_open": "Opzione B: se la finestra viene aperta di notte dopo che la posizione notturna è stata raggiunta, SmartShading porta la tapparella nella posizione di ventilazione; quando la finestra viene chiusa, torna alla posizione notturna. Richiede un contatto finestra (non l'opzione A).",
+          "window_open_night_position": "Posizione di destinazione della tapparella (convenzione HA: 0=chiusa, 100=aperta) per l'opzione B. Lascia vuoto per 100 % aperta (completamente aperta per la ventilazione). Imposta un valore più basso per ventilare mantenendo un po' di privacy."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Inserisci l'ora in cui il controllo deve essere restituito.",
       "invalid_custom_azimuth": "Inserisci un azimut personalizzato tra 0 e 359 gradi, oppure scegli una direzione della bussola.",
       "no_covers_selected": "Seleziona almeno un'entità tapparella per questa finestra.",
-      "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta."
+      "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta.",
+      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: supporta solo apertura e chiusura. SmartShading richiede tapparelle con controllo della posizione."
     },
     "abort": {
       "legacy_system_entry": "Questa è la vecchia voce Sistema di SmartShading. Non ha più impostazioni proprie e viene rimossa automaticamente non appena nessuna zona dipende da essa. Per modificare l'override manuale o la presenza, apri le opzioni della zona stessa."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "L'opzione B richiede la selezione di un sensore di contatto.",
       "night_clamp_window_invalid": "L'attivazione notturna più presto non deve essere successiva a quella più tardi.",
       "morning_clamp_window_invalid": "L'attivazione mattutina più presto non deve essere successiva a quella più tardi.",
-      "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta."
+      "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta.",
+      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: supporta solo apertura e chiusura. SmartShading richiede tapparelle con controllo della posizione."
     },
     "abort": {
       "single_instance_allowed": "SmartShading è già configurato.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Copertura assegnata due volte con impostazioni identiche",
       "description": "La copertura {cover} compare più volte con impostazioni identiche: {locations}. SmartShading la controlla da una sola di queste assegnazioni. Rimuovere il duplicato nelle opzioni di SmartShading in modo che ogni copertura sia assegnata una sola volta."
+    },
+    "cover_no_position_command": {
+      "title": "Tapparella senza controllo della posizione",
+      "description": "La zona {zone} deve muovere queste tapparelle, ma non supportano l'impostazione di una posizione: {covers}. SmartShading quindi non invia loro comandi di posizione, nemmeno per la protezione da pioggia, vento e tempesta. Le altre tapparelle della zona non sono interessate. Verifica se l'integrazione di queste tapparelle offre il controllo della posizione; altrimenti rimuovile dalle rispettive finestre SmartShading e comandale in altro modo. Nulla viene rimosso automaticamente. Questo avviso si chiude da solo quando le tapparelle supportano le posizioni, vengono rimosse o il controllo attivo viene disattivato."
     },
     "system_retirement_zone_blocked": {
       "title": "Vecchie impostazioni di Sistema ancora in uso",

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Kiválasztott ablak: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Alapadatok és árnyékoló",
+          "edit_window_shading": "Árnyékolási viselkedés",
           "edit_window_solar": "Napszektor és árnyékoló zónák",
           "edit_window_contact": "Ablakkontaktus és éjszakai széllőztetés"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Alapadatok és árnyékoló",
         "data": {
           "window_name": "Ablak neve",
           "floor_level": "Emelet (-1 = pince, 0 = földszint, 1 = 1. emelet, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Árnyékolási viselkedés",
         "data": {
           "absence_position": "Távolléti pozíció (felülírja a zóna alapértelmezését)",
           "night_position": "Éjszakai pozíció (felülírja a zóna alapértelmezését)",
@@ -300,15 +300,15 @@
         "title": "Ablakkontaktus és éjszakai széllőztetés",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Éjszakai mozgás letiltása, amíg az ablak nyitva van (A lehetőség)",
+          "night_lift_on_window_open": "Szellőztetési pozícióba mozgatás, ha az ablakot éjszaka kinyitják (B lehetőség)",
+          "window_open_night_position": "Szellőztetési pozíció éjszaka nyitott ablaknál (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "A lehetőség: ha az ablak az éjszakai mozgás idején nyitva van, vagy a kontaktus állapota nem egyértelmű, az automatikus éjszakai mozgás letiltásra kerül. A SmartShading csak akkor zárja be az árnyékolót, amikor az ablak biztosan be van csukva. Ablakkontaktust igényel.",
+          "night_lift_on_window_open": "B lehetőség: ha az ablakot az éjszakai pozíció elérése után éjszaka kinyitják, a SmartShading a szellőztetési pozícióba mozgatja az árnyékolót; az ablak becsukásakor az visszatér az éjszakai pozícióba. Ablakkontaktust igényel (nem az A lehetőséget).",
+          "window_open_night_position": "Az árnyékoló célpozíciója (HA-konvenció: 0=zárva, 100=nyitva) a B lehetőséghez. Hagyja üresen a 100%-os nyitáshoz (teljesen nyitva a szellőztetéshez). Alacsonyabb értékkel szellőztethet úgy, hogy közben némi belátásvédelem megmarad."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Adja meg az időpontot, amikor az irányítás visszatér.",
       "invalid_custom_azimuth": "Adjon meg egy egyéni azimutot 0 és 359 fok között, vagy válasszon iránytű-irányt.",
       "no_covers_selected": "Válasszon legalább egy árnyékoló entitást ehhez az ablakhoz.",
-      "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá."
+      "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá.",
+      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: csak a nyitást és a zárást támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
     },
     "abort": {
       "legacy_system_entry": "Ez a régi SmartShading Rendszer-bejegyzés. Már nincsenek saját beállításai, és automatikusan törlődik, amint egyetlen zóna sem függ tőle. A kézi felülbírálás vagy a jelenlét módosításához nyissa meg magának a zónának a beállításait."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "A B lehetőséghez kontaktusérzékelő kiválasztása szükséges.",
       "night_clamp_window_invalid": "A legkorábbi éjszakai kiváltás nem lehet későbbi a legkésőbbinél.",
       "morning_clamp_window_invalid": "A legkorábbi reggeli kiváltás nem lehet későbbi a legkésőbbinél.",
-      "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá."
+      "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá.",
+      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: csak a nyitást és a zárást támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
     },
     "abort": {
       "single_instance_allowed": "A SmartShading már konfigurálva van.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Az árnyékoló kétszer van hozzárendelve azonos beállításokkal",
       "description": "A(z) {cover} árnyékoló többször szerepel azonos beállításokkal: {locations}. A SmartShading csak az egyik hozzárendelésből vezérli. Távolítsa el a duplikátumot a SmartShading beállításaiban, hogy minden árnyékoló csak egyszer legyen hozzárendelve."
+    },
+    "cover_no_position_command": {
+      "title": "Árnyékoló pozícióvezérlés nélkül",
+      "description": "A(z) {zone} zónának mozgatnia kellene ezeket az árnyékolókat, de nem állíthatók pozícióba: {covers}. A SmartShading ezért nem küld nekik pozícióparancsot, eső-, szél- és viharvédelem esetén sem. A zóna többi árnyékolóját ez nem érinti. Ellenőrizze, hogy ezeknek az árnyékolóknak az integrációja kínál-e pozícióvezérlést; ha nem, távolítsa el őket a SmartShading-ablakaikból, és működtesse őket más módon. Automatikusan semmi sem törlődik. Ez az értesítés magától bezárul, amint az árnyékolók támogatják a pozíciókat, eltávolítják őket, vagy kikapcsolják az aktív vezérlést."
     },
     "system_retirement_zone_blocked": {
       "title": "A régi Rendszerbeállítások még használatban vannak",

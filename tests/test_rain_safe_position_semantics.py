@@ -454,7 +454,7 @@ class _Scenario:
     def set_cover_position(self, ha_position: int, *, cover: str | None = None,
                            state: str = "open") -> None:
         self.hass.states.set(
-            cover or self.cover, state, current_position=ha_position, supported_features=1,
+            cover or self.cover, state, current_position=ha_position, supported_features=15,
         )
 
     def set_invert(self, invert: bool, *, cover: str | None = None) -> None:

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Valittu ikkuna: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Perustiedot ja varjostin",
+          "edit_window_shading": "Varjostuskäyttäytyminen",
           "edit_window_solar": "Aurinkosektori ja varjostusalueet",
           "edit_window_contact": "Ikkunakontakti ja yötuuletus"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Perustiedot ja varjostin",
         "data": {
           "window_name": "Ikkunan nimi",
           "floor_level": "Kerros (-1 = kellarikerros, 0 = maantasokerros, 1 = 1. kerros, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Varjostuskäyttäytyminen",
         "data": {
           "absence_position": "Poissaolosijainti (ohittaa vyöhykkeen oletuksen)",
           "night_position": "Yösijainti (ohittaa vyöhykkeen oletuksen)",
@@ -300,15 +300,15 @@
         "title": "Ikkunakontakti ja yötuuletus",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Estä yöliike, kun ikkuna on auki (vaihtoehto A)",
+          "night_lift_on_window_open": "Siirrä tuuletusasentoon, kun ikkuna avataan yöllä (vaihtoehto B)",
+          "window_open_night_position": "Tuuletusasento, kun ikkuna on auki yöllä (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Vaihtoehto A: jos ikkuna on auki yöliikkeen aikaan tai kontaktin tila on epäselvä, automaattinen yöliike estetään. SmartShading sulkee varjostimen vasta, kun ikkuna on varmasti kiinni. Vaatii ikkunakontaktin.",
+          "night_lift_on_window_open": "Vaihtoehto B: jos ikkuna avataan yöllä sen jälkeen, kun yösijainti on saavutettu, SmartShading siirtää varjostimen tuuletusasentoon; kun ikkuna suljetaan, varjostin palaa yösijaintiin. Vaatii ikkunakontaktin (ei vaihtoehtoa A).",
+          "window_open_night_position": "Varjostimen kohdesijainti (HA:n käytäntö: 0=kiinni, 100=auki) vaihtoehdolle B. Jätä tyhjäksi, jos haluat 100 % auki (täysin auki tuuletusta varten). Pienempi arvo mahdollistaa tuuletuksen ja säilyttää osan näkösuojasta."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Anna kellonaika, jolloin ohjaus palautetaan.",
       "invalid_custom_azimuth": "Anna mukautettu atsimuutti väliltä 0–359 astetta tai valitse kompassisuunta.",
       "no_covers_selected": "Valitse vähintään yksi varjostinentiteetti tälle ikkunalle.",
-      "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran."
+      "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran.",
+      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee vain avaamista ja sulkemista. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
     },
     "abort": {
       "legacy_system_entry": "Tämä on SmartShadingin vanha järjestelmämerkintä. Sillä ei ole enää omia asetuksia, ja se poistetaan automaattisesti heti, kun mikään vyöhyke ei enää riipu siitä. Muuta manuaalista ohitusta tai läsnäoloa avaamalla itse vyöhykkeen asetukset."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Vaihtoehto B vaatii kosketusanturin valitsemisen.",
       "night_clamp_window_invalid": "Aikaisin yölaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
       "morning_clamp_window_invalid": "Aikaisin aamulaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
-      "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran."
+      "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran.",
+      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee vain avaamista ja sulkemista. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
     },
     "abort": {
       "single_instance_allowed": "SmartShading on jo määritetty.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Peite liitetty kahdesti identtisillä asetuksilla",
       "description": "Peite {cover} esiintyy useammin kuin kerran identtisillä asetuksilla: {locations}. SmartShading ohjaa sitä vain yhdestä näistä liitoksista. Poista kaksoiskappale SmartShading-asetuksista, jotta jokainen peite liitetään vain kerran."
+    },
+    "cover_no_position_command": {
+      "title": "Varjostin ilman sijainnin ohjausta",
+      "description": "Vyöhykkeen {zone} pitäisi liikuttaa näitä varjostimia, mutta niille ei voi asettaa sijaintia: {covers}. Siksi SmartShading ei lähetä niille sijaintikomentoja, ei edes sade-, tuuli- ja myrskysuojauksessa. Tämä ei koske vyöhykkeen muita varjostimia. Tarkista, tarjoaako näiden varjostimien integraatio sijainnin ohjauksen; muussa tapauksessa poista ne SmartShading-ikkunoistaan ja käytä niitä muulla tavalla. Mitään ei poisteta automaattisesti. Tämä ilmoitus sulkeutuu itsestään, kun varjostimet tukevat sijainteja, ne poistetaan tai aktiivinen ohjaus kytketään pois."
     },
     "system_retirement_zone_blocked": {
       "title": "Vanhat järjestelmäasetukset ovat yhä käytössä",

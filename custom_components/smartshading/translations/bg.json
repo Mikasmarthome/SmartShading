@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Избран прозорец: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Основни данни и щора",
+          "edit_window_shading": "Поведение при засенчване",
           "edit_window_solar": "Слънчев сектор и зони на засенчване",
           "edit_window_contact": "Контакт на прозорец и нощна вентилация"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Основни данни и щора",
         "data": {
           "window_name": "Име на прозореца",
           "floor_level": "Ниво на етажа (-1 = сутерен, 0 = партер, 1 = 1-ви етаж, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Поведение при засенчване",
         "data": {
           "absence_position": "Позиция при отсъствие (заменя стойността по подразбиране за зоната)",
           "night_position": "Нощна позиция (заменя стойността по подразбиране за зоната)",
@@ -300,15 +300,15 @@
         "title": "Контакт на прозорец и нощна вентилация",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Блокиране на нощното движение, докато прозорецът е отворен (опция A)",
+          "night_lift_on_window_open": "Преместване в позиция за проветряване, когато прозорецът се отвори през нощта (опция B)",
+          "window_open_night_position": "Позиция за проветряване при отворен прозорец през нощта (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Опция A: ако прозорецът е отворен, когато е време за нощното движение, или състоянието на контакта е неясно, автоматичното нощно движение се блокира. SmartShading затваря щората едва когато прозорецът е сигурно затворен. Изисква контакт на прозореца.",
+          "night_lift_on_window_open": "Опция B: ако прозорецът бъде отворен през нощта, след като нощната позиция е достигната, SmartShading премества щората в позицията за проветряване; при затваряне на прозореца тя се връща в нощната позиция. Изисква контакт на прозореца (не опция A).",
+          "window_open_night_position": "Целева позиция на щората (конвенция на HA: 0=затворена, 100=отворена) за опция B. Оставете празно за 100% отворена (напълно отворена за проветряване). Задайте по-ниска стойност, за да проветрявате и да запазите известно уединение."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Въведете часа, в който управлението да се върне.",
       "invalid_custom_azimuth": "Въведете персонализиран азимут между 0 и 359 градуса или изберете посока на компаса.",
       "no_covers_selected": "Изберете поне един обект щора за този прозорец.",
-      "cover_already_assigned": "Поне едно избрано покритие вече е присвоено на друг прозорец на SmartShading. Едно покритие може да бъде присвоено само веднъж."
+      "cover_already_assigned": "Поне едно избрано покритие вече е присвоено на друг прозорец на SmartShading. Едно покритие може да бъде присвоено само веднъж.",
+      "cover_no_position_command": "Поне една избрана щора не може да бъде преместена в зададена позиция: тя поддържа само отваряне и затваряне. SmartShading изисква щори с управление на позицията."
     },
     "abort": {
       "legacy_system_entry": "Това е старият системен запис на SmartShading. Той вече няма собствени настройки и ще бъде премахнат автоматично, щом нито една зона не зависи от него. За да промените ръчната замяна или присъствието, отворете опциите на самата зона."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Опция B изисква избор на контактен сензор.",
       "night_clamp_window_invalid": "Най-ранният нощен тригер не трябва да бъде по-късен от най-късния.",
       "morning_clamp_window_invalid": "Най-ранният сутрешен тригер не трябва да бъде по-късен от най-късния.",
-      "cover_already_assigned": "Поне едно избрано покритие вече е присвоено на друг прозорец на SmartShading. Едно покритие може да бъде присвоено само веднъж."
+      "cover_already_assigned": "Поне едно избрано покритие вече е присвоено на друг прозорец на SmartShading. Едно покритие може да бъде присвоено само веднъж.",
+      "cover_no_position_command": "Поне една избрана щора не може да бъде преместена в зададена позиция: тя поддържа само отваряне и затваряне. SmartShading изисква щори с управление на позицията."
     },
     "abort": {
       "single_instance_allowed": "SmartShading вече е конфигуриран.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Покритие, присвоено два пъти с еднакви настройки",
       "description": "Покритието {cover} се среща повече от веднъж с еднакви настройки: {locations}. SmartShading го управлява само от едно от тези присвоявания. Премахнете дубликата в опциите на SmartShading, за да бъде всяко покритие присвоено само веднъж."
+    },
+    "cover_no_position_command": {
+      "title": "Щора без управление на позицията",
+      "description": "Зоната {zone} трябва да движи тези щори, но те не поддържат задаване на позиция: {covers}. Затова SmartShading не им изпраща команди за позиция, включително при защита от дъжд, вятър и буря. Останалите щори в зоната не са засегнати. Проверете дали интеграцията на тези щори предлага управление на позицията; в противен случай ги премахнете от прозорците им в SmartShading и ги управлявайте по друг начин. Нищо не се премахва автоматично. Това известие се затваря само, когато щорите поддържат позиции, бъдат премахнати или активното управление бъде изключено."
     },
     "system_retirement_zone_blocked": {
       "title": "Старите настройки на Системата все още се използват",

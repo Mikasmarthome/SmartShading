@@ -186,3 +186,55 @@ def test_the_english_advanced_texts() -> None:
 def test_the_absence_position_text_names_the_default_a_cleared_field_gets(path) -> None:
     text = _steps(path)["presence"]["data_description"]["absence_position"]
     assert re.search(r"(?<!\d)10 ?%|%10(?!\d)", text), text
+
+
+# ---------------------------------------------------------------------------
+# Texts of the window pages and of covers without a position command
+# ---------------------------------------------------------------------------
+
+WINDOW_TEXTS = [
+    ("edit_window_menu", "menu_options", "edit_window_basics"),
+    ("edit_window_menu", "menu_options", "edit_window_shading"),
+    ("edit_window_basics", "title"),
+    ("edit_window_shading", "title"),
+    *(("edit_window_contact", part, key)
+      for part in ("data", "data_description")
+      for key in ("night_block_on_window_open", "night_lift_on_window_open",
+                  "window_open_night_position")),
+]
+
+
+def _text(tree: dict, path: tuple[str, ...]) -> str:
+    for key in path:
+        tree = tree[key]
+    return tree
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+class TestWindowAndCoverTexts:
+    def test_the_window_pages_are_translated(self, path) -> None:
+        english = _steps(ROOT / "translations" / "en.json")
+        for key in WINDOW_TEXTS:
+            text = _text(_steps(path), key)
+            assert text.strip()
+            assert (text == _text(english, key)) is (_language(path) == "en"), key
+        steps = _steps(path)
+        assert steps["edit_window_menu"]["menu_options"]["edit_window_basics"] == \
+            steps["edit_window_basics"]["title"]
+        assert steps["edit_window_menu"]["menu_options"]["edit_window_shading"] == \
+            steps["edit_window_shading"]["title"]
+
+    def test_a_cover_without_a_position_command_is_explained(self, path) -> None:
+        texts = json.loads(path.read_text(encoding="utf-8"))
+        english = json.loads((ROOT / "translations" / "en.json").read_text(encoding="utf-8"))
+        key = "cover_no_position_command"
+        issue = texts["issues"][key]
+        assert re.findall(r"\{(\w+)\}", issue["description"]) == ["zone", "covers"]
+        assert "{" not in issue["title"]
+        assert texts["config"]["error"][key] == texts["options"]["error"][key]
+        for text, original in (
+            (texts["config"]["error"][key], english["config"]["error"][key]),
+            (issue["title"], english["issues"][key]["title"]),
+            (issue["description"], english["issues"][key]["description"]),
+        ):
+            assert (text == original) is (_language(path) == "en")

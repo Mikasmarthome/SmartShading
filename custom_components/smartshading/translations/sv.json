@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Valt fönster: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Grunddata & solskydd",
+          "edit_window_shading": "Solskyddsbeteende",
           "edit_window_solar": "Solsektor & skuggningszoner",
           "edit_window_contact": "Fönsterkontakt & nattventilation"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Grunddata & solskydd",
         "data": {
           "window_name": "Fönsternamn",
           "floor_level": "Våning (-1 = källare, 0 = bottenvåning, 1 = 1 tr, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Solskyddsbeteende",
         "data": {
           "absence_position": "Frånvaroposition (åsidosätter zonens standard)",
           "night_position": "Nattposition (åsidosätter zonens standard)",
@@ -300,15 +300,15 @@
         "title": "Fönsterkontakt & nattventilation",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Blockera nattkörning medan fönstret är öppet (alternativ A)",
+          "night_lift_on_window_open": "Kör till ventilationsposition när fönstret öppnas på natten (alternativ B)",
+          "window_open_night_position": "Ventilationsposition vid öppet fönster på natten (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Alternativ A: Om fönstret är öppet när nattkörningen ska ske, eller om kontaktens tillstånd är oklart, blockeras den automatiska nattkörningen. SmartShading stänger solskyddet först när fönstret är säkert stängt. Kräver en fönsterkontakt.",
+          "night_lift_on_window_open": "Alternativ B: Om fönstret öppnas på natten efter att nattpositionen har nåtts kör SmartShading till ventilationspositionen; när fönstret stängs återgår solskyddet till nattpositionen. Kräver en fönsterkontakt (inte alternativ A).",
+          "window_open_night_position": "Målposition för solskyddet (HA-konvention: 0=stängt, 100=öppet) för alternativ B. Lämna tomt för 100 % öppet (helt öppet för vädring). Ange ett lägre värde för att vädra och samtidigt behålla visst insynsskydd."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Ange den tid då styrningen ska lämnas tillbaka.",
       "invalid_custom_azimuth": "Ange en anpassad azimut mellan 0 och 359 grader, eller välj en kompassriktning.",
       "no_covers_selected": "Välj minst en solskyddsentitet för det här fönstret.",
-      "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång."
+      "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång.",
+      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder bara öppna och stäng. SmartShading behöver solskydd med positionsstyrning."
     },
     "abort": {
       "legacy_system_entry": "Detta är den gamla SmartShading-systemposten. Den har inte längre egna inställningar och tas bort automatiskt så snart ingen zon är beroende av den. Öppna själva zonens alternativ för att ändra manuell åsidosättning eller närvaro."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Alternativ B kräver att en kontaktsensor väljs.",
       "night_clamp_window_invalid": "Tidigaste nattutlösaren får inte vara senare än senaste.",
       "morning_clamp_window_invalid": "Tidigaste morgonutlösaren får inte vara senare än senaste.",
-      "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång."
+      "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång.",
+      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder bara öppna och stäng. SmartShading behöver solskydd med positionsstyrning."
     },
     "abort": {
       "single_instance_allowed": "SmartShading är redan konfigurerat.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Skydd tilldelat två gånger med identiska inställningar",
       "description": "Skyddet {cover} förekommer flera gånger med identiska inställningar: {locations}. SmartShading styr det bara från en av dessa tilldelningar. Ta bort dubbletten i SmartShading-alternativen så att varje skydd bara tilldelas en gång."
+    },
+    "cover_no_position_command": {
+      "title": "Solskydd utan positionsstyrning",
+      "description": "Zonen {zone} ska styra dessa solskydd, men de kan inte ställas till en position: {covers}. SmartShading skickar därför inga positionskommandon till dem, inte heller vid regn-, vind- och stormskydd. Zonens övriga solskydd påverkas inte. Kontrollera om integrationen för dessa solskydd erbjuder positionsstyrning; ta annars bort dem från deras SmartShading-fönster och styr dem på annat sätt. Inget tas bort automatiskt. Det här meddelandet stängs av sig självt när solskydden stöder positioner, tas bort eller aktiv styrning stängs av."
     },
     "system_retirement_zone_blocked": {
       "title": "Gamla systeminställningar används fortfarande",

@@ -1,5 +1,6 @@
 """Home Assistant side of cover ownership: claims from the stored config
-entries, the integration-wide registry, and the Repairs issues.
+entries, the integration-wide registry, and the Repairs issues.  Also the
+Repairs issue for assigned covers that cannot be set to a position.
 
 The decision logic is the pure ``engines.cover_ownership``; this module only
 feeds it the configuration and mirrors its result into Home Assistant.
@@ -7,9 +8,11 @@ feeds it the configuration and mirrors its result into Home Assistant.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from .const import CONF_ENTRY_TYPE, DATA_COVER_OWNERSHIP, DOMAIN, ENTRY_TYPE_ZONE
+from .cover_control.cover_capabilities import lacks_position_command
 from .engines.cover_ownership import (
     CoverClaim,
     CoverOwnership,
@@ -110,6 +113,76 @@ def async_sync_cover_ownership(
     except Exception:  # Repairs must never break setup
         _LOGGER.warning("SmartShading: could not update cover ownership repairs", exc_info=True)
     return registry
+
+
+# ---------------------------------------------------------------------------
+# Covers without a position command (visibility only, no part of a decision)
+# ---------------------------------------------------------------------------
+
+KEY_NO_POSITION_COMMAND = "cover_no_position_command"
+ISSUE_PREFIX_NO_POSITION_COMMAND = KEY_NO_POSITION_COMMAND + "_"
+#: How long a cover must report this without interruption: right after a start, or
+#: while its position is unknown, a cover can list fewer features than it has.
+NO_POSITION_COMMAND_DELAY_S = 600.0
+
+
+class NoPositionCommandIssue:
+    """Keeps the issue of one zone in line with what its covers report."""
+
+    def __init__(self, entry_id: str) -> None:
+        self._issue_id = ISSUE_PREFIX_NO_POSITION_COMMAND + entry_id
+        self._since: dict[str, datetime] = {}
+        self._reported: set[str] = set()
+        self._settled = False
+
+    def sync(self, hass: "HomeAssistant", *, zone_name: str, covers: list[str],
+             now: datetime) -> None:
+        """``covers``: the covers the zone is supposed to move.  Errors propagate."""
+        from homeassistant.helpers import issue_registry as ir
+
+        undecided = False
+        for cover in set(self._since) - set(covers):
+            del self._since[cover]
+        for cover in covers:
+            state = hass.states.get(cover)
+            if state is None or state.state == "unavailable":
+                # Nothing can be told: a reported cover stays reported, any other one
+                # starts over when it is back.
+                if cover not in self._reported:
+                    self._since.pop(cover, None)
+                    undecided = True
+            elif lacks_position_command(state):
+                self._since.setdefault(cover, now)
+            else:
+                self._since.pop(cover, None)
+        due = sorted(
+            cover for cover, since in self._since.items()
+            if cover in self._reported
+            or (now - since).total_seconds() >= NO_POSITION_COMMAND_DELAY_S)
+        self._reported = set(due)
+        undecided = undecided or len(due) < len(self._since)
+        if due:
+            ir.async_create_issue(
+                hass, DOMAIN, self._issue_id,
+                is_fixable=False, is_persistent=False, severity=ir.IssueSeverity.WARNING,
+                translation_key=KEY_NO_POSITION_COMMAND,
+                translation_placeholders={"zone": zone_name, "covers": ", ".join(due)},
+            )
+        elif undecided and not self._settled:
+            return      # after a reload: an open issue stays until this is known again
+        elif ir.async_get(hass).async_get_issue(DOMAIN, self._issue_id) is not None:
+            ir.async_delete_issue(hass, DOMAIN, self._issue_id)
+        self._settled = True
+
+
+def async_remove_no_position_command_issue(hass: "HomeAssistant", entry_id: str) -> None:
+    """The zone entry is removed or disabled: its issue goes with it."""
+    try:
+        from homeassistant.helpers import issue_registry as ir
+
+        ir.async_delete_issue(hass, DOMAIN, ISSUE_PREFIX_NO_POSITION_COMMAND + entry_id)
+    except Exception:
+        _LOGGER.warning("SmartShading: could not remove a cover repair", exc_info=True)
 
 
 # ---------------------------------------------------------------------------

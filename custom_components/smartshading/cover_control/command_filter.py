@@ -20,6 +20,7 @@ BLOCKING ORDER (evaluated top-to-bottom; first match wins)
 -----------------------------------------------------------
 1. MANUAL_OVERRIDE active          → blocked, always
 2. Cover entity unavailable        → blocked, always
+   No cover accepts a position     → blocked, always
 3. RECOMMENDATION_ONLY mode        → blocked (even for safety — user opt-out)
 4. StateGuard action interval      → blocked, unless is_safety=True
 5. Target position within tolerance → blocked, unless is_safety=True
@@ -75,6 +76,10 @@ BLOCKED_MANUAL_OVERRIDE: str = "manual_override"
 
 #: The cover entity is unavailable or unknown in Home Assistant.
 BLOCKED_COVER_UNAVAILABLE: str = "cover_unavailable"
+
+#: The cover has no position command (open/close only), so Home Assistant would
+#: refuse every target.  SmartShading does not replace it by open/close.
+BLOCKED_COVER_NO_POSITION_COMMAND: str = "cover_no_position_command"
 
 #: Execution mode is RECOMMENDATION_ONLY — automatic commands are disabled.
 BLOCKED_RECOMMENDATION_ONLY: str = "recommendation_only"
@@ -253,6 +258,7 @@ class CommandFilter:
         comfort_hold_allowed: bool = True,
         fallback_release_allowed: bool = True,
         position_confidence_low: bool = False,
+        has_position_command: bool = True,
     ) -> CommandFilterResult:
         """Evaluate all blocking conditions and return a CommandFilterResult.
 
@@ -310,6 +316,9 @@ class CommandFilter:
             preserves prior behavior for every cover with reliable feedback
             (confidence is always 1.0 for those) and for any caller that
             does not pass this parameter. Does not bypass is_safety.
+        has_position_command:
+            False when none of the window's covers can be sent to a position.
+            Always blocks, Safety included: there is nothing to send.
 
         Returns
         -------
@@ -361,6 +370,8 @@ class CommandFilter:
         # ------------------------------------------------------------------
         if not is_cover_available:
             return _blocked(BLOCKED_COVER_UNAVAILABLE)
+        if not has_position_command:
+            return _blocked(BLOCKED_COVER_NO_POSITION_COMMAND)
 
         # ------------------------------------------------------------------
         # Blocking check 3: Recommendation-only mode.

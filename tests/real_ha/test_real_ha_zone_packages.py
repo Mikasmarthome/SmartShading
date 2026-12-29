@@ -9,6 +9,7 @@ Safety never waits for a package.  Time is virtual (see the harness in conftest.
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import json
 
 import pytest
@@ -878,3 +879,191 @@ async def test_a_cancelled_protection_does_not_block_any_zone(zones, repeats, st
     assert {c[1] for c in h.clock.calls()[done:]} == {"cover.a1", "cover.a2", "cover.b1", "cover.b2"}
     assert min(_gaps(h)) >= 2.0
     assert h.serial.admission.is_free and not h.serial.admission.safety_waiting
+
+
+# ============================================================================
+# Covers without a position command (open/close only)
+# ============================================================================
+
+NO_POSITION = 11            # OPEN | CLOSE | STOP, without SET_POSITION
+
+
+def _open_close_only(h, cover, state="open"):
+    if cover in h.sim.covers:
+        h.sim.covers.remove(cover)          # the simulation must not publish over it
+    h.hass.states.async_set(cover, state, {"supported_features": NO_POSITION})
+
+
+def _diag(h, entry_id="ea", window_id="wa"):
+    return h.coord(entry_id).data.execution_diagnostics[window_id]
+
+
+@pytest.mark.parametrize("kind", ["rain", "wind", "storm"])
+@pytest.mark.parametrize("state", ["open", "unknown"])
+async def test_a_cover_without_a_position_command_is_not_reported_as_sent(zones, kind, state):
+    h = await _safety_zone(zones, covers=["cover.a1"])
+    _open_close_only(h, "cover.a1", state)
+    _trigger(h, kind)
+    await h.drive(horizon=20)
+    await h.drive(h.refresh("ea"))
+    assert h.clock.calls() == []
+    diag = _diag(h)
+    assert not diag.service_call_sent and not diag.service_call_failed
+    assert diag.command_blocked_reason == "cover_no_position_command"
+    assert h.coord("ea")._protection_sent == {}
+    assert h.coord("ea")._own_motion == {}
+
+
+async def test_normal_shading_is_not_reported_as_sent_either(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)])
+    _open_close_only(h, "cover.a1")
+    await _run(h)
+    assert h.clock.calls() == []
+    assert not _diag(h).service_call_sent
+    assert _diag(h).command_blocked_reason == "cover_no_position_command"
+
+
+@pytest.mark.parametrize("unsuited", THREE)
+async def test_the_other_covers_of_the_window_are_protected_without_delay(zones, unsuited):
+    h = await _safety_zone(zones)
+    _open_close_only(h, unsuited)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    others = [c for c in THREE if c != unsuited]
+    assert h.clock.calls() == [(0.0, others[0], 0), (2.0, others[1], 0)]
+
+
+@pytest.mark.parametrize("unsuited", THREE)
+async def test_the_other_covers_of_the_window_are_shaded(zones, unsuited):
+    h = await zones.boot([("ea", {"wa": THREE}, 0, None)], initial={c: 100 for c in THREE})
+    _open_close_only(h, unsuited)
+    await _run(h)
+    assert [c[1] for c in h.clock.calls()] == [c for c in THREE if c != unsuited]
+    assert _gaps(h) == [2.0]
+
+
+async def test_a_cover_that_is_only_unavailable_is_not_called_unsuited(zones):
+    # An unavailable cover often lists fewer features than it really has.
+    h = await _safety_zone(zones, covers=["cover.a1"])
+    h.sim.covers.remove("cover.a1")
+    h.hass.states.async_set("cover.a1", "unavailable", {"supported_features": NO_POSITION})
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    assert h.clock.calls() == [] and _diag(h).command_blocked_reason == "cover_unavailable"
+    _bring_back(h, "cover.a1")
+    await h.drive(h.refresh("ea"))
+    assert [c[1:] for c in h.clock.calls()] == [("cover.a1", 0)]
+
+
+@pytest.mark.parametrize("hardware", ["venetian_blind", "awning"])
+async def test_only_a_venetian_blind_that_can_be_tilted_keeps_its_tilt_commands(zones, hardware):
+    from custom_components.smartshading.models.cover_group import CoverHardwareType
+
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)])
+    coordinator = h.coord("ea")
+    group = coordinator.cover_groups["cg_wa"]
+    coordinator.cover_groups["cg_wa"] = dataclasses.replace(
+        group, hardware_type=CoverHardwareType(hardware))
+    _open_close_only(h, "cover.a1")
+    h.hass.states.async_set("cover.a1", "open", {"supported_features": 128 | NO_POSITION})
+    window = coordinator.windows["wa"]
+    tilts = hardware == "venetian_blind"
+    assert coordinator._dispatchable_cover_ids(window, False) == (["cover.a1"] if tilts else [])
+    assert coordinator._dispatchable_cover_ids(window, True) == []
+
+
+def _notice(h, entry_id="ea"):
+    from homeassistant.helpers import issue_registry as ir
+
+    return ir.async_get(h.hass).async_get_issue(
+        "smartshading", f"cover_no_position_command_{entry_id}")
+
+
+async def _minutes(h, minutes, entry_id="ea"):
+    h.frozen.tick(minutes * 60)
+    await h.drive(h.refresh(entry_id))
+
+
+async def _reported(zones):
+    h = await _safety_zone(zones)
+    _open_close_only(h, "cover.a2")
+    await _minutes(h, 0)
+    assert _notice(h) is None
+    await _minutes(h, 9)
+    assert _notice(h) is None, "only what lasts is reported"
+    await _minutes(h, 2)
+    assert _notice(h).translation_key == "cover_no_position_command"
+    assert _notice(h).translation_placeholders["covers"] == "cover.a2"
+    return h
+
+
+@pytest.mark.parametrize("state", ["open", "unknown"])
+async def test_the_notice_closes_when_the_cover_takes_positions(zones, state):
+    h = await _reported(zones)
+    h.hass.states.async_set("cover.a2", "unavailable", {"supported_features": 0})
+    await _minutes(h, 1)
+    assert _notice(h) is not None, "unavailable says nothing about the cover"
+    h.hass.states.async_set("cover.a2", state, {"supported_features": 15})
+    await _minutes(h, 1)
+    assert _notice(h) is None
+
+
+async def test_an_unavailable_cover_is_never_reported_and_starts_over(zones):
+    h = await _safety_zone(zones)
+    _open_close_only(h, "cover.a2")
+    await _minutes(h, 0)
+    await _minutes(h, 9)
+    _open_close_only(h, "cover.a2", "unavailable")
+    for _ in range(4):
+        await _minutes(h, 30)
+        assert _notice(h) is None
+    _open_close_only(h, "cover.a2")
+    await _minutes(h, 1)
+    await _minutes(h, 9)
+    assert _notice(h) is None
+    await _minutes(h, 2)
+    assert _notice(h) is not None
+
+
+async def test_the_notice_needs_active_control(zones):
+    h = await _reported(zones)
+    coordinator = h.coord("ea")
+    for zone_id, zone in list(coordinator.zones.items()):
+        coordinator.zones[zone_id] = dataclasses.replace(
+            zone, execution=dataclasses.replace(zone.execution, active_control_enabled=False))
+    await _minutes(h, 1)
+    assert _notice(h) is None
+
+
+@pytest.mark.parametrize("action", ["reload", "disable", "remove"])
+async def test_the_notice_follows_the_entry_and_nothing_is_removed(zones, action):
+    from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
+
+    h = await _reported(zones)
+    entry = h.entries["ea"]
+    stored = json.dumps(entry.data["cover_groups"])
+    entries = h.hass.config_entries
+    if action == "reload":
+        work = entries.async_reload("ea")
+    elif action == "disable":
+        work = entries.async_set_disabled_by("ea", ConfigEntryDisabler.USER)
+    else:
+        work = entries.async_remove("ea")
+    await h.drive([asyncio.ensure_future(work)])
+    await h.settle()
+    if action == "reload":
+        assert entry.state is ConfigEntryState.LOADED
+        assert json.dumps(entry.data["cover_groups"]) == stored
+        await _minutes(h, 1)
+    else:
+        del h.entries["ea"]
+    assert (_notice(h) is not None) is (action == "reload")
+
+
+def test_the_feature_values_are_those_of_home_assistant():
+    from homeassistant.components.cover import CoverEntityFeature
+
+    from custom_components.smartshading.cover_control import cover_capabilities as cc
+
+    assert cc.FEATURE_SET_POSITION == CoverEntityFeature.SET_POSITION
+    assert cc.FEATURE_SET_TILT_POSITION == CoverEntityFeature.SET_TILT_POSITION

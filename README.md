@@ -57,8 +57,13 @@ SmartShading supports common shading hardware types:
 - Generic covers
 
 The actual capabilities (position control, tilt control, position feedback) depend on the specific Home
-Assistant cover entity you assign. SmartShading detects what each cover supports and adapts accordingly,
-including covers that do not report a reliable position.
+Assistant cover entity you assign. **SmartShading needs covers that can be set to a position**
+(`cover.set_cover_position`). It works with covers that do not report a reliable position, but not with
+covers that only support open and close: those receive no commands from it, **not even rain, wind and storm
+protection**. They cannot be selected for a window; one that is already assigned stays in the configuration
+and is named under Home Assistant's **Repairs** once it has reported this for about ten minutes in a zone
+with Active Control. An unavailable cover is not judged. The one exception is a venetian blind that can be
+tilted but not positioned: it gets its tilt commands, but no protection.
 
 ## Core concepts
 
@@ -76,8 +81,8 @@ does, a Repairs notice names that zone and explains the safe fix (open the zone'
 A **zone** is the comfort context — typically a room. A **window** is a single sun-exposure surface with its
 own orientation; sun exposure and learning are calculated per window, and windows are not separate devices.
 Each window has one or more **assigned cover entities** — the physical covers driven for that window. Covers
-only carry out what SmartShading decided for their window. Where useful, SmartShading coordinates covers
-that shade the same surface so closely related covers settle to a consistent level.
+only carry out what SmartShading decided for their window. All covers of one window get the same target;
+different windows are decided independently, even when they face the same direction.
 
 ### Learning Mode
 
@@ -156,6 +161,10 @@ Safety conditions take priority over normal automatic shading decisions:
   reports it in Repairs.
 - An active safety condition remains latched for a release period rather than clearing the instant the
   triggering value drops.
+- While a protection is active, its command is sent again with every evaluation, at least about every five
+  minutes, even to a cover that already reports the protective position. This is intended: a command that got
+  lost or a cover that was moved meanwhile is corrected this way. Some covers may click or send radio traffic
+  each time.
 - Wind is compared in m/s. A dedicated wind sensor may report m/s, km/h, mph, knots, ft/s, in/s, m/min,
   mm/s or Beaufort; a Home Assistant weather entity exposes its wind speed only in m/s, km/h, mph, knots,
   ft/s or Beaufort (a Beaufort value counts as the top of its range). Every source is converted
@@ -216,6 +225,17 @@ the morning. Night and morning timing is configurable (fixed time, sun elevation
 weekday/weekend schedules), and the night behavior is independent of the normal daytime logic so it stays
 predictable.
 
+Options → Advanced → Advanced schedule holds the settings that are rarely needed:
+
+- **Sun events** — sunrise, sunset, dawn or dusk can replace the configured night or morning time. Dawn and
+  dusk mean civil twilight (sun at -6°).
+- **Earliest and latest time** — limits for the configured time or sun event. They do not limit a night or
+  morning that starts by sun elevation. Sun events and limits are only offered for a night or morning with a
+  time.
+- **Active months** — restricts the night and morning schedule to the selected months; no selection means
+  every month. The last night of the active months still ends with its morning. Other shading and safety are
+  not affected.
+
 A scheduled morning time also ends a night that is only held by the sun elevation: from that time until noon
 the elevation condition of the night trigger no longer applies, so the morning happens on schedule even while
 the sun is still low. A configured night time that comes after the morning time and is itself due still applies.
@@ -260,6 +280,11 @@ opening waits for the next definite presence state: an absence is not ended by t
 also holds across a restart or reload, including one during the night. Only a definite "home" ends the wait
 (a definite "away" continues the absence); no timeout does. The general daytime opening still waits until
 presence is known.
+
+**Ending an absence that is stuck on a failed tracker:** waiting, a restart or a reload does not end it. Repair
+the tracker so that the person is reported as home again, or remove this person under Options → Presence
+settings. If other people remain selected, the absence continues until they are clearly reported as home; if
+nobody remains, the zone works without presence and the absence ends.
 
 ## Learning Engine
 
@@ -435,6 +460,7 @@ adjust most runtime settings through the integration's options (three-dot menu �
 |---|---|
 | Weather entity and solar sensor inputs | Options → Weather and solar inputs |
 | Night and morning trigger settings | Options → Schedule settings |
+| Sun events, earliest/latest times, active months | Options → Advanced → Advanced schedule |
 | Presence entities and absence delay | Options → Presence settings |
 | Comfort goals and temperature thresholds | Options → Comfort settings |
 | Shade-position defaults | Options → Shading behavior |
@@ -448,7 +474,8 @@ removing and re-adding the zone's entry.
 Editing a window is organized into four focused pages, reached from a menu after you pick the window:
 
 - **Basics & cover** — name, floor level, orientation, and the assigned cover entities and hardware type.
-- **Shading behavior** — behavior mode, absence position, and the light/normal/strong shade positions.
+- **Shading behavior** — behavior mode, absence and night position, and the light/normal/strong shade
+  positions.
 - **Solar sector & obstruction zones** — the optional manual sun sector and up to three obstruction zones.
 - **Window contact & night ventilation** — contact sensors, night-open blocking, and ventilation behavior.
 
@@ -469,7 +496,7 @@ Cover movement follows one fixed rule; there are no pacing modes to choose from.
   evaluation queues up behind those already waiting.
 - **Partial positions (1–99 %)** — exactly one cover moves at a time, in a fixed order, also from the last
   cover of one zone to the first cover of the next. The next cover starts only after the end of the previous
-  one's travel has been detected (from the cover's own feedback, or from its configured travel time for
+  one's travel has been detected (from the cover's own feedback, or from an estimated travel time for
   covers without feedback), followed by a fixed 2-second settle pause. The pause is applied once, not twice,
   where one group or zone hands over to the next. If a cover does not finish within the time limit, the
   remaining covers of that group are not started — a timeout is never treated as success — and other zones
@@ -491,10 +518,12 @@ Cover movement follows one fixed rule; there are no pacing modes to choose from.
   afterwards. SmartShading does not send stop commands to movements that were already running.
 
 Limits: for covers without position feedback (for example radio-controlled blinds) the end of travel is
-computed from the configured travel time. When a package is replaced, cancelled or unloaded, or a cover does
-not confirm within the time limit, SmartShading keeps a bounded safety margin — the estimated end of that
-travel plus the 2-second pause — before the next normal movement starts. This is an estimate, not proof that
-a motor has stopped, and SmartShading cannot guarantee that covers are physically at rest.
+estimated from a fixed 30 seconds for the full travel. A shorter movement counts as a share of that only when
+the cover's position at the start is known. This time cannot be configured. A slower cover without feedback
+can therefore still be moving when the next one starts. When a package is replaced, cancelled
+or unloaded, or a cover does not confirm within the time limit, SmartShading keeps a bounded safety margin — the
+estimated end of that travel plus the 2-second pause — before the next normal movement starts. This is an estimate, not
+proof that a motor has stopped, and SmartShading cannot guarantee that covers are physically at rest.
 
 Installations that were set up with the earlier pacing options keep working unchanged; those stored values are
 ignored.
@@ -538,6 +567,8 @@ a restart, a brief startup grace period and minimum action intervals apply.
 - Active Control is off for the zone (recommendation-only mode: SmartShading computes a target but never
   dispatches it).
 - The cover entity is unavailable.
+- The cover cannot be set to a position (`cover_no_position_command`): it only supports open and close, see
+  [Supported shading devices](#supported-shading-devices). Repairs names such covers.
 - The Command Filter is holding the command back — the target may be within the configured position
   tolerance of the current position, or the minimum action interval since the last command hasn't elapsed
   yet.
@@ -586,6 +617,9 @@ physical position is consistently off.
 
 **Optional sensors are unavailable** — weather, solar, indoor temperature, and presence inputs are optional;
 if one is unavailable, SmartShading falls back to its normal logic and continues to produce recommendations.
+Without a usable solar sensor the sun's strength is estimated from its elevation and the cloud cover (from the
+cloud cover sensor, otherwise from the weather entity). **If no cloud cover is available, a clear sky is
+assumed**, so SmartShading may shade on overcast days as well.
 
 **Creating a Support Export** — open **Settings → Devices & Services → SmartShading**, open the menu (⋮)
 of a zone entry and choose **Download diagnostics**. For anything

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Geselecteerd raam: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Basisgegevens & zonwering",
+          "edit_window_shading": "Zonweringsgedrag",
           "edit_window_solar": "Zonsector & obstructiezones",
           "edit_window_contact": "Raamcontact & nachtventilatie"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Basisgegevens & zonwering",
         "data": {
           "window_name": "Vensternaam",
           "floor_level": "Verdieping (-1 = kelder, 0 = begane grond, 1 = 1e verdieping, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Zonweringsgedrag",
         "data": {
           "absence_position": "Afwezigheidspositie (overschrijft de zonestandaard)",
           "night_position": "Nachtpositie (overschrijft de zonestandaard)",
@@ -300,15 +300,15 @@
         "title": "Raamcontact & nachtventilatie",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Nachtbeweging blokkeren zolang het raam open is (optie A)",
+          "night_lift_on_window_open": "Naar ventilatiepositie bewegen als het raam 's nachts wordt geopend (optie B)",
+          "window_open_night_position": "Ventilatiepositie bij 's nachts geopend raam (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Optie A: als het raam open is op het moment van de nachtbeweging, of de contactstatus onduidelijk is, wordt de automatische nachtbeweging geblokkeerd. SmartShading sluit de zonwering pas als het raam zeker gesloten is. Vereist een raamcontact.",
+          "night_lift_on_window_open": "Optie B: als het raam 's nachts wordt geopend nadat de nachtpositie is bereikt, beweegt SmartShading naar de ventilatiepositie; bij het sluiten van het raam keert de zonwering terug naar de nachtpositie. Vereist een raamcontact (niet optie A).",
+          "window_open_night_position": "Doelpositie van de zonwering (HA-conventie: 0=gesloten, 100=open) voor optie B. Laat leeg voor 100% open (volledig open om te ventileren). Stel een lagere waarde in om te ventileren met behoud van enige privacy."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Voer het tijdstip in waarop de sturing moet worden teruggegeven.",
       "invalid_custom_azimuth": "Voer een aangepaste azimut tussen 0 en 359 graden in, of kies een kompasrichting.",
       "no_covers_selected": "Selecteer ten minste één zonweringsentiteit voor dit venster.",
-      "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen."
+      "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen.",
+      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt alleen openen en sluiten. SmartShading heeft zonweringen met positiebesturing nodig."
     },
     "abort": {
       "legacy_system_entry": "Dit is het oude SmartShading-Systeemitem. Het heeft geen eigen instellingen meer en wordt automatisch verwijderd zodra geen enkele zone ervan afhangt. Open de opties van de zone zelf om de handmatige overschrijving of de aanwezigheid te wijzigen."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Optie B vereist dat er een contactsensor is geselecteerd.",
       "night_clamp_window_invalid": "De vroegste nachttrigger mag niet later zijn dan de laatste.",
       "morning_clamp_window_invalid": "De vroegste ochtendtrigger mag niet later zijn dan de laatste.",
-      "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen."
+      "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen.",
+      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt alleen openen en sluiten. SmartShading heeft zonweringen met positiebesturing nodig."
     },
     "abort": {
       "single_instance_allowed": "SmartShading is al geconfigureerd.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Afdekking twee keer toegewezen met identieke instellingen",
       "description": "De afdekking {cover} komt meerdere keren voor met identieke instellingen: {locations}. SmartShading bestuurt haar vanuit slechts één van deze toewijzingen. Verwijder de dubbele toewijzing in de SmartShading-opties zodat elke afdekking maar één keer wordt toegewezen."
+    },
+    "cover_no_position_command": {
+      "title": "Zonwering zonder positiebesturing",
+      "description": "De zone {zone} moet deze zonweringen bewegen, maar er kan geen positie voor worden ingesteld: {covers}. SmartShading stuurt ze daarom geen positieopdrachten, ook niet voor de bescherming tegen regen, wind en storm. De andere zonweringen van de zone worden niet beïnvloed. Controleer of de integratie van deze zonweringen positiebesturing biedt; verwijder ze anders uit hun SmartShading-ramen en bedien ze op een andere manier. Er wordt niets automatisch verwijderd. Deze melding sluit vanzelf zodra de zonweringen posities ondersteunen, zijn verwijderd of actieve besturing wordt uitgeschakeld."
     },
     "system_retirement_zone_blocked": {
       "title": "Oude Systeeminstellingen nog in gebruik",

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Janela selecionada: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Dados básicos e estore",
+          "edit_window_shading": "Comportamento de sombreamento",
           "edit_window_solar": "Setor solar e zonas de obstrução",
           "edit_window_contact": "Contacto da janela e ventilação noturna"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Dados básicos e estore",
         "data": {
           "window_name": "Nome da janela",
           "floor_level": "Andar (-1 = cave, 0 = rés do chão, 1 = 1.º andar, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Comportamento de sombreamento",
         "data": {
           "absence_position": "Posição de ausência (substitui o valor predefinido da zona)",
           "night_position": "Posição noturna (substitui o valor predefinido da zona)",
@@ -300,15 +300,15 @@
         "title": "Contacto da janela e ventilação noturna",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Bloquear o movimento noturno enquanto a janela estiver aberta (opção A)",
+          "night_lift_on_window_open": "Mover para a posição de ventilação quando a janela é aberta à noite (opção B)",
+          "window_open_night_position": "Posição de ventilação com a janela aberta à noite (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Opção A: se a janela estiver aberta na altura do movimento noturno, ou o estado do contacto não for claro, o movimento noturno automático é bloqueado. O SmartShading só fecha o estore quando a janela estiver seguramente fechada. Requer um contacto da janela.",
+          "night_lift_on_window_open": "Opção B: se a janela for aberta à noite depois de atingida a posição noturna, o SmartShading move o estore para a posição de ventilação; quando a janela é fechada, regressa à posição noturna. Requer um contacto da janela (não a opção A).",
+          "window_open_night_position": "Posição de destino do estore (convenção do HA: 0=fechado, 100=aberto) para a opção B. Deixe vazio para 100 % aberto (totalmente aberto para ventilar). Defina um valor mais baixo para ventilar mantendo alguma privacidade."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Introduza a hora a que o controlo deve ser devolvido.",
       "invalid_custom_azimuth": "Introduza um azimute personalizado entre 0 e 359 graus, ou escolha uma direção da bússola.",
       "no_covers_selected": "Selecione pelo menos uma entidade de estore para esta janela.",
-      "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez."
+      "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez.",
+      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: só suporta abrir e fechar. O SmartShading precisa de estores com controlo de posição."
     },
     "abort": {
       "legacy_system_entry": "Esta é a antiga entrada do Sistema do SmartShading. Já não tem definições próprias e é removida automaticamente assim que nenhuma zona dependa dela. Para alterar a substituição manual ou a presença, abra as opções da própria zona."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "A opção B requer a seleção de um sensor de contacto.",
       "night_clamp_window_invalid": "O gatilho noturno mais cedo não pode ser posterior ao mais tarde.",
       "morning_clamp_window_invalid": "O gatilho matinal mais cedo não pode ser posterior ao mais tarde.",
-      "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez."
+      "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez.",
+      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: só suporta abrir e fechar. O SmartShading precisa de estores com controlo de posição."
     },
     "abort": {
       "single_instance_allowed": "O SmartShading já está configurado.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Cobertura atribuída duas vezes com definições idênticas",
       "description": "A cobertura {cover} aparece mais de uma vez com definições idênticas: {locations}. O SmartShading controla-a apenas a partir de uma destas atribuições. Remova a duplicação nas opções do SmartShading para que cada cobertura seja atribuída apenas uma vez."
+    },
+    "cover_no_position_command": {
+      "title": "Estore sem controlo de posição",
+      "description": "A zona {zone} deve mover estes estores, mas eles não permitem definir uma posição: {covers}. Por isso, o SmartShading não lhes envia comandos de posição, nem para a proteção contra chuva, vento e tempestade. Os outros estores da zona não são afetados. Verifique se a integração destes estores oferece controlo de posição; caso contrário, remova-os das respetivas janelas do SmartShading e comande-os de outra forma. Nada é removido automaticamente. Este aviso fecha-se sozinho quando os estores suportarem posições, forem removidos ou o controlo ativo for desligado."
     },
     "system_retirement_zone_blocked": {
       "title": "Definições antigas do Sistema ainda em uso",

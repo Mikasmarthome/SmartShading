@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Finestra seleccionada: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Dades bàsiques i persiana",
+          "edit_window_shading": "Comportament d'ombreig",
           "edit_window_solar": "Sector solar i zones d'obstrucció",
           "edit_window_contact": "Contacte de finestra i ventilació nocturna"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Dades bàsiques i persiana",
         "data": {
           "window_name": "Nom de la finestra",
           "floor_level": "Planta (-1 = soterrani, 0 = planta baixa, 1 = 1a planta, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Comportament d'ombreig",
         "data": {
           "absence_position": "Posició d'absència (substitueix el valor per defecte de la zona)",
           "night_position": "Posició nocturna (substitueix el valor per defecte de la zona)",
@@ -300,15 +300,15 @@
         "title": "Contacte de finestra i ventilació nocturna",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Bloqueja el moviment nocturn mentre la finestra és oberta (opció A)",
+          "night_lift_on_window_open": "Mou a la posició de ventilació quan la finestra s'obre de nit (opció B)",
+          "window_open_night_position": "Posició de ventilació amb la finestra oberta de nit (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Opció A: si la finestra és oberta quan toca el moviment nocturn, o l'estat del contacte no és clar, el moviment nocturn automàtic es bloqueja. SmartShading només tanca la persiana quan la finestra és tancada amb seguretat. Requereix un contacte de finestra.",
+          "night_lift_on_window_open": "Opció B: si la finestra s'obre de nit després d'haver arribat a la posició nocturna, SmartShading mou la persiana a la posició de ventilació; quan la finestra es tanca, torna a la posició nocturna. Requereix un contacte de finestra (no l'opció A).",
+          "window_open_night_position": "Posició objectiu de la persiana (convenció de HA: 0=tancada, 100=oberta) per a l'opció B. Deixa-ho buit per a 100 % oberta (totalment oberta per ventilar). Defineix un valor més baix per ventilar mantenint una mica de privacitat."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Introduïu l'hora a la qual s'ha de retornar el control.",
       "invalid_custom_azimuth": "Introdueix un azimut personalitzat entre 0 i 359 graus, o tria una direcció de la brúixola.",
       "no_covers_selected": "Selecciona almenys una entitat de persiana per a aquesta finestra.",
-      "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada."
+      "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada.",
+      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: només admet obrir i tancar. SmartShading necessita persianes amb control de posició."
     },
     "abort": {
       "legacy_system_entry": "Aquesta és l'antiga entrada del Sistema de SmartShading. Ja no té ajustos propis i s'elimina automàticament tan bon punt cap zona en depèn. Per canviar l'anul·lació manual o la presència, obre les opcions de la mateixa zona."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "L'opció B requereix seleccionar un sensor de contacte.",
       "night_clamp_window_invalid": "L'activador nocturn més aviat no pot ser posterior al més tard.",
       "morning_clamp_window_invalid": "L'activador matinal més aviat no pot ser posterior al més tard.",
-      "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada."
+      "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada.",
+      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: només admet obrir i tancar. SmartShading necessita persianes amb control de posició."
     },
     "abort": {
       "single_instance_allowed": "SmartShading ja està configurat.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Coberta assignada dues vegades amb configuracions idèntiques",
       "description": "La coberta {cover} apareix més d'una vegada amb configuracions idèntiques: {locations}. SmartShading només la controla des d'una d'aquestes assignacions. Elimineu el duplicat a les opcions de SmartShading perquè cada coberta s'assigni una sola vegada."
+    },
+    "cover_no_position_command": {
+      "title": "Persiana sense control de posició",
+      "description": "La zona {zone} ha de moure aquestes persianes, però no admeten que se'ls indiqui una posició: {covers}. Per això SmartShading no els envia cap ordre de posició, ni tan sols per a la protecció contra pluja, vent i tempesta. Les altres persianes de la zona no en queden afectades. Comprova si la integració d'aquestes persianes ofereix control de posició; si no, treu-les de les seves finestres de SmartShading i controla-les d'una altra manera. No s'elimina res automàticament. Aquest avís es tanca sol quan les persianes admeten posicions, s'eliminen o es desactiva el control actiu."
     },
     "system_retirement_zone_blocked": {
       "title": "Ajustos antics del Sistema encara en ús",

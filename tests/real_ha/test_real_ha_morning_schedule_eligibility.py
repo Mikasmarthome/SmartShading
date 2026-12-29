@@ -1307,3 +1307,23 @@ async def test_a_night_without_a_morning_keeps_a_manual_override(morning, no_mor
         seen.append((minute, commands, detector.get("z1_a", dt_util.utcnow()) is not None,
                      h.lifecycle_states() == {LifecycleState.NIGHT}))
     assert seen == [(minute, [], True, True) for minute in range(0, 60, 5)]
+
+
+# ---------------------------------------------------------------------------
+# A cover without a position command in the window
+# ---------------------------------------------------------------------------
+
+async def test_a_cover_without_a_position_command_does_not_repeat_the_morning(morning):
+    h = morning
+    h.layout = {"z1": ["cover.z1a", "cover.z1b"]}
+    h.persons("home", "home")
+    h.frozen.move_to(MONDAY.replace(hour=12))
+    await h.drive([asyncio.ensure_future(h.boot([("z1", {"w": h.layout["z1"]}, 50, None)]))])
+    h.sim.covers.remove("cover.z1b")
+    h.hass.states.async_set("cover.z1b", "open", {"supported_features": 11})
+    assert await h.cycle(MONDAY.replace(hour=12, minute=1), 15.0) == []
+    assert await h.cycle(MONDAY.replace(hour=22, minute=5), -45.0) == [("cover.z1a", 0)]
+    assert await h.cycle(_at(6, 35), -13.3) == [("cover.z1a", 100)]
+    h.move_by_hand("cover.z1a", 40)
+    for minute in (36, 40, 50):
+        assert await h.cycle(_at(6, minute), -11.0) == [], "the morning is over"

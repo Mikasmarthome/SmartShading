@@ -17,6 +17,37 @@ from dataclasses import dataclass
 from enum import Enum
 
 
+# Home Assistant's CoverEntityFeature values, as reported in the state attribute
+# "supported_features" (this package does not import Home Assistant).
+FEATURE_SET_POSITION = 4
+FEATURE_SET_TILT_POSITION = 128
+
+
+def _reported_features(state) -> int | None:
+    """The features the cover reports right now, None when that cannot be told.
+
+    While a cover is unavailable its list is not reliable: by default Home Assistant
+    derives SET_POSITION from a position the cover does not have at that moment."""
+    if state is None or state.state == "unavailable":
+        return None
+    features = state.attributes.get("supported_features")
+    return features if isinstance(features, int) else None
+
+
+def lacks_position_command(state) -> bool:
+    """True when Home Assistant would refuse cover.set_cover_position for this cover.
+
+    False when it cannot be told, so a cover that is only unavailable for a while is
+    never taken for an unsuited one."""
+    features = _reported_features(state)
+    return features is not None and not features & FEATURE_SET_POSITION
+
+
+def accepts_tilt_command(state) -> bool:
+    features = _reported_features(state)
+    return features is not None and bool(features & FEATURE_SET_TILT_POSITION)
+
+
 class CoverProfile(Enum):
     """Cover Compatibility Layer (2026-06-16, Capability Detector round) -
     internal identifier for a cover's capability "shape". Only the three

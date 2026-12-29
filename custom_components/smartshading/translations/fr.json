@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Fenêtre sélectionnée : {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Données de base et volet",
+          "edit_window_shading": "Comportement d'ombrage",
           "edit_window_solar": "Secteur solaire et zones d'obstruction",
           "edit_window_contact": "Contact de fenêtre et ventilation nocturne"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Données de base et volet",
         "data": {
           "window_name": "Nom de la fenêtre",
           "floor_level": "Étage (-1 = sous-sol, 0 = rez-de-chaussée, 1 = 1er étage, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Comportement d'ombrage",
         "data": {
           "absence_position": "Position d'absence (remplace la valeur par défaut de la zone)",
           "night_position": "Position de nuit (remplace la valeur par défaut de la zone)",
@@ -300,15 +300,15 @@
         "title": "Contact de fenêtre et ventilation nocturne",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Bloquer le mouvement de nuit tant que la fenêtre est ouverte (option A)",
+          "night_lift_on_window_open": "Passer en position de ventilation quand la fenêtre s'ouvre la nuit (option B)",
+          "window_open_night_position": "Position de ventilation lorsque la fenêtre est ouverte la nuit (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Option A : si la fenêtre est ouverte au moment du mouvement de nuit, ou si l'état du contact n'est pas clair, le mouvement de nuit automatique est bloqué. SmartShading ne ferme le volet qu'une fois la fenêtre fermée de façon certaine. Nécessite un contact de fenêtre.",
+          "night_lift_on_window_open": "Option B : si la fenêtre est ouverte la nuit après que la position de nuit a été atteinte, SmartShading déplace le volet en position de ventilation ; à la fermeture de la fenêtre, il revient en position de nuit. Nécessite un contact de fenêtre (pas l'option A).",
+          "window_open_night_position": "Position cible du volet (convention HA : 0=fermé, 100=ouvert) pour l'option B. Laissez vide pour 100 % ouvert (entièrement ouvert pour ventiler). Indiquez une valeur plus basse pour ventiler tout en gardant une certaine intimité."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Saisissez l'heure à laquelle le contrôle doit être rendu.",
       "invalid_custom_azimuth": "Saisissez un azimut personnalisé entre 0 et 359 degrés, ou choisissez une direction de boussole.",
       "no_covers_selected": "Sélectionnez au moins une entité de volet pour cette fenêtre.",
-      "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois."
+      "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois.",
+      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : il ne prend en charge que l'ouverture et la fermeture. SmartShading a besoin de volets avec commande de position."
     },
     "abort": {
       "legacy_system_entry": "Ceci est l'ancienne entrée Système de SmartShading. Elle n'a plus de réglages propres et est supprimée automatiquement dès qu'aucune zone n'en dépend. Pour modifier la dérogation manuelle ou la présence, ouvrez les options de la zone elle-même."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "L'option B nécessite la sélection d'un capteur de contact.",
       "night_clamp_window_invalid": "Le déclencheur nocturne au plus tôt ne doit pas être postérieur au déclencheur au plus tard.",
       "morning_clamp_window_invalid": "Le déclencheur matinal au plus tôt ne doit pas être postérieur au déclencheur au plus tard.",
-      "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois."
+      "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois.",
+      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : il ne prend en charge que l'ouverture et la fermeture. SmartShading a besoin de volets avec commande de position."
     },
     "abort": {
       "single_instance_allowed": "SmartShading est déjà configuré.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Volet affecté deux fois avec des réglages identiques",
       "description": "Le volet {cover} apparaît plusieurs fois avec des réglages identiques : {locations}. SmartShading ne le pilote qu'à partir d'une de ces affectations. Supprimez le doublon dans les options SmartShading pour que chaque volet ne soit affecté qu'une fois."
+    },
+    "cover_no_position_command": {
+      "title": "Volet sans commande de position",
+      "description": "La zone {zone} doit déplacer ces volets, mais ils ne permettent pas de régler une position : {covers}. SmartShading ne leur envoie donc aucune commande de position, même pour la protection contre la pluie, le vent et la tempête. Les autres volets de la zone ne sont pas concernés. Vérifiez si l'intégration de ces volets propose une commande de position ; sinon, retirez-les de leurs fenêtres SmartShading et commandez-les autrement. Rien n'est supprimé automatiquement. Cet avis se ferme de lui-même dès que les volets prennent en charge les positions, sont retirés ou que le contrôle actif est désactivé."
     },
     "system_retirement_zone_blocked": {
       "title": "Anciens réglages Système encore utilisés",

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Wybrane okno: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Dane podstawowe i osłona",
+          "edit_window_shading": "Zachowanie zacieniania",
           "edit_window_solar": "Sektor słoneczny i strefy przesłonięcia",
           "edit_window_contact": "Kontakt okienny i wentylacja nocna"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Dane podstawowe i osłona",
         "data": {
           "window_name": "Nazwa okna",
           "floor_level": "Piętro (-1 = piwnica, 0 = parter, 1 = 1. piętro, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Zachowanie zacieniania",
         "data": {
           "absence_position": "Pozycja przy nieobecności (zastępuje domyślną dla strefy)",
           "night_position": "Pozycja nocna (zastępuje domyślną dla strefy)",
@@ -300,15 +300,15 @@
         "title": "Kontakt okienny i wentylacja nocna",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Blokuj ruch nocny, gdy okno jest otwarte (opcja A)",
+          "night_lift_on_window_open": "Przesuń do pozycji wentylacji, gdy okno zostanie otwarte w nocy (opcja B)",
+          "window_open_night_position": "Pozycja wentylacji przy otwartym oknie w nocy (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Opcja A: jeśli w chwili ruchu nocnego okno jest otwarte lub stan kontaktu jest niejasny, automatyczny ruch nocny zostaje zablokowany. SmartShading zamyka osłonę dopiero wtedy, gdy okno jest na pewno zamknięte. Wymaga kontaktu okiennego.",
+          "night_lift_on_window_open": "Opcja B: jeśli okno zostanie otwarte w nocy po osiągnięciu pozycji nocnej, SmartShading przesuwa osłonę do pozycji wentylacji; po zamknięciu okna osłona wraca do pozycji nocnej. Wymaga kontaktu okiennego (nie opcji A).",
+          "window_open_night_position": "Docelowa pozycja osłony (konwencja HA: 0=zamknięta, 100=otwarta) dla opcji B. Pozostaw puste, aby użyć 100% otwarcia (całkowicie otwarta do wentylacji). Ustaw niższą wartość, aby wietrzyć, zachowując nieco prywatności."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Podaj godzinę, o której sterowanie ma wrócić.",
       "invalid_custom_azimuth": "Wprowadź niestandardowy azymut od 0 do 359 stopni lub wybierz kierunek kompasu.",
       "no_covers_selected": "Wybierz co najmniej jedną encję osłony dla tego okna.",
-      "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz."
+      "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz.",
+      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: obsługuje tylko otwieranie i zamykanie. SmartShading wymaga osłon ze sterowaniem pozycją."
     },
     "abort": {
       "legacy_system_entry": "To jest stary wpis Systemu SmartShading. Nie ma już własnych ustawień i zostanie automatycznie usunięty, gdy tylko żadna strefa nie będzie od niego zależeć. Aby zmienić ręczne zastąpienie lub obecność, otwórz opcje samej strefy."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Opcja B wymaga wybrania czujnika kontaktowego.",
       "night_clamp_window_invalid": "Najwcześniejszy wyzwalacz nocny nie może być późniejszy niż najpóźniejszy.",
       "morning_clamp_window_invalid": "Najwcześniejszy wyzwalacz poranny nie może być późniejszy niż najpóźniejszy.",
-      "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz."
+      "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz.",
+      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: obsługuje tylko otwieranie i zamykanie. SmartShading wymaga osłon ze sterowaniem pozycją."
     },
     "abort": {
       "single_instance_allowed": "SmartShading jest już skonfigurowany.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Osłona przypisana dwukrotnie z identycznymi ustawieniami",
       "description": "Osłona {cover} występuje więcej niż raz z identycznymi ustawieniami: {locations}. SmartShading steruje nią tylko z jednego z tych przypisań. Usuń duplikat w opcjach SmartShading, aby każda osłona była przypisana tylko raz."
+    },
+    "cover_no_position_command": {
+      "title": "Osłona bez sterowania pozycją",
+      "description": "Strefa {zone} ma poruszać tymi osłonami, ale nie obsługują one ustawiania pozycji: {covers}. Dlatego SmartShading nie wysyła im poleceń pozycji, także w ramach ochrony przed deszczem, wiatrem i burzą. Pozostałe osłony w strefie nie są tym objęte. Sprawdź, czy integracja tych osłon oferuje sterowanie pozycją; w przeciwnym razie usuń je z ich okien w SmartShading i steruj nimi w inny sposób. Nic nie jest usuwane automatycznie. To powiadomienie zamknie się samo, gdy osłony będą obsługiwać pozycje, zostaną usunięte lub aktywne sterowanie zostanie wyłączone."
     },
     "system_retirement_zone_blocked": {
       "title": "Stare ustawienia Systemu nadal w użyciu",

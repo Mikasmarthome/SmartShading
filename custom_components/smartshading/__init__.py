@@ -69,6 +69,7 @@ from .engines.learning_persistence import (
     LEARNING_STORE_VERSION,
 )
 from .models.behavior_config import resolve_wind_threshold_ms
+from .cover_ownership_runtime import async_remove_no_position_command_issue
 from .wind_availability_runtime import async_remove_wind_availability_issue
 from .models.forecast_store import ForecastLearningStore
 from .services import (
@@ -323,6 +324,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: SmartShadingConfigEntry
         # confirms it); a disabled zone no longer protects anything.
         if entry.disabled_by is not None:
             async_remove_wind_availability_issue(hass, entry.entry_id)
+            async_remove_no_position_command_issue(hass, entry.entry_id)
         async_unload_services_if_no_zone_entries_remain(hass, entry.entry_id)
         async_teardown_cover_rename_listener(hass, entry.entry_id)
     return unloaded
@@ -345,6 +347,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SmartShadingConfigEntry
     # remaining owner becomes unique and its repair issue closes.
     async_sync_cover_ownership(hass, exclude_entry_id=entry.entry_id)
     async_remove_wind_availability_issue(hass, entry.entry_id)
+    async_remove_no_position_command_issue(hass, entry.entry_id)
 
     try:
         from homeassistant.helpers.storage import Store  # lazy HA import

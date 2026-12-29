@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Επιλεγμένο παράθυρο: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Βασικά στοιχεία & σκίαστρο",
+          "edit_window_shading": "Συμπεριφορά σκίασης",
           "edit_window_solar": "Ηλιακός τομέας & ζώνες εμποδίων",
           "edit_window_contact": "Επαφή παραθύρου & νυχτερινός αερισμός"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Βασικά στοιχεία & σκίαστρο",
         "data": {
           "window_name": "Όνομα παραθύρου",
           "floor_level": "Όροφος (-1 = υπόγειο, 0 = ισόγειο, 1 = 1ος όροφος, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Συμπεριφορά σκίασης",
         "data": {
           "absence_position": "Θέση απουσίας (αντικαθιστά την προεπιλογή της ζώνης)",
           "night_position": "Θέση νύχτας (αντικαθιστά την προεπιλογή της ζώνης)",
@@ -300,15 +300,15 @@
         "title": "Επαφή παραθύρου & νυχτερινός αερισμός",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Αποκλεισμός νυχτερινής κίνησης όσο το παράθυρο είναι ανοιχτό (επιλογή A)",
+          "night_lift_on_window_open": "Μετακίνηση στη θέση αερισμού όταν το παράθυρο ανοίγει τη νύχτα (επιλογή B)",
+          "window_open_night_position": "Θέση αερισμού με ανοιχτό παράθυρο τη νύχτα (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Επιλογή A: αν το παράθυρο είναι ανοιχτό όταν πρέπει να γίνει η νυχτερινή κίνηση ή η κατάσταση της επαφής είναι ασαφής, η αυτόματη νυχτερινή κίνηση αποκλείεται. Το SmartShading κλείνει το σκίαστρο μόνο όταν το παράθυρο έχει κλείσει με ασφάλεια. Απαιτεί επαφή παραθύρου.",
+          "night_lift_on_window_open": "Επιλογή B: αν το παράθυρο ανοίξει τη νύχτα αφού έχει επιτευχθεί η θέση νύχτας, το SmartShading μετακινεί το σκίαστρο στη θέση αερισμού· όταν το παράθυρο κλείσει, επιστρέφει στη θέση νύχτας. Απαιτεί επαφή παραθύρου (όχι την επιλογή A).",
+          "window_open_night_position": "Θέση-στόχος του σκιάστρου (σύμβαση HA: 0=κλειστό, 100=ανοιχτό) για την επιλογή B. Αφήστε το κενό για 100 % ανοιχτό (πλήρως ανοιχτό για αερισμό). Ορίστε χαμηλότερη τιμή για αερισμό με κάποια ιδιωτικότητα."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Εισάγετε την ώρα στην οποία πρέπει να επιστρέψει ο έλεγχος.",
       "invalid_custom_azimuth": "Εισαγάγετε ένα προσαρμοσμένο αζιμούθιο μεταξύ 0 και 359 μοιρών ή επιλέξτε μια κατεύθυνση πυξίδας.",
       "no_covers_selected": "Επιλέξτε τουλάχιστον μία οντότητα σκιάστρου για αυτό το παράθυρο.",
-      "cover_already_assigned": "Τουλάχιστον μία επιλεγμένη κάλυψη έχει ήδη ανατεθεί σε άλλο παράθυρο του SmartShading. Μια κάλυψη μπορεί να ανατεθεί μόνο μία φορά."
+      "cover_already_assigned": "Τουλάχιστον μία επιλεγμένη κάλυψη έχει ήδη ανατεθεί σε άλλο παράθυρο του SmartShading. Μια κάλυψη μπορεί να ανατεθεί μόνο μία φορά.",
+      "cover_no_position_command": "Τουλάχιστον ένα επιλεγμένο σκίαστρο δεν μπορεί να μετακινηθεί σε θέση: υποστηρίζει μόνο άνοιγμα και κλείσιμο. Το SmartShading χρειάζεται σκίαστρα με έλεγχο θέσης."
     },
     "abort": {
       "legacy_system_entry": "Αυτή είναι η παλιά καταχώριση Συστήματος του SmartShading. Δεν έχει πλέον δικές της ρυθμίσεις και αφαιρείται αυτόματα μόλις καμία ζώνη δεν εξαρτάται από αυτήν. Για να αλλάξετε τη χειροκίνητη παράκαμψη ή την παρουσία, ανοίξτε τις επιλογές της ίδιας της ζώνης."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Η επιλογή B απαιτεί την επιλογή αισθητήρα επαφής.",
       "night_clamp_window_invalid": "Η νωρίτερη νυχτερινή ενεργοποίηση δεν πρέπει να είναι αργότερη από την αργότερη.",
       "morning_clamp_window_invalid": "Η νωρίτερη πρωινή ενεργοποίηση δεν πρέπει να είναι αργότερη από την αργότερη.",
-      "cover_already_assigned": "Τουλάχιστον μία επιλεγμένη κάλυψη έχει ήδη ανατεθεί σε άλλο παράθυρο του SmartShading. Μια κάλυψη μπορεί να ανατεθεί μόνο μία φορά."
+      "cover_already_assigned": "Τουλάχιστον μία επιλεγμένη κάλυψη έχει ήδη ανατεθεί σε άλλο παράθυρο του SmartShading. Μια κάλυψη μπορεί να ανατεθεί μόνο μία φορά.",
+      "cover_no_position_command": "Τουλάχιστον ένα επιλεγμένο σκίαστρο δεν μπορεί να μετακινηθεί σε θέση: υποστηρίζει μόνο άνοιγμα και κλείσιμο. Το SmartShading χρειάζεται σκίαστρα με έλεγχο θέσης."
     },
     "abort": {
       "single_instance_allowed": "Το SmartShading έχει ήδη διαμορφωθεί.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Κάλυψη που έχει ανατεθεί δύο φορές με πανομοιότυπες ρυθμίσεις",
       "description": "Η κάλυψη {cover} εμφανίζεται περισσότερες από μία φορές με πανομοιότυπες ρυθμίσεις: {locations}. Το SmartShading την ελέγχει μόνο από μία από αυτές τις αναθέσεις. Αφαιρέστε το διπλότυπο στις επιλογές του SmartShading, ώστε κάθε κάλυψη να ανατίθεται μόνο μία φορά."
+    },
+    "cover_no_position_command": {
+      "title": "Σκίαστρο χωρίς έλεγχο θέσης",
+      "description": "Η ζώνη {zone} πρέπει να κινεί αυτά τα σκίαστρα, αλλά δεν υποστηρίζουν ρύθμιση θέσης: {covers}. Γι' αυτό το SmartShading δεν τους στέλνει εντολές θέσης, ούτε για προστασία από βροχή, άνεμο και καταιγίδα. Τα υπόλοιπα σκίαστρα της ζώνης δεν επηρεάζονται. Ελέγξτε αν η ενσωμάτωση αυτών των σκιάστρων προσφέρει έλεγχο θέσης· διαφορετικά αφαιρέστε τα από τα παράθυρά τους στο SmartShading και χειριστείτε τα με άλλον τρόπο. Τίποτα δεν αφαιρείται αυτόματα. Η ειδοποίηση κλείνει μόνη της μόλις τα σκίαστρα υποστηρίζουν θέσεις, αφαιρεθούν ή απενεργοποιηθεί ο ενεργός έλεγχος."
     },
     "system_retirement_zone_blocked": {
       "title": "Οι παλιές ρυθμίσεις Συστήματος χρησιμοποιούνται ακόμη",

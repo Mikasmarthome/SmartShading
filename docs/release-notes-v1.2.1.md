@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with forty-one fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with forty-four fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -123,6 +123,15 @@ features, settings or entities, and safety thresholds are unchanged.
   covers the last one starts about 18 s after the first. While a protection is active
   its commands are still repeated with every evaluation; first protective commands, of
   the same zone and of others, go ahead of such repeats. The thresholds are unchanged.
+- **A cover without a position command is no longer reported as moved.** SmartShading moves
+  covers by setting a position. A cover that only supports open and close ignored this, but
+  its commands were shown as sent, including rain, wind and storm protection. Such a cover
+  now gets no position commands, the diagnostics name the reason
+  (`cover_no_position_command`), and it does not delay the others. A notice under Repairs
+  names it after about ten minutes if its zone has Active Control on. It can no longer be
+  selected for a window. Existing configurations are not changed. **These covers are still
+  not moved and have no protection by SmartShading;** open and close are not used as a
+  substitute. A cover that is only unavailable is not affected.
 - **Coming home shortly after the absence move is acted on at once.** Between two commands
   to a window SmartShading waits at least 3 minutes. If somebody came home less than
   3 minutes after the covers had moved to the absence position, the opening or shading was
@@ -177,6 +186,12 @@ features, settings or entities, and safety thresholds are unchanged.
   Records already stored in °F are not corrected; they expire after 90 days.
 - **The position uncertainty of a cover without feedback stops at 100%.** It grew with every
   command without a limit.
+- **Ten texts of the window settings are translated.** The names of two pages and the texts
+  for night ventilation with a window contact were still in English in 22 languages.
+- **The README matches the behavior.** It described a coordination of several windows and a
+  configurable travel time that do not exist. It now also covers the repeated protective
+  commands, missing cloud data, sun events, active months and how to end an absence that is
+  stuck on a failed tracker.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
@@ -241,9 +256,9 @@ source archive into your configuration and restart.
 
 ## Validation
 
-- 6613 tests passed (6 skipped) in the complete stub suite, with deprecation
+- 6663 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 1004 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+- 1037 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
   and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
   is not fully validated.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1

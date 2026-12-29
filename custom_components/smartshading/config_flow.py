@@ -93,6 +93,7 @@ from .models.lifecycle import (
 )
 from .models.window import WindowBehaviorMode, WindowConfig
 from .models.zone import ZoneConfig
+from .cover_control.cover_capabilities import lacks_position_command
 from .cover_ownership_runtime import current_claims as _ownership_claims
 from .engines.cover_ownership import (
     covers_claimed_by_others as _covers_claimed_by_others,
@@ -518,6 +519,25 @@ def _covers_already_assigned(
     if any(_normalize_cover_id(c) in taken_here for c in cover_ids):
         return True
     return bool(_covers_claimed_by_others(_ownership_claims(hass), cover_ids, own_key=own_key))
+
+
+def _adds_cover_without_position(hass, cover_ids, *, stored=()) -> bool:
+    """True when a newly selected cover cannot be set to a position.
+
+    Checked here instead of by a filter of the entity selector, which would also hide
+    covers that are only unavailable.  Those, covers whose state is unknown, and the
+    ones the window already has (``stored``) are accepted; Repairs reports a cover that
+    turns out to be unsuited."""
+    kept = {_normalize_cover_id(c) for c in stored}
+    for cover_id in cover_ids:
+        state = hass.states.get(cover_id)
+        if (
+            _normalize_cover_id(cover_id) not in kept
+            and state is not None and state.state != "unknown"
+            and lacks_position_command(state)
+        ):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------
@@ -1226,6 +1246,8 @@ class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=
                 extra_taken=[c for g in self._cover_groups for c in g.cover_ids],
             ):
                 errors["base"] = "cover_already_assigned"
+            elif _adds_cover_without_position(self.hass, cover_entities):
+                errors["base"] = "cover_no_position_command"
             else:
                 hw_type = cover_hardware_type_from_str(
                     user_input.get(CONF_COVER_HARDWARE_TYPE)
@@ -2228,6 +2250,8 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 extra_taken=[c for g in self._add_cover_groups for c in g.cover_ids],
             ):
                 errors["base"] = "cover_already_assigned"
+            elif _adds_cover_without_position(self.hass, cover_entities):
+                errors["base"] = "cover_no_position_command"
             else:
                 zone_id: str = self._config_entry.data["zones"][0]["id"]
                 hw_type = cover_hardware_type_from_str(user_input.get(CONF_COVER_HARDWARE_TYPE))
@@ -2404,6 +2428,11 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 own_key=(self._config_entry.entry_id, self._edit_window_id),
             ):
                 errors["base"] = "cover_already_assigned"
+            elif _adds_cover_without_position(
+                self.hass, new_cover_ids,
+                stored=(self._edit_window_cover_group() or {}).get("cover_ids", ()),
+            ):
+                errors["base"] = "cover_no_position_command"
             elif new_azimuth is None:
                 errors["base"] = "invalid_custom_azimuth"
             else:

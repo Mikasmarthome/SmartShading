@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Vybrané okno: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Základné údaje a tienenie",
+          "edit_window_shading": "Správanie tienenia",
           "edit_window_solar": "Slnečný sektor a zóny tienenia",
           "edit_window_contact": "Kontakt okna a nočné vetranie"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Základné údaje a tienenie",
         "data": {
           "window_name": "Názov okna",
           "floor_level": "Podlažie (-1 = suterén, 0 = prízemie, 1 = 1. poschodie, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Správanie tienenia",
         "data": {
           "absence_position": "Poloha pri neprítomnosti (prepíše predvolenú hodnotu zóny)",
           "night_position": "Nočná poloha (prepíše predvolenú hodnotu zóny)",
@@ -300,15 +300,15 @@
         "title": "Kontakt okna a nočné vetranie",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Blokovať nočný pohyb, kým je okno otvorené (možnosť A)",
+          "night_lift_on_window_open": "Presunúť do vetracej polohy, keď sa okno v noci otvorí (možnosť B)",
+          "window_open_night_position": "Vetracia poloha pri otvorenom okne v noci (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Možnosť A: ak je okno v čase nočného pohybu otvorené alebo je stav kontaktu nejasný, automatický nočný pohyb sa zablokuje. SmartShading zatvorí tienenie až vtedy, keď je okno spoľahlivo zatvorené. Vyžaduje okenný kontakt.",
+          "night_lift_on_window_open": "Možnosť B: ak sa okno v noci otvorí po dosiahnutí nočnej polohy, SmartShading presunie tienenie do vetracej polohy; po zatvorení okna sa vráti do nočnej polohy. Vyžaduje okenný kontakt (nie možnosť A).",
+          "window_open_night_position": "Cieľová poloha tienenia (konvencia HA: 0=zatvorené, 100=otvorené) pre možnosť B. Nechajte prázdne pre 100 % otvorené (úplne otvorené na vetranie). Nižšia hodnota umožní vetranie pri zachovaní určitého súkromia."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Zadajte čas, kedy sa má riadenie vrátiť.",
       "invalid_custom_azimuth": "Zadajte vlastný azimut medzi 0 a 359 stupňami, alebo vyberte smer kompasu.",
       "no_covers_selected": "Vyberte aspoň jednu entitu tienenia pre toto okno.",
-      "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz."
+      "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz.",
+      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: podporuje iba otvorenie a zatvorenie. SmartShading potrebuje tienenie s ovládaním polohy."
     },
     "abort": {
       "legacy_system_entry": "Toto je stará systémová položka SmartShading. Už nemá vlastné nastavenia a automaticky sa odstráni, len čo na nej nebude závisieť žiadna zóna. Ak chcete zmeniť ručné prepísanie alebo prítomnosť, otvorte možnosti samotnej zóny."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Možnosť B vyžaduje výber kontaktného senzora.",
       "night_clamp_window_invalid": "Najskoršie nočné spustenie nesmie byť neskôr než najneskôršie.",
       "morning_clamp_window_invalid": "Najskoršie ranné spustenie nesmie byť neskôr než najneskôršie.",
-      "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz."
+      "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz.",
+      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: podporuje iba otvorenie a zatvorenie. SmartShading potrebuje tienenie s ovládaním polohy."
     },
     "abort": {
       "single_instance_allowed": "SmartShading je už nakonfigurovaný.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Zakrytie priradené dvakrát s rovnakým nastavením",
       "description": "Zakrytie {cover} sa vyskytuje viackrát s rovnakým nastavením: {locations}. SmartShading ho ovláda iba z jedného z týchto priradení. Odstráňte duplicitu v možnostiach SmartShading, aby bolo každé zakrytie priradené iba raz."
+    },
+    "cover_no_position_command": {
+      "title": "Tienenie bez ovládania polohy",
+      "description": "Zóna {zone} má ovládať tieto tienenia, ale nepodporujú nastavenie polohy: {covers}. SmartShading im preto neposiela žiadne príkazy na polohu, ani pri ochrane pred dažďom, vetrom a búrkou. Ostatných tienení v zóne sa to netýka. Overte, či integrácia týchto tienení ponúka ovládanie polohy; inak ich odstráňte z ich okien v SmartShading a ovládajte ich iným spôsobom. Nič sa neodstraňuje automaticky. Toto oznámenie sa samo zatvorí, keď tienenia polohy podporujú, sú odstránené alebo sa vypne aktívne riadenie."
     },
     "system_retirement_zone_blocked": {
       "title": "Staré nastavenia Systému sa stále používajú",

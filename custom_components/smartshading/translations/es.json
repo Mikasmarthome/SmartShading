@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Ventana seleccionada: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Datos básicos y persiana",
+          "edit_window_shading": "Comportamiento de sombreado",
           "edit_window_solar": "Sector solar y zonas de obstrucción",
           "edit_window_contact": "Contacto de ventana y ventilación nocturna"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Datos básicos y persiana",
         "data": {
           "window_name": "Nombre de la ventana",
           "floor_level": "Planta (-1 = sótano, 0 = planta baja, 1 = 1.ª planta, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Comportamiento de sombreado",
         "data": {
           "absence_position": "Posición de ausencia (anula el valor por defecto de la zona)",
           "night_position": "Posición nocturna (anula el valor por defecto de la zona)",
@@ -300,15 +300,15 @@
         "title": "Contacto de ventana y ventilación nocturna",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Bloquear el movimiento nocturno mientras la ventana esté abierta (opción A)",
+          "night_lift_on_window_open": "Mover a la posición de ventilación cuando la ventana se abre de noche (opción B)",
+          "window_open_night_position": "Posición de ventilación con la ventana abierta de noche (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Opción A: si la ventana está abierta cuando corresponde el movimiento nocturno, o el estado del contacto no está claro, se bloquea el movimiento nocturno automático. SmartShading solo cierra la persiana cuando la ventana está cerrada con seguridad. Requiere un contacto de ventana.",
+          "night_lift_on_window_open": "Opción B: si la ventana se abre de noche después de alcanzar la posición nocturna, SmartShading mueve la persiana a la posición de ventilación; al cerrar la ventana, vuelve a la posición nocturna. Requiere un contacto de ventana (no la opción A).",
+          "window_open_night_position": "Posición objetivo de la persiana (convención de HA: 0=cerrada, 100=abierta) para la opción B. Déjalo vacío para 100 % abierta (totalmente abierta para ventilar). Define un valor más bajo para ventilar conservando algo de privacidad."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Introduce la hora a la que debe devolverse el control.",
       "invalid_custom_azimuth": "Introduce un acimut personalizado entre 0 y 359 grados, o elige una dirección de la brújula.",
       "no_covers_selected": "Selecciona al menos una entidad de persiana para esta ventana.",
-      "cover_already_assigned": "Al menos una cubierta seleccionada ya está asignada a otra ventana de SmartShading. Una cubierta solo puede asignarse una vez."
+      "cover_already_assigned": "Al menos una cubierta seleccionada ya está asignada a otra ventana de SmartShading. Una cubierta solo puede asignarse una vez.",
+      "cover_no_position_command": "Al menos una persiana seleccionada no se puede mover a una posición: solo admite abrir y cerrar. SmartShading necesita persianas con control de posición."
     },
     "abort": {
       "legacy_system_entry": "Esta es la antigua entrada del Sistema de SmartShading. Ya no tiene ajustes propios y se elimina automáticamente en cuanto ninguna zona depende de ella. Para cambiar la anulación manual o la presencia, abre las opciones de la propia zona."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "La opción B requiere seleccionar un sensor de contacto.",
       "night_clamp_window_invalid": "El activador nocturno más temprano no debe ser posterior al más tardío.",
       "morning_clamp_window_invalid": "El activador matutino más temprano no debe ser posterior al más tardío.",
-      "cover_already_assigned": "Al menos una cubierta seleccionada ya está asignada a otra ventana de SmartShading. Una cubierta solo puede asignarse una vez."
+      "cover_already_assigned": "Al menos una cubierta seleccionada ya está asignada a otra ventana de SmartShading. Una cubierta solo puede asignarse una vez.",
+      "cover_no_position_command": "Al menos una persiana seleccionada no se puede mover a una posición: solo admite abrir y cerrar. SmartShading necesita persianas con control de posición."
     },
     "abort": {
       "single_instance_allowed": "SmartShading ya está configurado.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Cubierta asignada dos veces con ajustes idénticos",
       "description": "La cubierta {cover} aparece más de una vez con ajustes idénticos: {locations}. SmartShading la controla solo desde una de estas asignaciones. Elimine el duplicado en las opciones de SmartShading para que cada cubierta se asigne una sola vez."
+    },
+    "cover_no_position_command": {
+      "title": "Persiana sin control de posición",
+      "description": "La zona {zone} debe mover estas persianas, pero no admiten que se les indique una posición: {covers}. Por eso SmartShading no les envía órdenes de posición, tampoco para la protección contra lluvia, viento y tormenta. Las demás persianas de la zona no se ven afectadas. Comprueba si la integración de estas persianas ofrece control de posición; si no, quítalas de sus ventanas en SmartShading y manéjalas de otra forma. No se elimina nada automáticamente. Este aviso se cierra solo cuando las persianas admiten posiciones, se quitan o se desactiva el control activo."
     },
     "system_retirement_zone_blocked": {
       "title": "Ajustes antiguos del Sistema aún en uso",

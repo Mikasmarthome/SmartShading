@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Gib die Uhrzeit ein, zu der die Steuerung zurückgegeben werden soll.",
       "invalid_custom_azimuth": "Gib einen benutzerdefinierten Azimut zwischen 0 und 359 Grad ein oder wähle eine Himmelsrichtung.",
       "no_covers_selected": "Wähle mindestens eine Cover-Entität für dieses Fenster aus.",
-      "cover_already_assigned": "Mindestens ein ausgewähltes Cover ist bereits einem anderen SmartShading-Fenster zugeordnet. Ein Cover kann nur einmal zugeordnet werden."
+      "cover_already_assigned": "Mindestens ein ausgewähltes Cover ist bereits einem anderen SmartShading-Fenster zugeordnet. Ein Cover kann nur einmal zugeordnet werden.",
+      "cover_no_position_command": "Mindestens ein ausgewähltes Cover kann nicht auf eine Position gefahren werden: Es unterstützt nur Öffnen und Schließen. SmartShading braucht Cover mit Positionssteuerung."
     },
     "abort": {
       "legacy_system_entry": "Dies ist der alte SmartShading-System-Eintrag. Er hat keine eigenen Einstellungen mehr und wird automatisch entfernt, sobald keine Zone mehr von ihm abhängt. Um die manuelle Übersteuerung oder die Präsenz zu ändern, öffne die Optionen der Zone selbst."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Für Option B muss ein Kontaktsensor ausgewählt sein.",
       "night_clamp_window_invalid": "Der früheste nächtliche Auslöser darf nicht später sein als der späteste.",
       "morning_clamp_window_invalid": "Der früheste morgendliche Auslöser darf nicht später sein als der späteste.",
-      "cover_already_assigned": "Mindestens ein ausgewähltes Cover ist bereits einem anderen SmartShading-Fenster zugeordnet. Ein Cover kann nur einmal zugeordnet werden."
+      "cover_already_assigned": "Mindestens ein ausgewähltes Cover ist bereits einem anderen SmartShading-Fenster zugeordnet. Ein Cover kann nur einmal zugeordnet werden.",
+      "cover_no_position_command": "Mindestens ein ausgewähltes Cover kann nicht auf eine Position gefahren werden: Es unterstützt nur Öffnen und Schließen. SmartShading braucht Cover mit Positionssteuerung."
     },
     "abort": {
       "single_instance_allowed": "SmartShading ist bereits eingerichtet.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Cover doppelt mit identischen Einstellungen zugeordnet",
       "description": "Das Cover {cover} kommt mehrfach mit identischen Einstellungen vor: {locations}. SmartShading steuert es nur aus einer dieser Zuordnungen. Die doppelte Zuordnung in den SmartShading-Optionen entfernen, damit jedes Cover nur einmal zugeordnet ist."
+    },
+    "cover_no_position_command": {
+      "title": "Cover ohne Positionssteuerung",
+      "description": "Die Zone {zone} soll diese Cover bewegen, sie lassen sich aber nicht auf eine Position stellen: {covers}. SmartShading sendet ihnen deshalb keine Positionsbefehle, auch nicht beim Schutz vor Regen, Wind und Sturm. Die anderen Cover der Zone sind nicht betroffen. Prüfe, ob die Integration dieser Cover eine Positionssteuerung bietet; andernfalls entferne sie aus ihren SmartShading-Fenstern und bediene sie auf anderem Weg. Es wird nichts automatisch entfernt. Dieser Hinweis schließt sich von selbst, sobald die Cover Positionen unterstützen, entfernt sind oder die aktive Steuerung ausgeschaltet wird."
     },
     "system_retirement_zone_blocked": {
       "title": "Alte System-Einstellungen noch in Benutzung",

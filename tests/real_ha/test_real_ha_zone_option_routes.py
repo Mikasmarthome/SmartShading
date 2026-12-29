@@ -558,3 +558,112 @@ async def test_the_unit_of_the_weather_entity_decides_on_heat_protection(
     h.hass.states.async_set("weather.test", "sunny", {
         "temperature": value, **({"temperature_unit": unit} if unit else {})})
     assert await _sun_at(h, 180.0, 60.0) == ([("cover.a1", SHADE_HA)] if shaded else [])
+
+
+# --- covers without a position command, as real Home Assistant cover entities ------------------------------
+
+async def _real_cover(hass, features: int):
+    """One real cover entity of the cover component; it records what reaches its motor."""
+    from homeassistant.components.cover import CoverEntity, CoverEntityFeature
+    from pytest_homeassistant_custom_component.common import setup_test_component_platform
+
+    class _Cover(CoverEntity):
+        _attr_name = "Real"
+        _attr_should_poll = False
+        _attr_supported_features = CoverEntityFeature(features)
+        _attr_is_closed = False
+
+        def __init__(self) -> None:
+            self.motor: list[Any] = []
+
+        async def async_set_cover_position(self, **kwargs: Any) -> None:
+            self.motor.append(kwargs["position"])
+
+        async def async_open_cover(self, **kwargs: Any) -> None:
+            self.motor.append("open")
+
+        async def async_close_cover(self, **kwargs: Any) -> None:
+            self.motor.append("close")
+
+    cover = _Cover()
+    setup_test_component_platform(hass, "cover", [cover])
+    assert await async_setup_component(hass, "cover", {"cover": {"platform": "test"}})
+    await hass.async_block_till_done()
+    return cover
+
+
+@pytest.mark.parametrize(("features", "moves"), [(11, False), (15, True)])
+async def test_only_a_command_the_cover_can_carry_out_is_reported_as_sent(hass, features, moves) -> None:
+    from custom_components.smartshading.models.cover_group import CoverHardwareType
+    from custom_components.smartshading.models.zone_execution_config import ZoneExecutionConfig
+
+    cover = await _real_cover(hass, features)
+    zone = ZoneConfig(id="zone_a", name="Zone A", execution=ZoneExecutionConfig(
+        learning_enabled=False, active_control_enabled=True))
+    window = WindowConfig(id="window_a", name="South", zone_id=zone.id, azimuth=180.0,
+                          floor_level=0, cover_group_id="cg_a")
+    group = CoverGroup(id="cg_a", window_id=window.id, cover_ids=[cover.entity_id],
+                       hardware_type=CoverHardwareType.AWNING)
+    hass.states.async_set("binary_sensor.rain", "on")
+    entry = MockConfigEntry(domain=DOMAIN, entry_id="a", minor_version=2, data={
+        **to_storage_dict(SmartShadingConfigEntryData(
+            name="Zone A", use_home_location=False, zones=[zone], windows=[window],
+            cover_groups=[group], rain_sensor_id="binary_sensor.rain")),
+        CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE})
+    entry.add_to_hass(hass)
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    diagnostics = entry.runtime_data.coordinator.data.execution_diagnostics["window_a"]
+    assert bool(cover.motor) is moves
+    assert diagnostics.is_safety and diagnostics.service_call_sent is moves
+
+
+# --- choosing covers without a position command ------------------------------------------------------------
+
+def _cover_state(hass, cover: str, state: str = "open", features: int = 11) -> None:
+    hass.states.async_set(cover, state, {"supported_features": features})
+
+
+async def test_a_new_window_does_not_accept_a_cover_without_a_position_command(hass) -> None:
+    entry = await _start_zone(hass, 2)
+    _cover_state(hass, "cover.test_b")
+    result = await _add_window(hass, await _open(hass, "windows", "add_window"), "B", ["cover.test_b"])
+    assert result["step_id"] == "add_window_cover_group"
+    assert result["errors"] == {"base": "cover_no_position_command"}
+    _cover_state(hass, "cover.test_c", features=15)
+    result = await _send(hass, result, {
+        "cover_entities": ["cover.test_c"], "cover_hardware_type": "roller_shutter"})
+    await _finish(hass, await _send(hass, result, {"add_another_window": False}))
+    assert [g["cover_ids"] for g in entry.data["cover_groups"]] == [["cover.test_a"], ["cover.test_c"]]
+
+
+@pytest.mark.parametrize("state", ["unavailable", "unknown"])
+async def test_a_cover_that_cannot_be_judged_is_accepted(hass, state) -> None:
+    await _start_zone(hass, 2)
+    _cover_state(hass, "cover.test_b", state)
+    result = await _add_window(hass, await _open(hass, "windows", "add_window"), "B", ["cover.test_b"])
+    assert result["step_id"] == "add_window_loop"
+
+
+async def test_a_stored_cover_without_a_position_command_is_kept(hass) -> None:
+    entry = await _start_zone(hass, 2)
+    _cover_state(hass, "cover.test_a")
+    _cover_state(hass, "cover.test_b")
+    await hass.config_entries.async_reload("a")
+    await hass.async_block_till_done()
+    assert set(entry.runtime_data.coordinator.windows) == {"window_a"}
+
+    async def page():
+        result = await _open(hass, "windows", "edit_window")
+        result = await _send(hass, result, {"window_id": "window_a"})
+        return await _send(hass, result, {"next_step_id": "edit_window_basics"})
+
+    def values(covers):
+        return {"window_name": "Renamed", "floor_level": 0, "compass_direction": "south",
+                "cover_entities": covers, "cover_hardware_type": "roller_shutter"}
+
+    result = await _send(hass, await page(), values(["cover.test_a", "cover.test_b"]))
+    assert result["errors"] == {"base": "cover_no_position_command"}
+    await _finish(hass, await _send(hass, result, values(["cover.test_a"])))
+    assert entry.data["windows"][0]["name"] == "Renamed"
+    assert entry.data["cover_groups"][0]["cover_ids"] == ["cover.test_a"]

@@ -222,14 +222,14 @@
         "title": "Edit window",
         "description": "Выбранное окно: {window_name}",
         "menu_options": {
-          "edit_window_basics": "Basics & cover",
-          "edit_window_shading": "Shading behaviour",
+          "edit_window_basics": "Основные данные и штора",
+          "edit_window_shading": "Поведение затенения",
           "edit_window_solar": "Солнечный сектор и зоны затенения",
           "edit_window_contact": "Контакт окна и ночная вентиляция"
         }
       },
       "edit_window_basics": {
-        "title": "Basics & cover",
+        "title": "Основные данные и штора",
         "data": {
           "window_name": "Имя окна",
           "floor_level": "Этаж (-1 = подвал, 0 = первый этаж, 1 = 2-й этаж, …)",
@@ -243,7 +243,7 @@
         }
       },
       "edit_window_shading": {
-        "title": "Shading behaviour",
+        "title": "Поведение затенения",
         "data": {
           "absence_position": "Положение при отсутствии (переопределяет значение зоны по умолчанию)",
           "night_position": "Ночное положение (переопределяет значение зоны по умолчанию)",
@@ -300,15 +300,15 @@
         "title": "Контакт окна и ночная вентиляция",
         "data": {
           "contact_sensor_entity_ids": "Window contact sensor (optional)",
-          "night_block_on_window_open": "Block night move while window is open (Option A)",
-          "night_lift_on_window_open": "Lift to ventilation position when window opens at night (Option B)",
-          "window_open_night_position": "Ventilation position when window is open at night (%)"
+          "night_block_on_window_open": "Блокировать ночное движение, пока окно открыто (вариант A)",
+          "night_lift_on_window_open": "Перемещать в положение проветривания, когда окно открывают ночью (вариант B)",
+          "window_open_night_position": "Положение проветривания при открытом ночью окне (%)"
         },
         "data_description": {
           "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
-          "night_block_on_window_open": "Option A: if the window is open when the night drive is due, or the contact state is unclear, the automatic night drive is blocked. SmartShading closes the cover only once the window is safely closed. Requires a window contact.",
-          "night_lift_on_window_open": "Option B: if the window is opened at night after the night position has been reached, SmartShading moves to the ventilation position; when the window is closed it returns to the night position. Requires a window contact (not Option A).",
-          "window_open_night_position": "Target cover position (HA convention: 0=closed, 100=open) for Option B. Leave empty to use 100% open (fully open for ventilation). Set a lower value to allow ventilation while maintaining some privacy."
+          "night_block_on_window_open": "Вариант A: если к моменту ночного движения окно открыто или состояние контакта неясно, автоматическое ночное движение блокируется. SmartShading закрывает штору только тогда, когда окно надёжно закрыто. Требуется контакт окна.",
+          "night_lift_on_window_open": "Вариант B: если окно открывают ночью после достижения ночного положения, SmartShading перемещает штору в положение проветривания; при закрытии окна она возвращается в ночное положение. Требуется контакт окна (не вариант A).",
+          "window_open_night_position": "Целевое положение шторы (соглашение HA: 0=закрыто, 100=открыто) для варианта B. Оставьте пустым для 100 % (полностью открыто для проветривания). Задайте меньшее значение, чтобы проветривать, сохраняя некоторую приватность."
         }
       },
       "remove_window": {
@@ -445,7 +445,8 @@
       "override_fixed_until_required": "Введите время, в которое управление должно вернуться.",
       "invalid_custom_azimuth": "Введите пользовательский азимут от 0 до 359 градусов или выберите направление компаса.",
       "no_covers_selected": "Выберите хотя бы один объект шторы для этого окна.",
-      "cover_already_assigned": "По крайней мере одно выбранное покрытие уже назначено другому окну SmartShading. Покрытие можно назначить только один раз."
+      "cover_already_assigned": "По крайней мере одно выбранное покрытие уже назначено другому окну SmartShading. Покрытие можно назначить только один раз.",
+      "cover_no_position_command": "Как минимум одну выбранную штору нельзя переместить в заданное положение: она поддерживает только открытие и закрытие. SmartShading нужны шторы с управлением положением."
     },
     "abort": {
       "legacy_system_entry": "Это старая запись Системы SmartShading. У неё больше нет собственных настроек, и она будет удалена автоматически, как только ни одна зона не будет от неё зависеть. Чтобы изменить ручное переопределение или присутствие, откройте параметры самой зоны."
@@ -640,7 +641,8 @@
       "contact_sensor_required_for_lift": "Для варианта B требуется выбрать контактный датчик.",
       "night_clamp_window_invalid": "Самый ранний ночной триггер не должен быть позже самого позднего.",
       "morning_clamp_window_invalid": "Самый ранний утренний триггер не должен быть позже самого позднего.",
-      "cover_already_assigned": "По крайней мере одно выбранное покрытие уже назначено другому окну SmartShading. Покрытие можно назначить только один раз."
+      "cover_already_assigned": "По крайней мере одно выбранное покрытие уже назначено другому окну SmartShading. Покрытие можно назначить только один раз.",
+      "cover_no_position_command": "Как минимум одну выбранную штору нельзя переместить в заданное положение: она поддерживает только открытие и закрытие. SmartShading нужны шторы с управлением положением."
     },
     "abort": {
       "single_instance_allowed": "SmartShading уже настроен.",
@@ -926,6 +928,10 @@
     "duplicate_cover_identical": {
       "title": "Покрытие назначено дважды с одинаковыми настройками",
       "description": "Покрытие {cover} встречается несколько раз с одинаковыми настройками: {locations}. SmartShading управляет им только из одного из этих назначений. Удалите дубликат в параметрах SmartShading, чтобы каждое покрытие было назначено только один раз."
+    },
+    "cover_no_position_command": {
+      "title": "Штора без управления положением",
+      "description": "Зона {zone} должна управлять этими шторами, но они не поддерживают установку положения: {covers}. Поэтому SmartShading не отправляет им команды положения, в том числе для защиты от дождя, ветра и шторма. Остальных штор зоны это не касается. Проверьте, предлагает ли интеграция этих штор управление положением; если нет, удалите их из окон SmartShading и управляйте ими другим способом. Автоматически ничего не удаляется. Это уведомление закроется само, когда шторы начнут поддерживать положения, будут удалены или активное управление будет выключено."
     },
     "system_retirement_zone_blocked": {
       "title": "Старые настройки Системы всё ещё используются",

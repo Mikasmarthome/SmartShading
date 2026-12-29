@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty-six fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty-seven fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -133,6 +133,12 @@ features, settings or entities, and safety thresholds are unchanged.
   and for every cover of the window. A cover that is still closing turns round, and this is
   not taken for a manual override. This applies only when presence is clearly "home", not
   when it is unknown. Protection, the night and manual overrides are unchanged.
+- **A cancelled evaluation no longer blocks the commands of all zones.** If an evaluation
+  was cancelled at the very moment its turn to send came, for example because the
+  settings of a zone were saved, the turn was never given back. No cover of any zone
+  then received normal commands until Home Assistant was restarted, in some cases no
+  protective commands either. The turn is now passed on to the next zone. This was very
+  unlikely and was found in a code review, not through a report.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer
@@ -154,6 +160,9 @@ features, settings or entities, and safety thresholds are unchanged.
   a manual override. Automatic commands for that window then pause until the override
   ends; safety protection keeps priority. To end it at once, call
   `smartshading.clear_manual_override` for the window's "Override active" entity.
+- If you move a cover by hand right after it has turned round because somebody came
+  home, SmartShading may recognize this only after its travel time plus about 1 minute.
+  Until then an automatic command can still move the cover.
 - The earliest and latest trigger times of the advanced schedule limit the configured
   time or sun event only. A night or morning that starts by sun elevation can begin
   outside of them.

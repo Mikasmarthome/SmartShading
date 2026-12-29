@@ -11,6 +11,8 @@ import asyncio
 import functools
 import json
 
+import pytest
+
 from custom_components.smartshading.cover_control.dispatch_completion import (
     AnyOfSignals,
 )
@@ -500,3 +502,42 @@ class TestExecutorSharedPacing:
         assert signal.fired is None
         safety.set()
         assert signal.fired == "safety"
+
+
+# ---------------------------------------------------------------------------
+# A task cancelled around the moment its package is granted
+# ---------------------------------------------------------------------------
+
+class TestPackageCancelledAroundTheGrant:
+    @pytest.mark.parametrize("abort_too", [False, True])
+    @pytest.mark.parametrize("abortable", [False, True])
+    @pytest.mark.parametrize("turns", range(7))
+    @async_test
+    async def test_the_package_is_handed_on(self, turns, abortable, abort_too):
+        serial, abort = GlobalSerialDispatch(), asyncio.Event()
+        gate = serial.packages
+
+        async def cancelled():
+            async with serial.package("b", _Owner(), abort=abort if abortable else None):
+                await asyncio.sleep(0)
+
+        async def next_zone(key):
+            async with serial.package(key, _Owner(), abort=asyncio.Event()) as pkg:
+                return pkg.outcome
+
+        held, _, _ = await gate.acquire("a", _Owner())
+        first = asyncio.ensure_future(cancelled())
+        await _turns()
+        waiting = asyncio.ensure_future(next_zone("c"))
+        await _turns()
+        gate.release(held)
+        await _turns(turns)
+        if abort_too:
+            abort.set()
+        first.cancel()
+        await asyncio.wait({first}, timeout=2)
+        assert await asyncio.wait_for(waiting, timeout=2) == PACKAGE_GRANTED
+        assert await asyncio.wait_for(next_zone("b"), timeout=2) == PACKAGE_GRANTED
+        await _turns()
+        assert gate.is_free
+        assert [t for t in asyncio.all_tasks() if t is not asyncio.current_task()] == []

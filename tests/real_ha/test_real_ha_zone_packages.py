@@ -806,3 +806,75 @@ async def test_the_first_protection_goes_ahead_of_the_repeats_of_its_own_zone(
     assert [b[0] - a[0] for a, b in zip(calls, calls[1:])] == [2.0] * (len(expected) - 1)
     assert calls[0][0] == max(start + 2.0, resumed), "sent as soon as the interval allows"
     assert reported == windows, "every window still reports all of its covers, in their order"
+
+
+# --- an evaluation cancelled at the moment it is granted the package or the admission ---
+
+@pytest.mark.parametrize("turns", range(7))
+@pytest.mark.parametrize("held", ["package", "admission"])
+async def test_a_cancelled_evaluation_does_not_block_any_zone(zones, held, turns):
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1"]}, 50, None),
+        ("eb", {"wb": ["cover.b1", "cover.b2"]}, 50, "binary_sensor.rain_b"),
+        ("ec", {"wc": ["cover.c1"]}, 50, None),
+    ])
+    h.sun_up()
+    gate, admission = h.serial.packages, h.serial.admission
+    if held == "package":
+        ticket, _, _ = await gate.acquire("other", object())
+    else:
+        await admission.acquire()
+    (evaluation,) = h.refresh("ea")
+    await h.settle()
+    assert not evaluation.done() and h.clock.calls() == []
+    if held == "package":
+        gate.release(ticket)
+    else:
+        admission.release()
+    await h.settle(turns)
+    evaluation.cancel()
+    await asyncio.wait({evaluation}, timeout=2)
+    await h.settle()
+    assert admission.is_free and not gate.holds("ea", h.coord("ea"))
+
+    rain = h.clock.t                        # the other zones may be on their normal way already
+    h.rain("binary_sensor.rain_b")
+    await h.drive(horizon=rain + 10, cap=300)
+    protection = [c for c in h.clock.calls_of("cover.b") if c[2] == 0]
+    assert [c[1] for c in protection][:2] == ["cover.b1", "cover.b2"]
+    assert protection[0][0] <= rain + 2.0 and protection[1][0] == protection[0][0] + 2.0
+    await h.drive(h.refresh("ea", "ec"), cap=300)
+    await h.drive()
+    assert {c[1] for c in h.clock.calls() if c[2] == 50} >= {"cover.a1", "cover.c1"}
+    assert min(_gaps(h)) >= 2.0
+    assert admission.is_free and gate.is_free
+
+
+@pytest.mark.parametrize("repeats", [False, True])
+@pytest.mark.parametrize("steps", range(4))
+async def test_a_cancelled_protection_does_not_block_any_zone(zones, repeats, steps):
+    # Cancelled while it is queued, while it holds the admission for the interval, and
+    # (a repeat) while it lets the first protective commands of the other zone go ahead.
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1", "cover.a2"]}, 50, RAIN_A),
+        ("eb", {"wb": ["cover.b1", "cover.b2"]}, 50, "binary_sensor.rain_b"),
+    ])
+    if repeats:
+        h.rain(RAIN_A)
+        await h.drive(h.refresh("ea"))
+    done = len(h.clock.calls())
+    h.rain("binary_sensor.rain_b")
+    if not repeats:
+        h.hass.states.async_set(RAIN_A, "on")
+    (evaluation,) = h.refresh("ea")
+    await h.settle()
+    for _ in range(steps):                  # two seconds each
+        h.clock.advance()
+        await h.settle()
+    evaluation.cancel()
+    await asyncio.wait({evaluation}, timeout=2)
+    await h.drive(horizon=h.clock.t + 20, cap=300)
+    await h.drive(h.refresh("ea", "eb"), cap=300)
+    assert {c[1] for c in h.clock.calls()[done:]} == {"cover.a1", "cover.a2", "cover.b1", "cover.b2"}
+    assert min(_gaps(h)) >= 2.0
+    assert h.serial.admission.is_free and not h.serial.admission.safety_waiting

@@ -510,6 +510,9 @@ class _Admission:
         try:
             await asyncio.wait({acquire, watch}, return_when=asyncio.FIRST_COMPLETED)
         except BaseException:
+            if acquire.done() and not acquire.cancelled() and acquire.exception() is None:
+                # Admitted, but cancelled before this context took it over: pass it on.
+                self._admission.release()
             acquire.cancel()
             watch.cancel()
             raise
@@ -853,6 +856,11 @@ class _PackageContext:
         try:
             await asyncio.wait({acquire, watch}, return_when=asyncio.FIRST_COMPLETED)
         except BaseException:
+            if acquire.done() and not acquire.cancelled() and acquire.exception() is None:
+                # Granted, but cancelled before this context took it over: pass it on.
+                ticket, _, _ = acquire.result()
+                if ticket is not None:
+                    gate.release(ticket, reason="cancelled_after_grant")
             acquire.cancel()
             watch.cancel()
             raise

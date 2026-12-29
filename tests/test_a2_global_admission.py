@@ -645,3 +645,75 @@ def _build_plan(entities):
         for i, ent in enumerate(entities)
     ]
     return build_dispatch_plan(plan_id="p1", trigger="t", items=items, created_at="t0")
+
+
+# ---------------------------------------------------------------------------
+# A task cancelled around the moment it is granted leaves nothing held
+# ---------------------------------------------------------------------------
+
+
+class TestCancelledAroundTheGrant:
+    """The grant reaches an abortable waiter a few loop turns after the release.
+    A cancellation in any of these turns must pass the admission on."""
+
+    @pytest.mark.parametrize("abort_too", [False, True])
+    @pytest.mark.parametrize("abortable", [False, True])
+    @pytest.mark.parametrize("safety", [False, True])
+    @pytest.mark.parametrize("turns", range(7))
+    def test_the_next_request_is_admitted(self, turns, safety, abortable, abort_too):
+        order: list[str] = []
+
+        async def main():
+            serial = GlobalSerialDispatch()
+            adm, abort = serial.admission, asyncio.Event()
+
+            async def cancelled():
+                async with serial.admit(safety=safety, abort=abort if abortable else None):
+                    await asyncio.sleep(0)
+
+            await adm.acquire()
+            first = asyncio.ensure_future(cancelled())
+            await _settle()
+            waiting = asyncio.ensure_future(_request(adm, order, "waiting", safety=False))
+            await _settle()
+            adm.release()
+            await _settle(turns)
+            if abort_too:
+                abort.set()
+            first.cancel()
+            await asyncio.wait({first}, timeout=2)
+            await asyncio.wait_for(waiting, timeout=2)
+            for name, is_safety in (("normal", False), ("safety", True)):
+                await asyncio.wait_for(_request(adm, order, name, safety=is_safety), timeout=2)
+            await _settle()
+            assert adm.is_free and not adm.safety_waiting
+            assert [t for t in asyncio.all_tasks() if t is not asyncio.current_task()] == []
+
+        run(main())
+        assert order == ["waiting", "normal", "safety"]
+
+    @pytest.mark.parametrize("abort_turns", range(4))
+    @pytest.mark.parametrize("cancel_turns", range(4))
+    def test_an_abort_followed_by_a_cancellation_leaves_nothing_held(
+            self, abort_turns, cancel_turns):
+        async def main():
+            serial = GlobalSerialDispatch()
+            adm, abort = serial.admission, asyncio.Event()
+
+            async def cancelled():
+                async with serial.admit(safety=False, abort=abort):
+                    await asyncio.sleep(0)
+
+            await adm.acquire()
+            task = asyncio.ensure_future(cancelled())
+            await _settle()
+            abort.set()
+            await _settle(abort_turns)
+            adm.release()
+            await _settle(cancel_turns)
+            task.cancel()
+            await asyncio.wait({task}, timeout=2)
+            await _settle()
+            assert adm.is_free
+
+        run(main())

@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Utilizează valoarea implicită a sistemului"
         },
         "data_description": {
-          "absence_position": "Poziția umbrarului cât timp zona este neocupată, cu excepția cazului în care se aplică o decizie de protecție mai puternică (0 = complet închis, 100 = complet deschis). Se aplică tuturor ferestrelor din această zonă.",
+          "absence_position": "Poziția umbrarului cât timp zona este neocupată, cu excepția cazului în care se aplică o decizie de protecție mai puternică (0 = complet închis, 100 = complet deschis). Se aplică tuturor ferestrelor din această zonă. Dacă goliți câmpul, se aplică valoarea implicită de 10%.",
           "presence_policy": "Controlează modul în care mai multe entități de prezență sunt combinate într-un singur semnal. Cineva acasă (implicit): prezent imediat ce o persoană selectată este acasă. Toți acasă: prezent doar când toate persoanele selectate sunt acasă. Inversat: inversează semnificația „cineva acasă” — prezent doar după ce se confirmă că cineva este plecat.",
           "absence_delay_use_system_default": "Afișat doar cât timp această zonă mai are setări neconvertite dintr-o versiune mai veche. Când este activată, zona preia în continuare întârzierea absenței din vechea intrare de sistem. Dezactivați pentru a configura valoarea proprie a zonei pe ecranul următor. Nu trebuie creat sau modificat nimic în vechea intrare de sistem."
         }

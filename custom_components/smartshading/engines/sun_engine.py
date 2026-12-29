@@ -67,10 +67,15 @@ class SunEngine:
         tolerance_end: float,
         floor_level: int,
         overhang_depth_m: float,
+        in_manual_sector: bool = False,
     ) -> SunGeometry:
+        """``in_manual_sector``: the sun is inside the window's manual sun sector.
+        It then counts as in the window beyond the automatic tolerance as well.
+        The radiation factor keeps following the real angle, so it is 0 once the
+        sun is behind the plane of the window."""
         azimuth_delta = normalize_angle_diff(sun_position.azimuth - window_azimuth)
         is_above_horizon = sun_position.elevation > 0.0
-        in_tolerance = -tolerance_start <= azimuth_delta <= tolerance_end
+        in_tolerance = in_manual_sector or -tolerance_start <= azimuth_delta <= tolerance_end
 
         # Floor elevation threshold: sun must be at or above the per-floor minimum
         # elevation to reach the glazing.  elevation_clipped=True means the sun is

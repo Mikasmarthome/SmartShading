@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Systeemstandaard gebruiken"
         },
         "data_description": {
-          "absence_position": "Positie van de zonwering terwijl de zone onbezet is, tenzij een sterkere beschermingsbeslissing geldt (0 = volledig dicht, 100 = volledig open). Geldt voor alle vensters in deze zone.",
+          "absence_position": "Positie van de zonwering terwijl de zone onbezet is, tenzij een sterkere beschermingsbeslissing geldt (0 = volledig dicht, 100 = volledig open). Geldt voor alle vensters in deze zone. Als u het veld leegmaakt, geldt de standaardwaarde van 10%.",
           "presence_policy": "Bepaalt hoe meerdere aanwezigheidsentiteiten tot één signaal worden gecombineerd. Iemand thuis (standaard): aanwezig zodra een geselecteerde persoon thuis is. Iedereen thuis: alleen aanwezig als alle geselecteerde personen thuis zijn. Omgekeerd: keert de betekenis van \"iemand thuis\" om — pas aanwezig zodra iemand bevestigd afwezig is.",
           "absence_delay_use_system_default": "Alleen zichtbaar zolang deze zone nog niet-omgezette instellingen uit een oudere versie heeft. Indien ingeschakeld, neemt de zone de afwezigheidsvertraging nog steeds over uit de oude systeeminvoer. Schakel dit uit om op het volgende scherm een eigen waarde voor deze zone in te stellen. In de oude systeeminvoer hoeft niets te worden aangemaakt of gewijzigd."
         }

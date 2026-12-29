@@ -396,10 +396,9 @@ async def test_presence_not_confirmed_away_does_not_delay_the_opening(morning, o
     assert await h.cycle(_at(6, 36), -13.2) == []
 
 
-@pytest.mark.parametrize("one,two", [("not_home", "not_home"), ("not_home", "unknown")])
-async def test_confirmed_absence_still_wins_over_the_morning(morning, one, two):
+async def test_confirmed_absence_still_wins_over_the_morning(morning):
     h = await _boot(morning)
-    h.persons(one, two)
+    h.persons("not_home", "not_home")
     await h.idle()
     # Away since the evening: the activation delay is long over by the morning.
     mark = len(h.clock.calls())
@@ -412,6 +411,17 @@ async def test_confirmed_absence_still_wins_over_the_morning(morning, one, two):
     for when in (_at(6, 45), _at(7, 30)):
         assert await h.cycle(when, -10.0) == [], when
     assert 100 not in {t for _, t in h.commands(mark)}
+
+
+async def test_a_tracker_that_is_down_all_night_does_not_make_an_absence(morning):
+    """One person away, the other one unknown for longer than the delay: not confirmed away."""
+    h = await _boot(morning)
+    h.persons("not_home", "unknown")
+    await h.idle()
+    await h.cycle(_at(22, 5, add=0), -45.0)
+    await h.cycle(_at(22, 30, add=0), -48.0)
+    _once_each(await h.cycle(_at(6, 35), -13.3), h.covers(), 100)
+    assert await h.cycle(_at(7, 30), -10.0) == []
 
 
 async def test_presence_recovery_after_the_opening_causes_no_further_commands(morning):
@@ -440,6 +450,8 @@ async def test_absence_confirmed_after_the_opening_applies_once_after_its_delay(
     h.move_to(_at(6, 40))
     h.persons("not_home", "not_home")
     await h.idle()
+    # Home Assistant evaluates the second person's change up to 10 s later (debounced).
+    assert await h.cycle(_at(6, 40, 15), -12.5) == []
     assert await h.cycle(_at(6, 54), -11.0) == []
     assert h.commands(mark) == [], "the activation delay is respected"
     _once_each(await h.cycle(_at(6, 56), -10.5), h.covers(), ABSENCE_POSITION)

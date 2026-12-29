@@ -40,6 +40,9 @@ current position — reliable feedback, or an assumed position only when
 trustworthy; None when genuinely unknown, the conservative fallback) is a
 genuinely protective move and is NOT excluded — suppressing it too would
 deny a legitimate protective improvement precisely when it is most needed.
+The same direction check applies to an absence that is only kept from before the
+trackers dropped out (wdi.absence_kept_without_reading): it keeps the cover from
+opening, but a move that would open it to the absence position is held.
 The daytime fallback OPEN keeps holding whenever presence is uncertain (see
 the presence-uncertain branch below).
 
@@ -237,8 +240,9 @@ class TierOrchestrator:
             # reported yet: a glare result would rest on the weather estimate
             # alone and is dropped until the first value (or the time limit).
             glare_held = glare_result is not None and wdi.glare_awaiting_solar_sensor
+            absence_result = self._absence.evaluate(wdi)
             tier4_results: list[WindowDecision | None] = [
-                self._absence.evaluate(wdi),
+                absence_result,
                 self._heat.evaluate(wdi),
                 None if glare_held else glare_result,
             ]
@@ -261,12 +265,25 @@ class TierOrchestrator:
                     or winner.target_position < wdi.current_position_internal
                 )
             )
-            if winner is not None and not morning_waits:
+            # An absence that is only kept while the trackers are down stops the
+            # cover from opening further, but does not open it either (e.g. from
+            # the night position in the morning).  Unknown position: as above.
+            absence_would_open = (
+                wdi.absence_kept_without_reading
+                and winner is not None
+                and winner is absence_result
+                and (
+                    wdi.current_position_internal is None
+                    or winner.target_position < wdi.current_position_internal
+                )
+            )
+            if winner is not None and not morning_waits and not absence_would_open:
                 candidate = winner
             elif wdi.presence_uncertain and not morning_waits:
                 # --- Presence-uncertain hold (instead of the daytime fallback open) --
-                # No safety / night / absence / heat / glare / solar candidate fired,
-                # so the only remaining action would be the daytime fallback that opens
+                # No safety / night / absence / heat / glare / solar candidate fired
+                # (or only a kept absence that would open the cover, see above), so
+                # the only remaining action would be the daytime fallback that opens
                 # the cover fully.  If presence is configured but cannot currently be
                 # determined (every presence entity unknown/unavailable, e.g. right
                 # after a restart), do NOT actively open: absence might in fact be

@@ -286,10 +286,17 @@ class TestNonDefaultPoliciesEndToEnd:
         _set_person_states(coord, "home", "unknown")
         assert coord._read_presence() is False
 
-    def test_inverted_any_home_present_when_someone_away(self):
+    def test_inverted_any_home_present_when_everyone_is_away(self):
         coord = _make_coord(presence_policy=PresencePolicy.INVERTED_ANY_HOME)
+        _set_person_states(coord, "not_home", "not_home")
+        assert coord._read_presence() is True
+        assert coord._cycle_presence_reading is PresenceReading.PRESENT
+
+    def test_one_away_one_unknown_is_not_an_empty_house(self):
+        coord = _make_coord(presence_policy=PresencePolicy.ANY_HOME)
         _set_person_states(coord, "not_home", "unknown")
         assert coord._read_presence() is True
+        assert coord._cycle_presence_reading is PresenceReading.INDETERMINATE
 
 
 # ---------------------------------------------------------------------------
@@ -430,15 +437,15 @@ class TestEmptyEntityListEveryPolicyAtCoordinatorLevel:
 # ---------------------------------------------------------------------------
 
 class TestPresenceUncertainDivergenceFromPolicy:
-    def test_inverted_any_home_present_while_uncertain_true(self):
+    def test_all_home_absent_while_uncertain_true(self):
         """Scenario 1 from coordinator.py _presence_uncertain()'s docstring:
-        INVERTED_ANY_HOME resolves [not_home, unknown] to a definitive
-        PRESENT, while presence_uncertain() independently still reports
-        True — both are correct answers to their own, different questions."""
-        coord = _make_coord(presence_policy=PresencePolicy.INVERTED_ANY_HOME)
+        ALL_HOME resolves [not_home, unknown] to a definitive ABSENT, while
+        presence_uncertain() independently still reports True — both are
+        correct answers to their own, different questions."""
+        coord = _make_coord(presence_policy=PresencePolicy.ALL_HOME)
         _set_person_states(coord, "not_home", "unknown")
-        assert coord._read_presence() is True
-        assert coord._cycle_presence_reading is PresenceReading.PRESENT
+        assert coord._read_presence() is False
+        assert coord._cycle_presence_reading is PresenceReading.ABSENT
         assert coord._presence_uncertain() is True
 
     def test_all_home_indeterminate_while_uncertain_false(self):

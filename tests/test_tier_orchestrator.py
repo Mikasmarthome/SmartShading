@@ -123,6 +123,7 @@ def _wdi(
     comfort_config: ComfortConfig | None = None,
     presence_uncertain: bool = False,
     absence_resume_pending: bool = False,
+    absence_kept_without_reading: bool = False,
     current_shading_state: ShadingState = ShadingState.OPEN,
     current_position_internal: int | None = None,
 ):
@@ -156,6 +157,7 @@ def _wdi(
         comfort_config=comfort_config,
         presence_uncertain=presence_uncertain,
         absence_resume_pending=absence_resume_pending,
+        absence_kept_without_reading=absence_kept_without_reading,
         current_position_internal=current_position_internal,
     )
 
@@ -1128,6 +1130,39 @@ class TestTierOrchestratorMorningVsProtectionArbitration:
         result = orchestrator.evaluate_window(wdi)
         assert result is not None
         assert result.shading_state is not ShadingState.OPEN
+
+
+class TestTierOrchestratorAbsenceKeptWithoutReading:
+    """A confirmed absence that is only kept while the trackers are down keeps the
+    cover from opening, but does not open it itself.  Absence is internal 70 here."""
+
+    @staticmethod
+    def _decide(orchestrator, window, zone, current, kept=True, **kwargs):
+        kwargs.setdefault("comfort_config", _NO_COMFORT)
+        return orchestrator.evaluate_window(_wdi(
+            window, zone, lifecycle_state=LifecycleState.DAY, absence_active=True,
+            presence_uncertain=True, absence_resume_pending=True,
+            absence_kept_without_reading=kept, current_position_internal=current, **kwargs))
+
+    @pytest.mark.parametrize("current", [100, 71, None])
+    def test_an_opening_move_is_held(self, orchestrator, window, zone, current) -> None:
+        result = self._decide(orchestrator, window, zone, current)
+        assert (result.decided_by, result.target_position) == ("PresenceUncertain:hold", None)
+
+    @pytest.mark.parametrize("current", [70, 40, 0])
+    def test_the_position_is_kept_or_closed_to(self, orchestrator, window, zone, current) -> None:
+        result = self._decide(orchestrator, window, zone, current)
+        assert (result.decided_by, result.target_position) == ("AbsenceEvaluator", 70)
+
+    def test_an_absence_read_as_away_moves_as_usual(self, orchestrator, window, zone) -> None:
+        """"Everyone home" with one person away: a definite reading although a tracker is down."""
+        result = self._decide(orchestrator, window, zone, 100, kept=False)
+        assert (result.decided_by, result.target_position) == ("AbsenceEvaluator", 70)
+
+    def test_a_stronger_protection_still_wins(self, orchestrator, window, zone) -> None:
+        result = self._decide(orchestrator, window, zone, 100, outdoor_temp_c=30.0,
+                              comfort_config=_HEAT_ONLY, is_in_solar_sector=True)
+        assert result.decided_by == "HeatEvaluator"
 
 
 class TestTierOrchestratorMorningPresenceUncertain:

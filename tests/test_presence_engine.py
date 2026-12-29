@@ -57,6 +57,8 @@ from __future__ import annotations
 
 import itertools
 
+import pytest
+
 from custom_components.smartshading.config_entry_data import (
     SmartShadingConfigEntryData,
     from_storage_dict,
@@ -74,44 +76,39 @@ from custom_components.smartshading.engines.presence_engine import (
 from custom_components.smartshading.models.presence import PresencePolicy, PresenceReading
 
 
-def _legacy_read_presence(raw_states: list[str | None]) -> bool:
-    """Faithful reimplementation of the exact pre-T5
-    Coordinator._read_presence() algorithm, used only as an independent
-    oracle for PP-01 — NOT the code under test, so this isn't a tautology
-    against evaluate_presence_policy() itself."""
-    if not raw_states:
-        return True
-    any_usable_reading = False
-    for raw in raw_states:
-        if raw is None or raw in ("unknown", "unavailable"):
-            continue
-        any_usable_reading = True
-        if raw == "home":
-            return True
-    if not any_usable_reading:
-        return True
-    return False
+def _possible_verdicts(raw_states: list[str | None], policy: PresencePolicy) -> set[PresenceReading]:
+    """Independent oracle: the verdicts for every state the unreadable entities could
+    really have (home or away)."""
+    choices = [["home", "not_home"] if s in (None, "unknown", "unavailable") else [s] for s in raw_states]
+    verdicts = set()
+    for real in itertools.product(*choices):
+        homes = [s == "home" for s in real]
+        present = {
+            PresencePolicy.ANY_HOME: any(homes),
+            PresencePolicy.ALL_HOME: all(homes),
+            PresencePolicy.INVERTED_ANY_HOME: not any(homes),
+        }[policy]
+        verdicts.add(PresenceReading.PRESENT if present else PresenceReading.ABSENT)
+    return verdicts
 
 
 # ---------------------------------------------------------------------------
-# PP-01 — legacy default reproduces pre-T5 behavior exactly.
+# PP-01 — unknown is not away: a verdict is definitive exactly when no real
+# state of the unreadable entities could change it.
 # ---------------------------------------------------------------------------
 
-class TestLegacyDefaultReproducesPreT5:
-    def test_matches_legacy_oracle_across_many_combinations(self):
+class TestUnknownIsNotAway:
+    @pytest.mark.parametrize("policy", list(PresencePolicy))
+    @pytest.mark.parametrize("count", [1, 2, 3])
+    def test_a_verdict_is_definitive_only_when_the_unknown_cannot_change_it(self, policy, count):
         states = [None, "home", "not_home", "unknown", "unavailable", "extended_away"]
-        for combo in itertools.product(states, repeat=2):
-            raw_states = list(combo)
-            reading = evaluate_presence_policy(raw_states, PresencePolicy.ANY_HOME)
-            # Policy-independent safe-default mapping applied by the caller
-            # (Coordinator._read_presence()): INDETERMINATE -> True.
-            new_result = reading is not PresenceReading.ABSENT
-            legacy_result = _legacy_read_presence(raw_states)
-            assert new_result == legacy_result, f"mismatch for {raw_states}: new={new_result} legacy={legacy_result}"
+        for combo in itertools.product(states, repeat=count):
+            possible = _possible_verdicts(list(combo), policy)
+            expected = possible.pop() if len(possible) == 1 else PresenceReading.INDETERMINATE
+            assert evaluate_presence_policy(list(combo), policy) is expected, combo
 
-    def test_empty_list_matches_legacy_default_present(self):
+    def test_empty_list_is_indeterminate(self):
         assert evaluate_presence_policy([], PresencePolicy.ANY_HOME) is PresenceReading.INDETERMINATE
-        assert _legacy_read_presence([]) is True
 
 
 # ---------------------------------------------------------------------------
@@ -165,12 +162,11 @@ class TestIndeterminateStates:
             ["unknown", "unavailable", None], PresencePolicy.ANY_HOME
         ) is PresenceReading.INDETERMINATE
 
-    def test_indeterminate_entity_is_ignored_not_blocking_when_others_determinate(self):
-        """A mix of one determinate + one indeterminate entity still yields
-        a definitive verdict — indeterminate entities are excluded from the
-        quantifier, not treated as blocking it (see module docstring "proof")."""
+    def test_indeterminate_entity_blocks_away_but_not_home(self):
+        """One confirmed "home" is enough for present; one confirmed "away" is not
+        enough for absent while another person cannot be read."""
         assert evaluate_presence_policy(["home", "unknown"], PresencePolicy.ANY_HOME) is PresenceReading.PRESENT
-        assert evaluate_presence_policy(["not_home", "unknown"], PresencePolicy.ANY_HOME) is PresenceReading.ABSENT
+        assert evaluate_presence_policy(["not_home", "unknown"], PresencePolicy.ANY_HOME) is PresenceReading.INDETERMINATE
 
 
 # ---------------------------------------------------------------------------
@@ -217,8 +213,8 @@ class TestAnyHomeTruthTable:
         ("home", "unknown"): PresenceReading.PRESENT,
         ("unknown", "home"): PresenceReading.PRESENT,
         ("away", "away"): PresenceReading.ABSENT,
-        ("away", "unknown"): PresenceReading.ABSENT,
-        ("unknown", "away"): PresenceReading.ABSENT,
+        ("away", "unknown"): PresenceReading.INDETERMINATE,
+        ("unknown", "away"): PresenceReading.INDETERMINATE,
         ("unknown", "unknown"): PresenceReading.INDETERMINATE,
     }
 
@@ -265,8 +261,8 @@ class TestInvertedAnyHomeTruthTable:
         ("home", "unknown"): PresenceReading.ABSENT,
         ("unknown", "home"): PresenceReading.ABSENT,
         ("away", "away"): PresenceReading.PRESENT,
-        ("away", "unknown"): PresenceReading.PRESENT,
-        ("unknown", "away"): PresenceReading.PRESENT,
+        ("away", "unknown"): PresenceReading.INDETERMINATE,
+        ("unknown", "away"): PresenceReading.INDETERMINATE,
         ("unknown", "unknown"): PresenceReading.INDETERMINATE,
     }
 

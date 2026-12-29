@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Käytä järjestelmän oletusta"
         },
         "data_description": {
-          "absence_position": "Varjostimen sijainti, kun vyöhyke on tyhjä, ellei vahvempi suojauspäätös ole voimassa (0 = täysin suljettu, 100 = täysin avoin). Koskee kaikkia tämän vyöhykkeen ikkunoita.",
+          "absence_position": "Varjostimen sijainti, kun vyöhyke on tyhjä, ellei vahvempi suojauspäätös ole voimassa (0 = täysin suljettu, 100 = täysin avoin). Koskee kaikkia tämän vyöhykkeen ikkunoita. Jos tyhjennät kentän, käytetään oletusarvoa 10 %.",
           "presence_policy": "Määrittää, miten useat läsnäoloentiteetit yhdistetään yhdeksi signaaliksi. Joku kotona (oletus): läsnä heti kun yksi valituista henkilöistä on kotona. Kaikki kotona: läsnä vain, kun kaikki valitut henkilöt ovat kotona. Käänteinen: kääntää merkityksen \"joku kotona\" — läsnä vasta, kun jonkun on vahvistettu olevan poissa.",
           "absence_delay_use_system_default": "Näytetään vain, kun tällä vyöhykkeellä on yhä muuntamattomia vanhemman version asetuksia. Kun käytössä, vyöhyke ottaa poissaolon viiveen edelleen vanhasta järjestelmämerkinnästä. Poista käytöstä, niin voit määrittää vyöhykkeen oman arvon seuraavalla näytöllä. Vanhaan järjestelmämerkintään ei tarvitse luoda tai muuttaa mitään."
         }

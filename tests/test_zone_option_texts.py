@@ -180,3 +180,9 @@ def test_the_english_advanced_texts() -> None:
         assert page["title"] == "Advanced"
         assert page["menu_options"] == {
             "manual_override": "Manual Override", "lifecycle_advanced": "Advanced schedule"}
+
+
+@pytest.mark.parametrize("path", FILES, ids=lambda p: p.name)
+def test_the_absence_position_text_names_the_default_a_cleared_field_gets(path) -> None:
+    text = _steps(path)["presence"]["data_description"]["absence_position"]
+    assert re.search(r"(?<!\d)10 ?%|%10(?!\d)", text), text

@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Rendszer-alapértelmezés használata"
         },
         "data_description": {
-          "absence_position": "Az árnyékoló pozíciója, amíg a zóna üres, hacsak nem érvényes erősebb védelmi döntés (0 = teljesen zárva, 100 = teljesen nyitva). A zóna összes ablakára vonatkozik.",
+          "absence_position": "Az árnyékoló pozíciója, amíg a zóna üres, hacsak nem érvényes erősebb védelmi döntés (0 = teljesen zárva, 100 = teljesen nyitva). A zóna összes ablakára vonatkozik. Ha törli a mező tartalmát, az alapértelmezett 10% érvényes.",
           "presence_policy": "Meghatározza, hogyan kombinálódik több jelenlét-entitás egyetlen jelzéssé. Valaki otthon (alapértelmezett): jelenlét, amint egy kiválasztott személy otthon van. Mindenki otthon: jelenlét csak akkor, ha minden kiválasztott személy otthon van. Fordított: megfordítja a „valaki otthon“ jelentését — jelenlét csak akkor, ha megerősítést nyer, hogy valaki távol van.",
           "absence_delay_use_system_default": "Csak addig jelenik meg, amíg ennek a zónának egy régebbi verzióból származó, át nem alakított beállításai vannak. Ha be van kapcsolva, a zóna a távolléti késleltetést továbbra is a régi rendszerbejegyzésből veszi. Kapcsolja ki, hogy a következő képernyőn a zóna saját értékét adja meg. A régi rendszerbejegyzésben semmit sem kell létrehozni vagy módosítani."
         }

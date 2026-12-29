@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Usar predefinição do sistema"
         },
         "data_description": {
-          "absence_position": "Posição do estore enquanto a zona está desocupada, exceto se for aplicada uma decisão de proteção mais forte (0 = totalmente fechado, 100 = totalmente aberto). Aplica-se a todas as janelas desta zona.",
+          "absence_position": "Posição do estore enquanto a zona está desocupada, exceto se for aplicada uma decisão de proteção mais forte (0 = totalmente fechado, 100 = totalmente aberto). Aplica-se a todas as janelas desta zona. Se limpar o campo, aplica-se o valor predefinido de 10%.",
           "presence_policy": "Controla como várias entidades de presença são combinadas num único sinal. Alguém em casa (padrão): presente assim que uma pessoa selecionada está em casa. Todos em casa: presente apenas quando todas as pessoas selecionadas estão em casa. Invertido: inverte o significado de \"alguém em casa\" — presente apenas quando se confirma que alguém está ausente.",
           "absence_delay_use_system_default": "Só é apresentado enquanto esta zona ainda tiver definições não convertidas de uma versão anterior. Quando ativado, a zona continua a obter o atraso de ausência da antiga entrada do sistema. Desative para configurar o valor próprio desta zona no ecrã seguinte. Não é necessário criar nem alterar nada na antiga entrada do sistema."
         }

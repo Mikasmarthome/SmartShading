@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Sistem varsayılanını kullan"
         },
         "data_description": {
-          "absence_position": "Daha güçlü bir koruma kararı geçerli olmadıkça, bölge boşken gölgeliğin konumu (0 = tamamen kapalı, 100 = tamamen açık). Bu bölgedeki tüm pencerelere uygulanır.",
+          "absence_position": "Daha güçlü bir koruma kararı geçerli olmadıkça, bölge boşken gölgeliğin konumu (0 = tamamen kapalı, 100 = tamamen açık). Bu bölgedeki tüm pencerelere uygulanır. Alanı boşaltırsanız varsayılan %10 değeri geçerli olur.",
           "presence_policy": "Birden fazla bulunma varlığının tek bir sinyalde nasıl birleştirileceğini belirler. Biri evde (varsayılan): seçilen kişilerden biri evde olur olmaz bulunuluyor sayılır. Herkes evde: yalnızca seçilen tüm kişiler evdeyken bulunuluyor sayılır. Ters çevrilmiş: \"biri evde\" anlamını tersine çevirir — yalnızca birinin dışarıda olduğu doğrulanınca bulunuluyor sayılır.",
           "absence_delay_use_system_default": "Yalnızca bu bölgede eski bir sürümden kalan, dönüştürülmemiş ayarlar bulunduğu sürece gösterilir. Etkinleştirildiğinde, bölge yokluk gecikmesini eski sistem girişinden almaya devam eder. Bir sonraki ekranda bu bölgenin kendi değerini ayarlamak için kapatın. Eski sistem girişinde bir şey oluşturmanız veya değiştirmeniz gerekmez."
         }

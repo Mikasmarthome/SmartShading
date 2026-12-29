@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty-seven fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with thirty-three fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -137,6 +137,31 @@ features, settings or entities, and safety thresholds are unchanged.
   then received normal commands until Home Assistant was restarted, in some cases no
   protective commands either. The turn is now passed on to the next zone. This was very
   unlikely and was found in a code review, not through a report.
+- **A person whose tracker fails no longer counts as away.** If one person was away and the
+  tracker of the other one became unknown or unavailable, SmartShading took the house for
+  empty and moved the covers to the absence position. With "Anyone home" an absence now
+  starts only when everybody is known to be away; "Inverted" follows the same rule. An
+  absence that is already confirmed continues while trackers are down, and shading no
+  longer moves the covers out of the absence position during that time. It ends as before
+  when somebody is known to be home. **A tracker that is down permanently now prevents an
+  absence:** remove such a person from the presence settings of the zone.
+- **The temperature of a weather entity in °F is converted.** Without an outdoor temperature
+  sensor, 68 °F was read as 68 °C and started heat protection. Room temperature sensors in
+  °F are now converted for Learning as well. Dedicated sensors were already converted for
+  the shading decisions.
+- **The manual sun sector can be switched off.** After switching it off and saving, the old
+  range stayed active. If you have already tried to switch it off, do it once more. The
+  entered range is not kept; the form then suggests the one from the orientation again.
+- **A manual sun sector that is wider than the automatic one takes effect.** In the added
+  range no sun was calculated for the window, so nothing was shaded. The angle still
+  counts: sun that strikes the window at a flat angle shades less, and sun from behind the
+  window does not shade at all. **Windows with such a sector can now be shaded earlier or
+  longer.**
+- **A cover can no longer be assigned to two windows that are added together.** Within one
+  pass of "Add window" the check did not know the windows just entered. Existing double
+  assignments are not changed; they are still reported under Repairs.
+- **The absence position of a zone can be cleared.** The old value stayed stored. Clearing
+  the field now restores the default of 10%.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
@@ -194,9 +219,9 @@ source archive into your configuration and restart.
 
 ## Validation
 
-- 6510 tests passed (6 skipped) in the complete stub suite, with deprecation
+- 6559 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 980 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+- 1003 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
   and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
   is not fully validated.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1

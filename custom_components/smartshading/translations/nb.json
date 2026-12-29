@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Bruk systemstandard"
         },
         "data_description": {
-          "absence_position": "Solskjermingens posisjon mens sonen er ubebodd, med mindre en sterkere beskyttelsesbeslutning gjelder (0 = helt lukket, 100 = helt åpen). Gjelder alle vinduer i denne sonen.",
+          "absence_position": "Solskjermingens posisjon mens sonen er ubebodd, med mindre en sterkere beskyttelsesbeslutning gjelder (0 = helt lukket, 100 = helt åpen). Gjelder alle vinduer i denne sonen. Hvis feltet tømmes, gjelder standardverdien 10 %.",
           "presence_policy": "Styrer hvordan flere tilstedeværelsesenheter kombineres til ett signal. Noen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: til stede bare når alle valgte personer er hjemme. Invertert: snur betydningen av \"noen hjemme\" — til stede først når noen er bekreftet borte.",
           "absence_delay_use_system_default": "Vises bare så lenge denne sonen fortsatt har innstillinger fra en eldre versjon som ikke er konvertert. Når aktivert, henter sonen fortsatt fraværsforsinkelsen fra den gamle systeminnføringen. Slå det av for å angi sonens egen verdi på neste skjerm. Ingenting må opprettes eller endres i den gamle systeminnføringen."
         }

@@ -29,33 +29,23 @@ would need to be un-done (a real migration) once a general Profile system
 lands. That system is the correct home for "vacation" as a named operating
 state; PresencePolicy stays a narrow, purely evaluative concept.
 
-Ignore-indeterminate quantifier rule (ANY_HOME / INVERTED_ANY_HOME) and the
-ANY_AWAY / ALL_AWAY redundancy proof
+Indeterminate entities, and the ANY_AWAY / ALL_AWAY redundancy proof
 --------------------------------------------------------------------------
-ANY_HOME and INVERTED_ANY_HOME are evaluated ONLY over the DETERMINATE
-subset of entities (those that are definitively "home" or "away" —
-unknown/unavailable/missing entities are excluded from the quantifier
-entirely, not treated as a third truth value inside it). This is a
-deliberate, non-standard (non-Kleene) choice, REQUIRED for ANY_HOME to
-reproduce the pre-T5 Coordinator behavior exactly: pre-T5, a mix of one
-determinately-away entity and one indeterminate entity already yielded a
-definitive "absent" (indeterminate entities were skipped, not treated as
-blocking the verdict) — see _read_presence()'s history in coordinator.py
-before this module existed.
+An entity whose state is unknown, unavailable or missing counts neither as
+home nor as away.  A policy reaches a definitive verdict only when no possible
+state of the unreadable entities could change it:
 
-ALL_HOME does NOT use this symmetric rule — see _evaluate_all_home()'s own
-docstring for why an "ALL" (unanimity) quantifier needs asymmetric
-indeterminate handling (a T5 pre-push-review correction: the original
-implementation applied the same "ignore indeterminate" rule to ALL_HOME
-too, which let it silently declare PRESENT from just the readable subset —
-contradicting what "ALL home" promises).
+- one confirmed "home" decides ANY_HOME (present) and INVERTED_ANY_HOME
+  (absent), whatever the others are;
+- without a confirmed "home", one unreadable entity leaves both of them
+  INDETERMINATE, because that person may be at home.  ANY_HOME is absent, and
+  INVERTED_ANY_HOME present, only when every entity is confirmed away;
+- one confirmed "away" decides ALL_HOME (absent), see _evaluate_all_home().
 
-The determinate-subset rule for ANY_HOME/INVERTED_ANY_HOME is also what
-makes ANY_AWAY and ALL_AWAY provably redundant with ALL_HOME and ANY_HOME
-(which is why only ANY_HOME / ALL_HOME / INVERTED_ANY_HOME are implemented
-— see models/presence.py PresencePolicy docstring). Proof sketch: let D be
-the determinate subset, which by construction contains only "home"/"away"
-classifications (never "indeterminate"). Within D:
+ANY_AWAY and ALL_AWAY are redundant with ALL_HOME and ANY_HOME (which is why
+only ANY_HOME / ALL_HOME / INVERTED_ANY_HOME are implemented — see
+models/presence.py PresencePolicy docstring). Proof sketch: let D be a fully
+readable set of entities, i.e. only "home"/"away" classifications. Then:
     any_away(D)  ==  NOT all_home(D)   (De Morgan, D has only 2 outcomes)
     all_away(D)  ==  NOT any_home(D)
 So a policy defined as "present unless any_away" is IDENTICAL, for every
@@ -64,24 +54,10 @@ for which they disagree. Same argument for "present unless all_away" vs
 "present iff any_home". Only when D is empty do all four hypothetical
 policies coincide anyway (all abstain). Implementing both members of either
 pair would be two names for one behavior — exactly what T5 was asked to
-avoid. This proof concerns the fully-determinate universe only (D itself
-never contains "indeterminate" by construction) — ALL_HOME's asymmetric
-extension for when indeterminate entities ARE present does not affect it:
-with zero indeterminate entities, _evaluate_all_home()'s asymmetric rule
-and the plain "all_home(D)" check it's compared against here coincide
-exactly.
+avoid.
 
-Indeterminate handling is intentionally split into two layers: ALL_HOME's
-own asymmetric rule lives inside _evaluate_all_home() (see its docstring)
-because "ALL" genuinely needs to know not just "which entities are
-determinate" but "did I get a full house or not" — that's information only
-this module has. ANY_HOME/INVERTED_ANY_HOME's simpler "D empty ->
-INDETERMINATE" case, and the FINAL policy-independent safety mapping
-(INDETERMINATE -> treated as present for the absence-debounce input,
-matching the "never falsely trigger absence from missing data" principle
-already established pre-T5) both stay the Coordinator's responsibility —
-every policy's "I don't know, so play it safe" case is handled by exactly
-one, auditable rule at the call site, not N slightly-different copies.
+INDETERMINATE is mapped by the Coordinator, not here: it never starts an
+absence, and it does not end one that was already confirmed.
 """
 from __future__ import annotations
 
@@ -111,21 +87,8 @@ def evaluate_presence_policy(
     """Aggregate raw presence-entity state strings into one PresenceReading
     under the given policy. Never raises.
 
-    ANY_HOME and INVERTED_ANY_HOME use the "ignore indeterminate, evaluate
-    over the determinate subset" rule (see module docstring) — required for
-    ANY_HOME to reproduce pre-T5 Coordinator behavior exactly, and carried
-    over symmetrically to its inversion since both are fundamentally "ANY"
-    (existence) quantifiers: a single determinate signal is already enough
-    to decide them, so an unrelated entity's indeterminate reading cannot
-    change that decision either way.
-
-    ALL_HOME is intentionally NOT symmetric with ANY_HOME's "ignore
-    indeterminate" treatment — see "ALL_HOME's asymmetric indeterminate
-    handling" below. This was corrected after the initial T5 review: the
-    original implementation ignored indeterminate entities uniformly for
-    every policy, which let ALL_HOME silently declare PRESENT from just the
-    readable subset (e.g. one entity "home", one "unavailable" -> PRESENT) —
-    contradicting what "ALL home" actually promises a user.
+    Unknown is not away: an unreadable entity leaves the verdict open unless
+    the others already decide it (see module docstring).
 
     Empty input -> INDETERMINATE (no entities configured — the same
     "nothing to evaluate" outcome as every entity being indeterminate).
@@ -137,9 +100,12 @@ def evaluate_presence_policy(
     if policy is PresencePolicy.ALL_HOME:
         return _evaluate_all_home(determinate, has_indeterminate)
 
-    if not determinate:
+    if "home" in determinate:
+        any_home = True
+    elif has_indeterminate or not determinate:
         return PresenceReading.INDETERMINATE
-    any_home = "home" in determinate
+    else:
+        any_home = False
 
     if policy is PresencePolicy.INVERTED_ANY_HOME:
         return PresenceReading.ABSENT if any_home else PresenceReading.PRESENT
@@ -153,7 +119,7 @@ def _evaluate_all_home(determinate: list[str], has_indeterminate: bool) -> Prese
     """ALL_HOME's asymmetric indeterminate handling (T5 pre-push review fix).
 
     "ALL home" promises unanimous confirmation, so it needs an asymmetric
-    rule — NOT the same "ignore indeterminate" treatment ANY_HOME uses:
+    rule, the mirror image of ANY_HOME's:
 
     - ABSENT is definitive the moment ANY entity is confirmed away,
       REGARDLESS of how many others are indeterminate. One confirmed

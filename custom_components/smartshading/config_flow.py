@@ -1753,12 +1753,15 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 CONF_PRESENCE_ENTITY_IDS: user_input.get(CONF_PRESENCE_ENTITY_IDS, []),
                 CONF_PRESENCE_POLICY: _policy.value,
             }
-            if CONF_ABSENCE_POSITION in user_input:
-                raw_pos = user_input[CONF_ABSENCE_POSITION]
-                absence_position = int(raw_pos) if raw_pos is not None else None
-                zones = list(current.get("zones") or [])
-                if zones:
-                    zones[0] = {**zones[0], "absence_position": absence_position}
+            # An emptied optional field is missing from the input: back to the
+            # default, which is also what the form shows without a stored value.
+            raw_pos = user_input.get(CONF_ABSENCE_POSITION)
+            zones = list(current.get("zones") or [])
+            if zones:
+                zones[0] = {
+                    **zones[0],
+                    "absence_position": DEFAULT_ABSENCE_POSITION if raw_pos is None else int(raw_pos),
+                }
                 self._pending_presence_updates["zones"] = zones
 
             use_system_default = (
@@ -2218,7 +2221,10 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
             cover_entities: list[str] = user_input[CONF_COVER_ENTITIES]
             if not cover_entities:
                 errors["base"] = "no_covers_selected"
-            elif _covers_already_assigned(self.hass, cover_entities):
+            elif _covers_already_assigned(
+                self.hass, cover_entities,
+                extra_taken=[c for g in self._add_cover_groups for c in g.cover_ids],
+            ):
                 errors["base"] = "cover_already_assigned"
             else:
                 zone_id: str = self._config_entry.data["zones"][0]["id"]
@@ -2495,7 +2501,8 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 _sector_start = float(raw_start) if raw_start is not None else (_ex_start if _ex_start is not None else _c_start)
                 _sector_end = float(raw_end) if raw_end is not None else (_ex_end if _ex_end is not None else _c_end)
             else:
-                _sector_start, _sector_end = _ex_start, _ex_end
+                # stored angles are what makes the sector active (coordinator)
+                _sector_start = _sector_end = None
 
             def _oz_dict(en, sk, ek, fk, uk) -> dict | None:
                 start = user_input.get(sk); end = user_input.get(ek)

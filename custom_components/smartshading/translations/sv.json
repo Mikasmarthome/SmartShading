@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Använd systemstandard"
         },
         "data_description": {
-          "absence_position": "Solskyddets position när zonen är obebodd, om inte ett starkare skyddsbeslut gäller (0 = helt stängt, 100 = helt öppet). Gäller alla fönster i den här zonen.",
+          "absence_position": "Solskyddets position när zonen är obebodd, om inte ett starkare skyddsbeslut gäller (0 = helt stängt, 100 = helt öppet). Gäller alla fönster i den här zonen. Om fältet töms gäller standardvärdet 10 %.",
           "presence_policy": "Styr hur flera närvaroentiteter kombineras till en signal. Någon hemma (standard): närvarande så snart en vald person är hemma. Alla hemma: närvarande endast när alla valda personer är hemma. Inverterad: vänder på betydelsen av \"någon hemma\" — närvarande först när någon bekräftats vara borta.",
           "absence_delay_use_system_default": "Visas bara så länge denna zon fortfarande har okonverterade inställningar från en äldre version. När aktiverat hämtar zonen fortfarande frånvarofördröjningen från den gamla systemposten. Stäng av för att ange zonens eget värde på nästa skärm. Inget behöver skapas eller ändras i den gamla systemposten."
         }

@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Utiliser la valeur par défaut du système"
         },
         "data_description": {
-          "absence_position": "Position du volet lorsque la zone est inoccupée, sauf si une décision de protection plus forte s'applique (0 = entièrement fermé, 100 = entièrement ouvert). S'applique à toutes les fenêtres de cette zone.",
+          "absence_position": "Position du volet lorsque la zone est inoccupée, sauf si une décision de protection plus forte s'applique (0 = entièrement fermé, 100 = entièrement ouvert). S'applique à toutes les fenêtres de cette zone. Si vous videz le champ, la valeur par défaut de 10 % s'applique.",
           "presence_policy": "Détermine comment plusieurs entités de présence sont combinées en un seul signal. Quelqu'un à la maison (par défaut) : présent dès qu'une personne sélectionnée est à la maison. Tout le monde à la maison : présent uniquement si toutes les personnes sélectionnées sont à la maison. Inversé : inverse la signification de « quelqu'un à la maison » — présent seulement une fois qu'une personne est confirmée absente.",
           "absence_delay_use_system_default": "Affiché uniquement tant que cette zone conserve des réglages non convertis d'une version antérieure. Lorsque activé, la zone continue de reprendre son délai d'absence de l'ancienne entrée système. Désactivez-le pour définir la valeur propre à cette zone à l'écran suivant. Rien n'est à créer ou à modifier dans l'ancienne entrée système."
         }

@@ -249,6 +249,11 @@ SmartShading can use optional presence input per zone. During absence it can app
 position, and it returns to normal comfort behavior when presence is detected again. Presence is optional;
 without it, SmartShading assumes someone is present.
 
+A person whose state cannot be determined (unknown or unavailable) does not count as away. With "Anyone home"
+an absence starts only when everybody is known to be away, so a tracker that is down permanently prevents it:
+remove such a person from the zone's presence settings. An absence that is already confirmed continues while
+trackers are down.
+
 A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
 opening on its own; confirmed absence still applies. Once an absence has been confirmed, though, the morning
 opening waits for the next definite presence state: an absence is not ended by trackers that drop out. This

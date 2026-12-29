@@ -446,8 +446,11 @@ class TestFaultChain:
         assert _effective(needs_system) == {**expected_needs, "absence": 12}
         assert _effective(broken) == expected_broken and expected_broken["strategy"] == "fixed_time"
         assert _effective(healthy) == _OWN_EFFECTIVE
-        for e in (needs_system, broken):
-            assert _core(e.data) == _core(originals[e.entry_id]), e.entry_id
+        # Saving the presence page without an absence position stores its default of 10 %.
+        saved = _core(originals["needs"])
+        saved["zones"][0]["absence_position"] = 10
+        assert _core(needs_system.data) == saved
+        assert _core(broken.data) == _core(originals["broken"])
 
 
 # ---------------------------------------------------------------------------

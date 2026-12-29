@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Use System default"
         },
         "data_description": {
-          "absence_position": "Cover position while the zone is unoccupied, unless a stronger protection decision applies (0 = fully closed, 100 = fully open). Applies to all windows in this zone.",
+          "absence_position": "Cover position while the zone is unoccupied, unless a stronger protection decision applies (0 = fully closed, 100 = fully open). Applies to all windows in this zone. If you clear the field, the default of 10% applies.",
           "presence_policy": "Controls how multiple presence entities are combined into one signal. Anyone home (default): present as soon as one selected person is home. Everyone home: present only when all selected people are home. Inverted: reverses the meaning of \"anyone home\" — present only once someone is confirmed away.",
           "absence_delay_use_system_default": "Only shown while this zone still has settings from an older version that have not been converted. When enabled, the zone keeps taking its absence delay from the old System entry. Switch it off to set this zone's own value on the next screen. Nothing has to be created or changed in the old System entry."
         }

@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Systemstandard verwenden"
         },
         "data_description": {
-          "absence_position": "Position der Beschattung bei Abwesenheit, sofern keine stärkere Schutzentscheidung greift (0 = vollständig geschlossen, 100 = vollständig geöffnet). Gilt für alle Fenster dieser Zone.",
+          "absence_position": "Position der Beschattung bei Abwesenheit, sofern keine stärkere Schutzentscheidung greift (0 = vollständig geschlossen, 100 = vollständig geöffnet). Gilt für alle Fenster dieser Zone. Wird das Feld geleert, gilt der Standard von 10 %.",
           "presence_policy": "Legt fest, wie mehrere Presence-Entities zu einem Signal zusammengeführt werden. Jemand zuhause (Standard): anwesend, sobald eine ausgewählte Person zuhause ist. Alle zuhause: anwesend nur, wenn alle ausgewählten Personen zuhause sind. Invertiert: kehrt die Bedeutung von „jemand zuhause“ um — anwesend erst, wenn jemand nachweislich abwesend ist.",
           "absence_delay_use_system_default": "Wird nur angezeigt, solange diese Zone noch nicht umgestellte Einstellungen einer älteren Version hat. Wenn aktiviert, übernimmt die Zone ihre Abwesenheitsverzögerung weiterhin aus dem alten System-Eintrag. Deaktivieren Sie die Option, um auf dem nächsten Bildschirm einen eigenen Wert für diese Zone festzulegen. Im alten System-Eintrag muss nichts angelegt oder geändert werden."
         }

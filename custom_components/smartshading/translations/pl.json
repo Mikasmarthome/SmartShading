@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Użyj ustawienia systemowego"
         },
         "data_description": {
-          "absence_position": "Pozycja osłony, gdy strefa jest niezajęta, chyba że obowiązuje silniejsza decyzja ochronna (0 = całkowicie zamknięta, 100 = całkowicie otwarta). Dotyczy wszystkich okien w tej strefie.",
+          "absence_position": "Pozycja osłony, gdy strefa jest niezajęta, chyba że obowiązuje silniejsza decyzja ochronna (0 = całkowicie zamknięta, 100 = całkowicie otwarta). Dotyczy wszystkich okien w tej strefie. Po wyczyszczeniu pola obowiązuje wartość domyślna 10%.",
           "presence_policy": "Określa, jak wiele encji obecności jest łączonych w jeden sygnał. Ktoś w domu (domyślnie): obecność, gdy tylko jedna wybrana osoba jest w domu. Wszyscy w domu: obecność tylko, gdy wszystkie wybrane osoby są w domu. Odwrócone: odwraca znaczenie \"ktoś w domu\" — obecność dopiero, gdy potwierdzono, że ktoś jest nieobecny.",
           "absence_delay_use_system_default": "Widoczne tylko wtedy, gdy ta strefa ma jeszcze nieprzekonwertowane ustawienia ze starszej wersji. Gdy włączone, strefa nadal pobiera opóźnienie nieobecności ze starego wpisu systemowego. Wyłącz, aby na następnym ekranie ustawić własną wartość tej strefy. W starym wpisie systemowym nie trzeba niczego tworzyć ani zmieniać."
         }

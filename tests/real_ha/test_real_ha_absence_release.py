@@ -236,9 +236,11 @@ def _set_mode(h, mode):
                 window, behavior_mode=WindowBehaviorMode(mode))
 
 
-async def _boot_group(zones, covers=("cover.a1", "cover.a2"), absence=ABSENCE_HA, sensor=True, **kwargs):
-    zones.hass.states.async_set(PERSON, "home")
-    extra = {"presence": [PERSON], "absence_position": absence}
+async def _boot_group(zones, covers=("cover.a1", "cover.a2"), absence=ABSENCE_HA, sensor=True,
+                      persons=(PERSON,), **kwargs):
+    for person in persons:
+        zones.hass.states.async_set(person, "home")
+    extra = {"presence": list(persons), "absence_position": absence}
     if sensor:
         zones.hass.states.async_set("sensor.solar_test", "40")
         extra.update(comfort_off=True, solar_sensor="sensor.solar_test")
@@ -431,3 +433,72 @@ async def test_a_cover_that_is_back_later_does_not_lift_the_interval_of_the_othe
     done = len(h.clock.calls())
     await h.drive(h.refresh())
     assert [c[1:] for c in h.clock.calls()[done:]] == [("cover.a1", SHADE_HA)]
+
+
+# --- a tracker that drops out is not "away", and does not end a confirmed absence -------------
+
+SECOND = "person.second"
+
+
+async def _set_persons(h, first, second):
+    h.hass.states.async_set(PERSON, first)
+    h.hass.states.async_set(SECOND, second)
+    await _soon(h)
+    await _soon(h, 1)
+
+
+def _sent(h, since=0):
+    return [c[1:] for c in h.clock.calls()[since:]]
+
+
+@pytest.mark.parametrize("state", ["unknown", "unavailable"])
+async def test_a_failing_tracker_does_not_make_the_house_empty(zones, state):
+    h = await _boot_group(zones, covers=("cover.a1",), persons=(PERSON, SECOND))
+    await _set_persons(h, "not_home", "home")
+    assert _sent(h) == []
+    await _set_persons(h, "not_home", state)
+    await h.drive(h.refresh())
+    assert _sent(h) == [], "the other person may well be at home"
+    assert h.coord("ea")._cycle_absence_active is False
+
+    await _set_persons(h, "not_home", "not_home")
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)], "now everybody is known to be away"
+
+
+@pytest.mark.parametrize("trackers", [
+    ("not_home", "unavailable"), ("unknown", "unavailable"), ("unavailable", "not_home")])
+async def test_a_confirmed_absence_continues_while_trackers_are_down(zones, trackers):
+    """The sun asks for a more open position than the absence: it must not get it."""
+    h = await _boot_group(zones, covers=("cover.a1",), sensor=False, persons=(PERSON, SECOND))
+    await h.pass_time(1800)
+    await _set_persons(h, "not_home", "not_home")
+    assert _sent(h)[-1] == ("cover.a1", ABSENCE_HA)
+    done = len(h.clock.calls())
+    await _set_persons(h, *trackers)
+    for _ in range(3):
+        await h.pass_time(1800)
+        await h.drive(h.refresh())
+        assert _sent(h, done) == []
+        assert h.coord("ea")._cycle_absence_active is True
+
+    await _set_persons(h, "home", trackers[1])
+    assert _sent(h, done) == [("cover.a1", SHADE_HA)], "a definite return ends it at once"
+
+
+async def test_a_return_ends_everyone_home_although_the_other_tracker_is_down(zones):
+    """"Everyone home" cannot be confirmed then, but somebody is known to be back."""
+    from custom_components.smartshading.models.presence import PresencePolicy
+
+    h = await _boot_group(zones, covers=("cover.a1",), sensor=False, persons=(PERSON, SECOND))
+    h.coord("ea")._presence_policy = PresencePolicy.ALL_HOME
+    await h.pass_time(1800)
+    await _set_persons(h, "not_home", "home")
+    assert _sent(h)[-1] == ("cover.a1", ABSENCE_HA)
+    done = len(h.clock.calls())
+    await _set_persons(h, "not_home", "unavailable")
+    assert h.coord("ea")._cycle_absence_active is True
+    await _set_persons(h, "home", "unavailable")
+    assert h.coord("ea")._cycle_absence_active is False
+    await h.pass_time(1800)
+    await h.drive(h.refresh())
+    assert _sent(h, done) == [("cover.a1", SHADE_HA)]

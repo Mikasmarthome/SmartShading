@@ -4416,16 +4416,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
     def _read_presence(self) -> bool:
         """Lifecycle Engine round, Aufgabe 3 (T5: policy-aware). True if the
         configured presence_policy considers the house "present". Never
-        raises - a missing entity or one in `unknown`/`unavailable` never
-        determines the outcome by itself (see engines/presence_engine.py).
+        raises - a missing entity or one in `unknown`/`unavailable` counts
+        neither as home nor as away (see engines/presence_engine.py).
 
         Delegates entity-state aggregation to evaluate_presence_policy()
         (pure, policy-aware) and applies the ONE policy-independent safety
         mapping here: PresenceReading.INDETERMINATE -> True (never falsely
-        trigger absence from missing/unreadable data) — exactly the pre-T5
-        safe default, now reproduced via ANY_HOME + this same mapping for
-        every existing config (self._presence_policy defaults to ANY_HOME).
-        Only a definitive ABSENT verdict returns False.
+        trigger absence from missing/unreadable data).
+        Only a definitive ABSENT verdict returns False.  An absence that is
+        already confirmed is kept by the caller while trackers are down.
 
         Stores the raw PresenceReading on self._cycle_presence_reading for
         diagnostics (see diagnostics_builder.py presence_summary) and for the
@@ -4468,12 +4467,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         LITERALLY confirmed 'home'"), never the configured policy's question.
         _read_presence() (policy-aware) and this method (policy-independent)
         can therefore disagree in their confidence, e.g.:
-          - INVERTED_ANY_HOME, entities=[not_home, unknown]: _read_presence()
-            resolves this via evaluate_presence_policy() to a DEFINITIVE
-            PRESENT (no entity is home, so the inverted policy declares
-            present) — while THIS method still reports True (uncertain),
-            since literally nobody is confirmed "home" and one entity is
-            indeterminate.
+          - ALL_HOME, entities=["not_home", "unknown"]: _read_presence()
+            resolves this to a DEFINITIVE ABSENT — while THIS method still
+            reports True (uncertain), since literally nobody is confirmed
+            "home" and one entity is indeterminate.
           - ALL_HOME, entities=["home", "unknown"]: _read_presence() resolves
             this to INDETERMINATE (unanimity cannot be confirmed — see
             engines/presence_engine.py _evaluate_all_home()) — while THIS
@@ -4689,11 +4686,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self, sensor_entity_id: str | None, weather_attribute: str | None
     ) -> float | None:
         """F20: same dedicated-sensor > weather-attribute > None fallback as
-        _read_value, but converts a dedicated sensor's °F reading to °C using
-        THAT sensor's own unit_of_measurement. The weather-entity attribute
-        fallback is intentionally left unconverted (unlike a sensor entity, a
-        weather entity does not expose a comparably reliable per-attribute
-        unit here) — existing behavior for that path is unchanged."""
+        _read_value, but converts a °F reading to °C: a dedicated sensor states
+        its unit in unit_of_measurement, a weather entity in temperature_unit.
+        A missing unit means °C."""
         if sensor_entity_id is not None:
             state = self.hass.states.get(sensor_entity_id)
             if state is not None:
@@ -4707,7 +4702,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             if weather_state is not None:
                 value = WeatherEngine.parse_numeric_state(weather_state.attributes.get(weather_attribute))
                 if value is not None:
-                    return value
+                    return WeatherEngine.normalize_temperature_c(
+                        value, weather_state.attributes.get("temperature_unit"))
 
         return None
 
@@ -5347,12 +5343,24 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 self._absence_resume_pending = False
             elif self._cycle_presence_reading is PresenceReading.PRESENT:
                 self._absence_resume_pending = False
+        # An absence confirmed at runtime also stays active while the trackers
+        # are down and nobody is known to be home; only then is it still tracked
+        # by the debouncer (after a restart it is not, see above).
+        presence_uncertain = self._presence_uncertain()
+        absence_kept_without_reading = (
+            self._cycle_presence_reading is PresenceReading.INDETERMINATE
+            and presence_uncertain
+            and self._absence_resume_pending
+            and self._presence_debouncer.absent_since is not None
+        )
+        if absence_kept_without_reading:
+            presence_present = False
         absence_active = self._presence_debouncer.is_absence_active(
             presence_present, now, self._absence_delay_min
         )
         # A confirmed absence stays unresolved until presence is next read
-        # definitively present.  Trackers that drop out (unknown/unavailable)
-        # reset the runtime-only debouncer, so without this the absence would
+        # definitively present.  The debouncer is runtime-only: after a restart
+        # with trackers that are down (unknown/unavailable) the absence would
         # look over and the scheduled morning opening would run for a household
         # nobody has seen come back.  When they report away again the same flag
         # lets the resume above continue the absence at once.  The per-window
@@ -5370,10 +5378,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # Diagnostics-only (v1.2.0-beta.1, T5) — see diagnostics_builder.py
         # presence_summary. Never read by any decision logic.
         self._cycle_absence_active = absence_active
-        # True when presence is configured but undeterminable this cycle (all
-        # entities unknown/unavailable, e.g. just after a restart): the daytime
-        # fallback must hold instead of opening fully (absence might be active).
-        presence_uncertain = self._presence_uncertain()
+        # presence_uncertain (read above): presence is configured but nobody is
+        # known to be home and a tracker is down, e.g. just after a restart.  The
+        # daytime fallback must hold instead of opening fully (absence might be active).
 
         window_results: dict[str, WindowObservation] = {}
         execution_diagnostics: dict[str, WindowExecutionDiagnostics] = {}
@@ -5696,6 +5703,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # Sun geometry / exposure need a real sun position; in sun-less
             # safety mode they stay None (WindowDecisionInput.exposure and
             # WindowObservation.exposure are already Optional for exactly this).
+            # A manual sun sector replaces the automatic one, so the exposure has to
+            # cover its additional range as well; the angle still counts in full.
+            _manual_sun_sector_active = (
+                sun_position is not None
+                and window.manual_sun_sector_start_deg is not None
+                and window.manual_sun_sector_end_deg is not None
+            )
+            _sun_in_manual_sector = _manual_sun_sector_active and azimuth_in_sector(
+                sun_position.azimuth,
+                window.manual_sun_sector_start_deg,
+                window.manual_sun_sector_end_deg,
+            )
             sun_geometry = (
                 self.sun_engine.calculate(
                     sun_position=sun_position,
@@ -5704,6 +5723,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     tolerance_end=tolerance_end,
                     floor_level=window.floor_level,
                     overhang_depth_m=window.overhang_depth_m,
+                    in_manual_sector=_sun_in_manual_sector,
                 )
                 if sun_position is not None else None
             )
@@ -5746,25 +5766,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             _effective_in_solar_sector = (
                 sun_geometry.is_in_tolerance_window if sun_geometry is not None else False
             )
-            _manual_sun_sector_active = False
             _obstruction_blocked = False
 
             # Manual sun sector override: replaces the automatic azimuth sector
             # for this window when both start and end degrees are configured.
-            if (
-                sun_position is not None
-                and window.manual_sun_sector_start_deg is not None
-                and window.manual_sun_sector_end_deg is not None
-            ):
-                _manual_sun_sector_active = True
+            if _manual_sun_sector_active:
                 _effective_in_solar_sector = (
                     sun_geometry.is_above_horizon
                     and not sun_geometry.elevation_clipped
-                    and azimuth_in_sector(
-                        sun_position.azimuth,
-                        window.manual_sun_sector_start_deg,
-                        window.manual_sun_sector_end_deg,
-                    )
+                    and _sun_in_manual_sector
                 )
 
             # Obstruction zones: if sun is inside an enabled obstruction zone's
@@ -6133,6 +6143,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 contact_status=_cs_reading.status,
                 presence_uncertain=presence_uncertain,
                 absence_resume_pending=self._absence_resume_pending,
+                absence_kept_without_reading=absence_kept_without_reading,
                 heat_previously_active=_heat_was_active,
                 current_position_internal=_early_current_position_internal,
                 morning_reconciliation_pending_target_internal=_early_morning_pending_target,
@@ -10585,7 +10596,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             if state is None or state.state in ("unknown", "unavailable"):
                 values.append(None)
                 continue
-            values.append(WeatherEngine.parse_numeric_state(state.state))
+            value = WeatherEngine.parse_numeric_state(state.state)
+            if value is not None:
+                value = WeatherEngine.normalize_temperature_c(
+                    value, state.attributes.get("unit_of_measurement"))
+            values.append(value)
         # previous value keyed by the (single) zone; first window's zone is fine
         prev = next(iter(self._thermal_prev_zone_temp.values()), None)
         reading = aggregate_zone_temperature(values, previous_value=prev)
@@ -11962,7 +11977,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             )
             # Real current outdoor temperature at finalization (descriptive
             # metadata; recompute_model does not use the start→end delta).
-            _outdoor_now = self._read_value(self._outdoor_temperature_sensor_id, "temperature")
+            _outdoor_now = self._read_normalized_temperature_c(
+                self._outdoor_temperature_sensor_id, "temperature")
             obs = ThermalResponseObservation(
                 zone_id=zone_id,
                 decision_ids=tuple(sorted(acc["decision_ids"])),

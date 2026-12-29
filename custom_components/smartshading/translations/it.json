@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Usa il valore predefinito di sistema"
         },
         "data_description": {
-          "absence_position": "Posizione della tapparella quando la zona è non occupata, salvo che si applichi una decisione di protezione più forte (0 = completamente chiusa, 100 = completamente aperta). Si applica a tutte le finestre di questa zona.",
+          "absence_position": "Posizione della tapparella quando la zona è non occupata, salvo che si applichi una decisione di protezione più forte (0 = completamente chiusa, 100 = completamente aperta). Si applica a tutte le finestre di questa zona. Se si svuota il campo, si applica il valore predefinito del 10%.",
           "presence_policy": "Determina come vengono combinate più entità di presenza in un unico segnale. Qualcuno a casa (predefinito): presente non appena una persona selezionata è a casa. Tutti a casa: presente solo quando tutte le persone selezionate sono a casa. Invertito: inverte il significato di \"qualcuno a casa\" — presente solo quando è confermato che qualcuno è assente.",
           "absence_delay_use_system_default": "Mostrato solo finché questa zona ha ancora impostazioni non convertite di una versione precedente. Se attivato, la zona continua a prendere il ritardo assenza dalla vecchia voce di sistema. Disattivalo per definire il valore proprio di questa zona nella schermata successiva. Non occorre creare o modificare nulla nella vecchia voce di sistema."
         }

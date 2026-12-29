@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Uporabi sistemsko privzeto vrednost"
         },
         "data_description": {
-          "absence_position": "Položaj senčila, ko je območje nezasedeno, razen če velja močnejša zaščitna odločitev (0 = popolnoma zaprto, 100 = popolnoma odprto). Velja za vsa okna v tem območju.",
+          "absence_position": "Položaj senčila, ko je območje nezasedeno, razen če velja močnejša zaščitna odločitev (0 = popolnoma zaprto, 100 = popolnoma odprto). Velja za vsa okna v tem območju. Če polje izpraznite, velja privzeta vrednost 10 %.",
           "presence_policy": "Nadzoruje, kako se več entitet prisotnosti združi v en signal. Nekdo doma (privzeto): prisotnost, takoj ko je doma ena izbrana oseba. Vsi doma: prisotnost samo, ko so doma vse izbrane osebe. Obrnjeno: obrne pomen \"nekdo doma\" — prisotnost šele, ko je potrjeno, da je nekdo odsoten.",
           "absence_delay_use_system_default": "Prikazano le, dokler ima ta cona še nepretvorjene nastavitve iz starejše različice. Če je omogočeno, cona zamik odsotnosti še naprej prevzema iz starega sistemskega vnosa. Onemogočite, da na naslednjem zaslonu nastavite lastno vrednost te cone. V starem sistemskem vnosu ni treba ničesar ustvariti ali spremeniti."
         }

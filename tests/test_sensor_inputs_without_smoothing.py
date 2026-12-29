@@ -247,6 +247,37 @@ class TestValuesFollowTheSensor:
             assert coord._read_weather_inputs().outdoor_temperature == 50.0
 
 
+class TestTemperaturesAreReadInCelsius:
+    """A weather entity states its unit in ``temperature_unit``, a sensor in
+    ``unit_of_measurement``; no unit means °C."""
+
+    @pytest.mark.parametrize(("value", "unit", "expected"), [
+        (68.0, "°F", 20.0), (20.0, "°C", 20.0), (20.0, None, 20.0)])
+    def test_outdoor_temperature_of_the_weather_entity(self, value, unit, expected):
+        coord = SmartShadingCoordinator(_make_hass(), _make_entry(), weather_entity_id="weather.home")
+        weather = _make_state("sunny")
+        weather.attributes = {"temperature": value, **({"temperature_unit": unit} if unit else {})}
+        coord.hass.states.get = MagicMock(
+            side_effect=lambda eid: weather if eid == "weather.home" else None)
+        assert coord._read_weather_inputs().outdoor_temperature == pytest.approx(expected)
+
+    @pytest.mark.parametrize(("value", "unit", "expected"), [
+        ("68", "°F", 20.0), ("20", "°C", 20.0), ("20", None, 20.0)])
+    def test_room_temperature_used_for_learning(self, value, unit, expected):
+        coord = _make_coord()
+        coord.hass.states.get = MagicMock(
+            side_effect=lambda eid: _make_state(value, unit=unit) if eid == "sensor.indoor" else None)
+        reading = coord._read_zone_temperature()
+        assert reading.available and reading.value == pytest.approx(expected)
+        assert reading.value == pytest.approx(coord._read_indoor_temperature())
+
+    def test_no_temperature_is_read_past_the_conversion(self):
+        """The raw reader knows no unit; it must not be used for a temperature."""
+        import inspect
+        source = inspect.getsource(sys.modules[SmartShadingCoordinator.__module__])
+        assert '_read_value(self._outdoor_temperature_sensor_id' not in source
+
+
 # ---------------------------------------------------------------------------
 # SIU-03 - the solar reading is still judged by the existing classifier
 # ---------------------------------------------------------------------------

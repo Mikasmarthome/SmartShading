@@ -6,6 +6,9 @@ first Manual Override page, reaches all five choices and their detail pages, wri
 before the last page and runs what was chosen, also after a reload.  A zone that has not been
 converted keeps the gate page.  The form texts are covered by tests/test_zone_option_texts.py.
 
+The second part covers inputs of the zone and window pages (absence position, sun sector, cover
+assignment) and what they and the weather entity do in the running zone.
+
 Run with the rest of the real-HA suite (Linux, macOS or WSL)::
 
     python -m pytest tests/real_ha --confcutdir=tests/real_ha -q -rs
@@ -381,3 +384,154 @@ async def test_home_assistant_resolves_every_text_of_the_first_page(hass, langua
     selectors = await async_get_translations(hass, language, "selector", [DOMAIN])
     for choice in _CHOICE_ORDER:
         assert selectors[f"component.{DOMAIN}.selector.override_release_choice.options.{choice}"]
+
+
+# --- inputs of the zone and window pages ----------------------------------------------------------------
+
+def _suggested(result, name: str):
+    return _key(result, name).description["suggested_value"]
+
+
+async def _solar_page(hass) -> dict[str, Any]:
+    result = await _open(hass, "windows", "edit_window")
+    result = await _send(hass, result, {"window_id": "window_a"})
+    result = await _send(hass, result, {"next_step_id": "edit_window_solar"})
+    assert result["step_id"] == "edit_window_solar"
+    return result
+
+
+def _solar_input(enabled: bool, start: int, end: int) -> dict[str, Any]:
+    return {"manual_sun_sector_enabled": enabled, "manual_sun_sector_start_deg": start,
+            "manual_sun_sector_end_deg": end, "obstruction_1_enabled": False,
+            "obstruction_2_enabled": False, "obstruction_3_enabled": False}
+
+
+async def test_the_manual_sun_sector_can_be_switched_off(hass) -> None:
+    entry = await _start_zone(hass, 2)
+    await _finish(hass, await _send(hass, await _solar_page(hass), _solar_input(True, 100, 200)))
+    window = entry.runtime_data.coordinator.windows["window_a"]
+    assert (window.manual_sun_sector_start_deg, window.manual_sun_sector_end_deg) == (100.0, 200.0)
+
+    result = await _solar_page(hass)
+    assert _default(result, "manual_sun_sector_enabled") is True
+    # the form still sends the two angles it shows
+    await _finish(hass, await _send(hass, result, _solar_input(False, 100, 200)))
+    window = entry.runtime_data.coordinator.windows["window_a"]
+    assert window.manual_sun_sector_start_deg is None and window.manual_sun_sector_end_deg is None
+
+    result = await _solar_page(hass)
+    assert _default(result, "manual_sun_sector_enabled") is False
+    assert _default(result, "manual_sun_sector_start_deg") == 120          # from the orientation again
+    assert _default(result, "manual_sun_sector_end_deg") == 240
+
+
+async def _add_window(hass, result, name: str, covers: list[str]) -> dict[str, Any]:
+    result = await _send(hass, result, {
+        "window_name": name, "floor_level": 0, "compass_direction": "south",
+        "window_behavior_mode": "fully_automatic"})
+    assert result["step_id"] == "add_window_cover_group"
+    return await _send(hass, result, {
+        "cover_entities": covers, "cover_hardware_type": "roller_shutter"})
+
+
+@pytest.mark.parametrize("again", ["cover.test_b", "COVER.Test_B"])
+async def test_a_cover_cannot_be_given_to_two_windows_added_together(hass, again) -> None:
+    entry = await _start_zone(hass, 2)
+    result = await _add_window(hass, await _open(hass, "windows", "add_window"), "B", ["cover.test_b"])
+    assert result["step_id"] == "add_window_loop"
+    result = await _send(hass, result, {"add_another_window": True})
+    result = await _add_window(hass, result, "C", ["cover.test_c", again])
+    assert result["step_id"] == "add_window_cover_group"
+    assert result["errors"] == {"base": "cover_already_assigned"}
+    result = await _send(hass, result, {                                   # the page takes the correction
+        "cover_entities": ["cover.test_c"], "cover_hardware_type": "roller_shutter"})
+    await _finish(hass, await _send(hass, result, {"add_another_window": False}))
+    assert [g["cover_ids"] for g in entry.data["cover_groups"]] == [
+        ["cover.test_a"], ["cover.test_b"], ["cover.test_c"]]
+
+
+async def test_a_stored_double_assignment_still_loads_unchanged(hass) -> None:
+    entry = _entry(2)
+    data = copy.deepcopy(dict(entry.data))
+    data["windows"].append({**data["windows"][0], "id": "window_b", "name": "B", "cover_group_id": "cg_b"})
+    data["cover_groups"].append({**data["cover_groups"][0], "id": "cg_b", "window_id": "window_b"})
+    entry = MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2)
+    await _setup(hass, entry)
+    assert set(entry.runtime_data.coordinator.windows) == {"window_a", "window_b"}
+    assert entry.data["cover_groups"] == data["cover_groups"]
+
+
+async def test_clearing_the_absence_position_of_a_zone_restores_the_default(hass) -> None:
+    entry = _entry(2)
+    data = copy.deepcopy(dict(entry.data))
+    data["zones"][0]["absence_position"] = 55
+    entry = await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+    result = await _open(hass, "presence")
+    assert _suggested(result, "absence_position") == 55
+    # Home Assistant leaves an emptied optional field out of the input
+    result = await _send(hass, result, {"presence_entity_ids": [], "presence_policy": "any_home"})
+    await _finish(hass, await _send(hass, result, {"absence_delay_min": 30}))
+    assert entry.data["zones"][0]["absence_position"] == 10
+    assert next(iter(entry.runtime_data.coordinator.zones.values())).absence_position == 10
+    assert _suggested(await _open(hass, "presence"), "absence_position") == 10
+
+
+# --- what the inputs do in the running zone ---------------------------------------------------------------
+
+SHADE_HA = 50
+
+
+async def _boot_sun(zones, sector=None, **extra):
+    from dataclasses import replace
+
+    zones.zone_extra["ea"] = extra
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, SHADE_HA, None)])
+    coordinator = h.coord("ea")
+    if sector is not None:
+        coordinator.windows["wa"] = replace(
+            coordinator.windows["wa"], manual_sun_sector_start_deg=sector[0],
+            manual_sun_sector_end_deg=sector[1])
+    return h
+
+
+async def _sun_at(h, azimuth: float, elevation: float) -> list[tuple[str, int]]:
+    h.sun_up()
+    h.hass.states.async_set("sun.sun", "above_horizon", {
+        **h.hass.states.get("sun.sun").attributes, "azimuth": azimuth, "elevation": elevation})
+    await h.drive(h.refresh())
+    return [c[1:] for c in h.clock.calls()]
+
+
+@pytest.mark.parametrize(("azimuth", "elevation"), [(115.0, 40.0), (100.0, 20.0), (250.0, 40.0)])
+async def test_a_wider_manual_sun_sector_shades_in_the_added_range(zones, azimuth, elevation) -> None:
+    h = await _boot_sun(zones, (80.0, 280.0))
+    assert await _sun_at(h, azimuth, elevation) == [("cover.a1", SHADE_HA)]
+
+
+@pytest.mark.parametrize(("sector", "azimuth"), [
+    (None, 115.0),                   # automatic sector: 120 to 240 degrees
+    ((80.0, 280.0), 70.0),           # outside of the wider sector
+    ((150.0, 210.0), 130.0),         # a narrower one still limits
+    ((60.0, 300.0), 85.0),           # inside, but behind the plane of the window
+])
+async def test_the_sun_outside_of_the_sector_or_behind_the_window_does_not_shade(
+        zones, sector, azimuth) -> None:
+    h = await _boot_sun(zones, sector)
+    assert await _sun_at(h, azimuth, 40.0) == []
+
+
+@pytest.mark.parametrize(("value", "unit", "shaded"), [
+    (68.0, "°F", False), (86.0, "°F", True), (20.0, "°C", False), (30.0, "°C", True),
+    (30.0, None, True)])
+async def test_the_unit_of_the_weather_entity_decides_on_heat_protection(
+        zones, value, unit, shaded) -> None:
+    from dataclasses import replace
+
+    zones.hass.states.async_set("sensor.solar_test", "139")    # too little for shading by sun alone
+    h = await _boot_sun(zones, comfort_off=True, solar_sensor="sensor.solar_test")
+    coordinator = h.coord("ea")
+    coordinator._weather_entity_id = "weather.test"
+    coordinator._comfort_config = replace(coordinator._comfort_config, heat_protection_enabled=True)
+    h.hass.states.async_set("weather.test", "sunny", {
+        "temperature": value, **({"temperature_unit": unit} if unit else {})})
+    assert await _sun_at(h, 180.0, 60.0) == ([("cover.a1", SHADE_HA)] if shaded else [])

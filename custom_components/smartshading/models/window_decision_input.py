@@ -118,6 +118,12 @@ class WindowDecisionInput:
     # holds an opening-equivalent morning action.
     absence_resume_pending: bool = False
 
+    # True while absence_active is only kept from before the trackers dropped out
+    # (nobody is known to be home, nobody can be read as away).  Such an absence
+    # still keeps a cover from opening, but the TierOrchestrator does not let it
+    # open one further itself, e.g. out of the night position in the morning.
+    absence_kept_without_reading: bool = False
+
     # True while a configured solar sensor has not delivered its first value since
     # the start (bounded by the Coordinator).  The exposure then rests on the
     # weather estimate alone, so the TierOrchestrator does not let it start glare
@@ -205,6 +211,7 @@ def build_window_decision_input(
     contact_status: ContactStatus | None = None,
     presence_uncertain: bool = False,
     absence_resume_pending: bool = False,
+    absence_kept_without_reading: bool = False,
     # Heat protection hysteresis (v1.2.0-beta.1, T9) — see WindowDecisionInput
     # .heat_previously_active docstring.
     heat_previously_active: bool = False,
@@ -364,6 +371,7 @@ def build_window_decision_input(
         contact_status=contact_status,
         presence_uncertain=presence_uncertain,
         absence_resume_pending=absence_resume_pending,
+        absence_kept_without_reading=absence_kept_without_reading,
         heat_previously_active=heat_previously_active,
         current_position_internal=current_position_internal,
         morning_reconciliation_pending_target_internal=morning_reconciliation_pending_target_internal,

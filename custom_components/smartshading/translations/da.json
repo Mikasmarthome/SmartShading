@@ -149,7 +149,7 @@
           "absence_delay_use_system_default": "Brug systemstandard"
         },
         "data_description": {
-          "absence_position": "Afskærmningens position, mens zonen er ubenyttet, medmindre en stærkere beskyttelsesbeslutning gælder (0 = helt lukket, 100 = helt åben). Gælder for alle vinduer i denne zone.",
+          "absence_position": "Afskærmningens position, mens zonen er ubenyttet, medmindre en stærkere beskyttelsesbeslutning gælder (0 = helt lukket, 100 = helt åben). Gælder for alle vinduer i denne zone. Hvis feltet ryddes, gælder standardværdien 10 %.",
           "presence_policy": "Styrer, hvordan flere tilstedeværelsesenheder kombineres til ét signal. Nogen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: kun til stede når alle valgte personer er hjemme. Inverteret: vender betydningen af \"nogen hjemme\" om — til stede først, når nogen er bekræftet væk.",
           "absence_delay_use_system_default": "Vises kun, så længe denne zone stadig har indstillinger fra en ældre version, der ikke er konverteret. Når aktiveret, henter zonen fortsat sin fraværsforsinkelse fra den gamle systemindgang. Slå det fra for at angive zonens egen værdi på næste skærm. Der skal ikke oprettes eller ændres noget i den gamle systemindgang."
         }

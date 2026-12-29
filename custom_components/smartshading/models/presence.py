@@ -9,12 +9,9 @@ operating state" (that is a future Profile concern, out of scope for T5 —
 see engines/presence_engine.py module docstring for the full rationale on
 why VACATION_HOME/VACATION_AWAY are not PresencePolicy values).
 
-ANY_HOME is the legacy default: byte-for-byte the same aggregation
-Coordinator._read_presence() already performed before T5 (present if any
-configured person is confirmed home; absent once at least one is confirmed
-away and none are home; present as the safe default when nothing is
-readable at all). Existing configs without a stored presence_policy key
-default to ANY_HOME, reproducing pre-T5 behavior exactly.
+ANY_HOME is the default, also for existing configs without a stored
+presence_policy key: present if any configured person is confirmed home,
+absent once all of them are confirmed away.
 """
 from __future__ import annotations
 
@@ -32,13 +29,13 @@ class PresencePolicy(Enum):
     generalization in T5).
 
     ANY_HOME:
-      Present as soon as at least one configured, determinate entity is
-      "home". Absent once at least one is determinately away and none are
-      home. This is the legacy default — matches pre-T5 behavior exactly.
+      Present as soon as at least one configured entity is "home". Absent
+      once every entity is confirmed away. Nobody confirmed home and at
+      least one entity unreadable: INDETERMINATE (unknown is not away).
+      This is the default.
     ALL_HOME:
       Present only when EVERY configured entity is positively confirmed
-      "home" — unlike ANY_HOME/INVERTED_ANY_HOME, an indeterminate entity
-      does NOT get silently ignored here: since "ALL home" is a promise of
+      "home": since "ALL home" is a promise of
       unanimous confirmation, one unreadable entity (with none confirmed
       away) means unanimity genuinely cannot be confirmed, so the result is
       INDETERMINATE rather than a present verdict based on whoever happens
@@ -50,8 +47,8 @@ class PresencePolicy(Enum):
       _evaluate_all_home() for the full asymmetric-rule rationale).
     INVERTED_ANY_HOME:
       The exact boolean inversion of ANY_HOME's determinate verdict: absent
-      as soon as at least one entity is home, present once at least one is
-      determinately away and none are home. For setups where "home"
+      as soon as at least one entity is home, present once every entity is
+      confirmed away, INDETERMINATE in between. For setups where "home"
       indicates the opposite of the desired shading behavior (e.g. reusing
       existing person entities for an inverted automation intent) without
       needing to reconfigure or wrap the underlying entities.
@@ -70,8 +67,8 @@ class PresenceReading(Enum):
             -> (safe-default mapping) -> debouncer -> stable presence state
 
     INDETERMINATE means the configured policy could not reach a definitive
-    verdict (no entities configured, or every entity's state is currently
-    unknown/unavailable/missing). Mapping INDETERMINATE to a safe default
+    verdict (no entities configured, or the state of an unknown/unavailable/
+    missing entity could still change it). Mapping INDETERMINATE to a safe default
     (never falsely trigger absence from missing data) is the CALLER's
     responsibility (Coordinator._read_presence()), not this reading itself
     — keeping the 3-valued result honest about what is actually known.

@@ -768,3 +768,41 @@ async def test_a_failed_protection_is_tried_again_by_the_next_evaluation(zones):
     h.refresh("ea")
     await h.drive(horizon=30)
     assert [c[1] for c in h.clock.calls()][:3] == ["cover.a2", "cover.a3", "cover.a1"]
+
+
+@pytest.mark.parametrize("windows, back, expected", [
+    # one window: the cover that is back is its last one
+    ({"wa": THREE}, ["cover.a3"], ["cover.a3", "cover.a1", "cover.a2"]),
+    # one window per cover
+    ({"w1": ["cover.a1"], "w2": ["cover.a2"], "w3": ["cover.a3"]}, ["cover.a3"],
+     ["cover.a3", "cover.a1", "cover.a2"]),
+    # several windows with a cover that repeats and one that is back
+    ({"w1": ["cover.a1", "cover.a2"], "w2": ["cover.a3", "cover.a4"]}, ["cover.a2", "cover.a4"],
+     ["cover.a2", "cover.a4", "cover.a1", "cover.a3"]),
+])
+async def test_the_first_protection_goes_ahead_of_the_repeats_of_its_own_zone(
+        zones, monkeypatch, windows, back, expected):
+    from custom_components.smartshading import coordinator as cm
+
+    reported, build = {}, cm.build_execution_plan_result
+
+    def recorded(window_id, results):
+        reported[window_id] = [r.entity_id for r in results]
+        return build(window_id, results)
+
+    monkeypatch.setattr(cm, "build_execution_plan_result", recorded)
+    h = await _safety_zone(zones, windows=windows)
+    for cover in back:
+        _lose(h, cover)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    done, start = len(h.clock.calls()), h.clock.calls()[-1][0]
+    h.sim.covers.extend(back)
+    h.sim.tick()
+    resumed = h.clock.t
+    await h.drive(h.refresh("ea"))
+    calls = h.clock.calls()[done:]
+    assert [c[1:] for c in calls] == [(cover, 0) for cover in expected], "none is dropped or doubled"
+    assert [b[0] - a[0] for a, b in zip(calls, calls[1:])] == [2.0] * (len(expected) - 1)
+    assert calls[0][0] == max(start + 2.0, resumed), "sent as soon as the interval allows"
+    assert reported == windows, "every window still reports all of its covers, in their order"

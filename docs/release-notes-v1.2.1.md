@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with twenty-five fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with twenty-six fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -121,8 +121,16 @@ features, settings or entities, and safety thresholds are unchanged.
   radio gateway. They now follow each other every 2 s, across all zones; the first one
   still leaves at once unless another command was sent less than 2 s before. With ten
   covers the last one starts about 18 s after the first. While a protection is active
-  its commands are still repeated with every evaluation; such a repeat lets the first
-  protective commands of other zones go ahead. The thresholds are unchanged.
+  its commands are still repeated with every evaluation; first protective commands, of
+  the same zone and of others, go ahead of such repeats. The thresholds are unchanged.
+- **Coming home shortly after the absence move is acted on at once.** Between two commands
+  to a window SmartShading waits at least 3 minutes. If somebody came home less than
+  3 minutes after the covers had moved to the absence position, the opening or shading was
+  skipped and followed only with the next periodic evaluation, up to 5 minutes later. The
+  first command after an absence no longer waits for this interval, in every behavior mode
+  and for every cover of the window. A cover that is still closing turns round, and this is
+  not taken for a manual override. This applies only when presence is clearly "home", not
+  when it is unknown. Protection, the night and manual overrides are unchanged.
 - **Diagnostics: a target of 0 (fully closed) is exported as 0** instead of
   falling back to the recommendation.
 - **Diagnostics: `safety_holds.latched` counts active holds only**, no longer every
@@ -179,7 +187,7 @@ source archive into your configuration and restart.
 
 - 6410 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 933 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
+- 958 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
   and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
   is not fully validated.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1

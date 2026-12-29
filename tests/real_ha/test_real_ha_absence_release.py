@@ -179,3 +179,255 @@ async def test_a_later_departure_and_return_is_a_fresh_release(zones):
     second = h.clock.calls()[first_round:]
     assert {(c[1], c[2]) for c in second if c[2] == 100} == {
         ("cover.a1", 100), ("cover.a2", 100), ("cover.b1", 100)}
+
+
+# --- the first command after a confirmed absence does not wait for the action interval ---
+
+MODES = ["fully_automatic", "absence_and_schedule", "absence_only"]
+
+
+async def _soon(h, seconds=11, until=None):
+    """A few seconds later (far less than the minimum action interval of 3 minutes)."""
+    if h.hass.states.get("sensor.solar_test") is not None:
+        h.hass.states.async_set("sensor.solar_test", "40", force_update=True)
+    await h.settle()                            # a running evaluation ends first
+    await h.fire_ha_timers(seconds)
+    if until is None:
+        await h.drive(horizon=h.clock.t + 90)
+    else:
+        await h.drive(until=until)
+
+
+async def _leave_and_catch_it_closing(h, seconds):
+    """The absence move of the only cover is sent; stop the clock ``seconds`` later."""
+    h.hass.states.async_set(PERSON, "not_home")
+    await _soon(h, until=lambda: len(h.clock.calls()) == 1)
+    await h.settle()
+    h.clock.t += seconds
+    h.sim.tick()
+    # a new command makes it turn round from where it is
+    h.sim.pos["cover.a1"] = h.hass.states.get("cover.a1").attributes["current_position"]
+
+
+async def _leave_shortly(h):
+    done = len(h.clock.calls())
+    h.hass.states.async_set(PERSON, "not_home")
+    await _soon(h)
+    await _soon(h, 1)
+    return [c[1:] for c in h.clock.calls()[done:]]
+
+
+async def _return(h, state="home"):
+    done = len(h.clock.calls())
+    h.hass.states.async_set(PERSON, state)
+    await _soon(h)
+    await _soon(h, 1)
+    return [c[1:] for c in h.clock.calls()[done:]]
+
+
+def _set_mode(h, mode):
+    from dataclasses import replace
+
+    from custom_components.smartshading.models.window import WindowBehaviorMode
+
+    for coordinator in (e.runtime_data.coordinator for e in h.entries.values()):
+        for window_id, window in list(coordinator.windows.items()):
+            coordinator.windows[window_id] = replace(
+                window, behavior_mode=WindowBehaviorMode(mode))
+
+
+async def _boot_group(zones, covers=("cover.a1", "cover.a2"), absence=ABSENCE_HA, sensor=True, **kwargs):
+    zones.hass.states.async_set(PERSON, "home")
+    extra = {"presence": [PERSON], "absence_position": absence}
+    if sensor:
+        zones.hass.states.async_set("sensor.solar_test", "40")
+        extra.update(comfort_off=True, solar_sensor="sensor.solar_test")
+    zones.zone_extra["ea"] = extra
+    h = await zones.boot([("ea", {"wa": list(covers)}, SHADE_HA, "binary_sensor.rain_a")], **kwargs)
+    h.sun_up()
+    await h.drive(h.refresh())
+    return h
+
+
+def _overridden(h):
+    from homeassistant.util import dt as dt_util
+    c = h.coord("ea")
+    return c._override_detector.get("wa", dt_util.utcnow()), dict(c._cover_stop_holds)
+
+
+@pytest.mark.parametrize("mode", MODES)
+async def test_coming_home_shortly_after_the_absence_move_opens_at_once(zones, mode):
+    h = await _boot_group(zones)
+    _set_mode(h, mode)
+    assert await _leave_shortly(h) == [("cover.a1", ABSENCE_HA), ("cover.a2", ABSENCE_HA)]
+    assert await _return(h) == [("cover.a1", 100), ("cover.a2", 100)]
+
+
+async def test_coming_home_shortly_after_the_absence_move_shades_at_once(zones):
+    h = await _boot_group(zones, sensor=False)
+    _set_mode(h, "fully_automatic")
+    await h.pass_time(200)                      # shaded, and the interval has passed
+    assert await _leave_shortly(h) == [("cover.a1", ABSENCE_HA), ("cover.a2", ABSENCE_HA)]
+    assert await _return(h) == [("cover.a1", SHADE_HA), ("cover.a2", SHADE_HA)]
+
+
+@pytest.mark.parametrize("state", ["unknown", "unavailable"])
+async def test_an_unknown_presence_does_not_lift_the_interval(zones, state):
+    h = await _boot_group(zones)
+    await _leave_shortly(h)
+    assert await _return(h, state) == []
+    # ... and does not use up the release either
+    assert await _return(h) == [("cover.a1", 100), ("cover.a2", 100)]
+
+
+async def test_shading_under_an_unknown_presence_keeps_the_interval(zones):
+    h = await _boot_group(zones, covers=("cover.a1",), sensor=False)
+    await h.pass_time(200)
+    await _leave_shortly(h)
+    assert await _return(h, "unknown") == []
+    assert await _return(h) == [("cover.a1", SHADE_HA)]
+
+
+async def test_only_the_first_command_after_the_absence_skips_the_interval(zones):
+    h = await _boot_group(zones)
+    await _leave_shortly(h)
+    assert len(await _return(h)) == 2
+    c = h.coord("ea")
+    assert c._absence_release_covers == set()
+    assert not c.guard.can_send_action("wa", c._current_states["wa"], datetime.now(timezone.utc))
+
+
+@pytest.mark.parametrize("absence", [0, ABSENCE_HA])
+@pytest.mark.parametrize("seconds", [0.5, 6.0, 12.0])
+async def test_a_cover_still_closing_turns_round_and_is_no_manual_override(zones, absence, seconds):
+    h = await _boot_group(zones, covers=("cover.a1",), absence=absence)
+    await _leave_and_catch_it_closing(h, seconds)
+    assert h.hass.states.get("cover.a1").state == "closing"
+    assert await _return(h) == [("cover.a1", 100)]
+    for _ in range(4):
+        h.clock.t += 20
+        h.sim.tick()
+        await h.drive(h.refresh())
+        assert _overridden(h) == (None, {})
+    assert h.sim.pos["cover.a1"] == 100 and len(h.clock.calls()) == 2
+
+
+async def test_a_late_report_of_the_absence_move_is_no_manual_override(zones):
+    # The cover reports with a delay: when somebody comes home it still shows "open, 100",
+    # and only later the position it had reached on its way down.
+    h = await _boot_group(zones, covers=("cover.a1",), absence=0,
+                          behaviours={"cover.a1": "delayed"}, delay={"cover.a1": 30.0})
+    await _leave_and_catch_it_closing(h, 5)
+    assert h.hass.states.get("cover.a1").state == "open"
+    assert await _return(h) == [("cover.a1", 100)]
+    h.sim.covers.remove("cover.a1")
+    for state, position in (("closing", 70), ("opening", 65), ("opening", 85), ("open", 100)):
+        h.hass.states.async_set("cover.a1", state, {"supported_features": 15, "current_position": position})
+        await h.drive(h.refresh())
+        assert _overridden(h) == (None, {}), (state, position)
+    assert len(h.clock.calls()) == 2
+
+
+async def test_a_stop_by_hand_after_the_turn_is_still_a_manual_override(zones):
+    h = await _boot_group(zones, covers=("cover.a1",), absence=0)
+    await _leave_and_catch_it_closing(h, 15)
+    h.hass.states.async_set(PERSON, "home")
+    await _soon(h, until=lambda: len(h.clock.calls()) == 2)
+    await h.settle()
+    h.sim.motion.pop("cover.a1")
+    h.sim.pos["cover.a1"] = 60
+    h.sim.publish("cover.a1")
+    await h.drive(h.refresh())
+    assert _overridden(h)[0] is not None
+
+
+async def test_a_manual_override_still_blocks_the_command_on_return(zones):
+    h = await _boot_group(zones, covers=("cover.a1",))
+    await _leave_shortly(h)
+    h.sim.motion.clear()
+    h.sim.pos["cover.a1"] = 70
+    h.sim.tick()
+    await h.drive(h.refresh())
+    assert _overridden(h)[0] is not None
+    assert await _return(h) == []
+
+
+async def test_a_night_move_on_return_keeps_the_interval(zones):
+    """The night starts in the same moment: its command waits as it always did."""
+    from dataclasses import replace
+    from datetime import time
+
+    from custom_components.smartshading.engines.lifecycle_engine import MorningTrigger, NightTrigger
+
+    h = await _boot_group(zones, covers=("cover.a1",))
+    await _leave_shortly(h)
+    c = h.coord("ea")
+    c._lifecycle_config = replace(
+        c._lifecycle_config, night_enabled=True, night_trigger=NightTrigger.FIXED_TIME,
+        night_fixed_time=time(12, 30), night_position=0, morning_enabled=True,
+        morning_trigger=MorningTrigger.FIXED_TIME, morning_fixed_time=time(7, 0))
+    assert await _return(h) == []
+    assert c._current_states["wa"].value == "night_closed"
+    await h.pass_time(200)
+    await h.drive(h.refresh())
+    assert [x[1:] for x in h.clock.calls()][1:] == [("cover.a1", 0)]
+
+
+async def test_rain_on_return_is_sent_and_the_interval_applies_afterwards(zones):
+    h = await _boot_group(zones, covers=("cover.a1",))
+    await _leave_shortly(h)
+    h.rain("binary_sensor.rain_a")
+    assert (await _return(h))[0] == ("cover.a1", 0)
+    assert h.coord("ea")._absence_release_covers == set()
+
+
+async def test_a_cover_that_fails_on_return_is_tried_again_at_once(zones, monkeypatch):
+    from custom_components.smartshading import coordinator as cm
+    from custom_components.smartshading.cover_control.execution_result import build_failed_result
+
+    h = await _boot_group(zones)
+    await _leave_shortly(h)
+    failed, send = [], cm.dispatch_cover_intent
+
+    async def flaky(hass, intent, **kwargs):
+        if intent.cover_entity_id == "cover.a1" and not failed:
+            failed.append(1)
+            return build_failed_result(intent, error="gateway busy", reason="gateway busy",
+                                       sent_at_utc=kwargs["now_utc"])
+        return await send(hass, intent, **kwargs)
+
+    monkeypatch.setattr(cm, "dispatch_cover_intent", flaky)
+    assert await _return(h) == [("cover.a2", 100)]
+    assert h.coord("ea")._absence_release_covers == {"cover.a1"}
+    done = len(h.clock.calls())
+    await h.drive(h.refresh())
+    assert [c[1:] for c in h.clock.calls()[done:]] == [("cover.a1", 100)]
+    assert h.coord("ea")._absence_release_covers == set()
+
+
+async def test_a_second_arrival_during_the_return_does_not_lose_the_command(zones):
+    zones.hass.states.async_set("person.second", "not_home")
+    h = await _boot_group(zones)
+    await _leave_shortly(h)
+    h.hass.states.async_set(PERSON, "home")
+    await h.fire_ha_timers(11)
+    h.coord("ea")._dispatch_generation += 1     # a newer event overtakes the first evaluation
+    await _soon(h)
+    await h.drive(h.refresh())
+    assert {c[1:] for c in h.clock.calls()[2:]} == {("cover.a1", 100), ("cover.a2", 100)}
+
+
+async def test_a_cover_that_is_back_later_does_not_lift_the_interval_of_the_others(zones):
+    h = await _boot_group(zones, sensor=False)
+    await h.pass_time(200)
+    await _leave_shortly(h)
+    h.sim.covers.remove("cover.a1")
+    h.hass.states.async_set("cover.a1", "unavailable")
+    h.hass.states.async_set("sun.sun", "above_horizon", WEAK_SUN)
+    assert await _return(h) == [("cover.a2", 100)]
+    h.sim.covers.append("cover.a1")
+    h.sim.tick()
+    h.hass.states.async_set("sun.sun", "above_horizon", {**WEAK_SUN, "elevation": 60.0})
+    done = len(h.clock.calls())
+    await h.drive(h.refresh())
+    assert [c[1:] for c in h.clock.calls()[done:]] == [("cover.a1", SHADE_HA)]

@@ -480,7 +480,7 @@ Cover movement follows one fixed rule; there are no pacing modes to choose from.
   skipped individually and causes no waiting time.
 - **Safety first** — storm, wind and rain protection never wait for a package; their commands are only kept at
   least 2 seconds apart, and an unavailable cover does not hold back the others. A cover without a
-  known state still gets them, and a repeated command lets the first ones of other zones go ahead. Safety
+  known state still gets them, and the first ones go ahead of repeated ones. Safety
   commands are served before normal movements that are still waiting, across all zones, and they end running
   waits and settle pauses of normal movements. Nothing of the interrupted movements is replayed: the affected zones evaluate afresh
   afterwards. SmartShading does not send stop commands to movements that were already running.

@@ -677,6 +677,9 @@ class _WindowComputeState:
     # True when a contact-driven night-contact move bypassed the minimum action
     # interval this cycle (Option B immediate reaction) — read-only diagnostics.
     min_interval_bypassed: bool = False
+    # The bypass is the first command after an absence, judged per cover (see
+    # SmartShadingCoordinator._absence_release_covers).
+    absence_release: bool = False
     # Tilt target (Steps 9G10f-d/e): None for non-tilt covers and non-shading states.
     # Set by calculate_simple_tilt_target(); gated by exec_cap.supports_tilt
     # and tilt_control_enabled; only VENETIAN_BLIND covers produce a value.
@@ -1759,6 +1762,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # (normalized id): (position before, commanded target, both internal; monotonic
         # end of the bounded window).  Instance state: gone with unload/reload.
         self._own_motion: dict[str, tuple[int, int, float]] = {}
+        #: Start and target of the absence move a cover was called back from, while the
+        #: newer entry in _own_motion lasts.
+        self._own_motion_turned: dict[str, tuple[int, int]] = {}
         # Covers (normalized id) recognised as stopped on the way to our own target, other
         # than the window's first cover (that one is the window override's business).
         # Instance state like the override: gone with unload/reload.
@@ -1843,6 +1849,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # plain runtime-only int, reset to 0 on every restart/reload, used
         # only by the two dispatch-time staleness checks in the Pass-2 loop.
         self._dispatch_generation: int = 0
+        # Covers an absence was in force for that have not been sent anywhere since.
+        self._absence_release_covers: set[str] = set()
         # Cover -> position (HA) its running protection was last sent to.
         self._protection_sent: dict[str, int | None] = {}
         # T22 Phase 4b: cancellation signal for the currently-running
@@ -2932,7 +2940,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
     def _record_own_motion(
         self, window_id: str, entity_id: str, target_internal: int, cap,
-        *, travel_ended: bool,
+        *, travel_ended: bool, absence_release: bool = False,
     ) -> None:
         """Remember that SmartShading just commanded the window's observed (first)
         cover: where it stood in this cycle's evaluation, where it was sent, and how
@@ -2940,6 +2948,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         or estimated within the plan leaves nothing to remember: what the cover
         reports afterwards is judged against the target alone."""
         key = _normalize_cover_id(entity_id)
+        # A cover called back from an absence move that may still be running: what it
+        # reports late, or while it turns round, can lie on that earlier way.
+        self._own_motion_turned.pop(key, None)
+        turned_from = (
+            self._own_motion[key][:2]
+            if absence_release and self._heads_elsewhere(entity_id, target_internal) else None)
         # Where THIS cover stood: the fresh reading taken right before it was sent;
         # for a command that did not pass a live validation (Safety), the window's
         # evaluation reading, which is only valid for the window's first cover.
@@ -2955,6 +2969,18 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             start_position_ha=100 - start, target_position_ha=100 - target_internal,
             travel_time_open_s=cap.travel_time_open_s, travel_time_close_s=cap.travel_time_close_s)
         self._own_motion[key] = (start, target_internal, _monotonic() + estimate + _OWN_MOTION_MARGIN_S)
+        if turned_from is not None:
+            self._own_motion_turned[key] = turned_from
+
+    def _heads_elsewhere(self, cover_id: str, target_internal: int | None) -> bool:
+        """True while the last command may still move this cover to another position than
+        ``target_internal``: where it stands now says nothing about where it ends up."""
+        entry = self._own_motion.get(_normalize_cover_id(cover_id))
+        return (
+            entry is not None and target_internal is not None and _monotonic() <= entry[2]
+            and not positions_within_tolerance(
+                entry[1], target_internal, ExecutionCapability().position_tolerance)
+        )
 
     def _window_cover_group_id(self, window_id: str) -> str | None:
         window = self.windows.get(window_id)
@@ -3004,7 +3030,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             return False
         start, target, until = entry
         tolerance = self._override_detection_tolerance
-        if abs(observed_internal - target) <= tolerance:
+        turned_from = self._own_motion_turned.get(key, ())
+        if abs(observed_internal - target) <= tolerance and not turned_from:
             self._own_motion.pop(key, None)
             return False
         if _monotonic() > until:
@@ -3013,7 +3040,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             return False
         if self._own_motion_stopped_halfway(cover_id, snapshot):
             return False
-        return min(start, target) - tolerance <= observed_internal <= max(start, target) + tolerance
+        span = (start, target, *turned_from)
+        return min(span) - tolerance <= observed_internal <= max(span) + tolerance
 
     def _judge_own_motion(self, window_id: str, cover_id: str | None, snapshot) -> bool:
         """Judge the own-command reference of ``cover_id`` against what the cover reports.
@@ -7460,6 +7488,28 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     and not _cs_reading.is_stale
                 ),
             )
+            # The first command to a cover after a confirmed absence does not wait for
+            # the interval either: somebody came home, and the absence move may have been
+            # sent just before.  Only while presence is definitively home; the night keeps
+            # the interval, and every other check still applies.
+            _absence_release_pending: list[str] = []
+            if absence_active:
+                if wdi.effective_behavior.absence_position is not None:
+                    self._absence_release_covers.update(
+                        _normalize_cover_id(c)
+                        for c in self._dispatchable_cover_ids(window, False))
+            elif (
+                self._cycle_presence_reading is PresenceReading.PRESENT
+                and tier_decision.shading_state not in (
+                    ShadingState.NIGHT_CLOSED, ShadingState.NIGHT_VENT)
+            ):
+                _absence_release_pending = [
+                    c for c in self._dispatchable_cover_ids(window, False)
+                    if _normalize_cover_id(c) in self._absence_release_covers
+                    and self._cover_can_be_commanded(window, c, False, now)
+                ]
+            _absence_release = bool(_absence_release_pending) and not _min_interval_bypassed
+            _min_interval_bypassed = _min_interval_bypassed or _absence_release
             # Comfort Movement Stability Hold (v1.1.1, tightened v1.1.2,
             # extended B3-010): throttles repeated real non-priority
             # dispatches for the same window — Solar/Heat/Glare comfort
@@ -7565,9 +7615,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 # but another cover of the group is not, "same position" must not
                 # block the window: each cover is validated on its own later.
                 _filter_current_internal = _exec_snapshot.assumed_position_internal
-                if (
-                    not _is_safety
-                    and self._group_member_off_target(window, _exec_target_internal, now)
+                if not _is_safety and (
+                    self._group_member_off_target(window, _exec_target_internal, now)
+                    or any(
+                        self._heads_elsewhere(c, _exec_target_internal)
+                        for c in _absence_release_pending)
                 ):
                     _filter_current_internal = None
                 # One unavailable cover, the first one included, must not hold back
@@ -7846,6 +7898,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 obs_enabled=obs_enabled,
                 active_control_enabled=_exec.active_control_enabled,
                 min_interval_bypassed=_min_interval_bypassed,
+                absence_release=_absence_release,
                 new_state=new_state,
                 exec_entity_id=_exec_entity_id,
                 exec_cap=_exec_cap,
@@ -8122,9 +8175,24 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 _zone_order, _window_order_in_zone,
             )
 
+        # First protective commands go ahead of the repeats of this zone: windows whose
+        # protection only starts now, then the waiting covers of windows that also
+        # repeat (an early visit that sends just those), then everything else in its
+        # usual order.  Nothing is dropped, only the order changes.
+        _visits: list = []
+        _early_results: dict[tuple[str, str], object] = {}
+        for window_id, s in _ordered_window_states:
+            _covers = set(self._dispatchable_cover_ids(s.window, True)) if s.is_safety else set()
+            _starts = bool(_covers & _first_protection)
+            _repeats = bool(_covers & self._protection_sent.keys())
+            if _starts and _repeats:
+                _visits.append((1, window_id, s, True))
+            _visits.append((0 if _starts and not _repeats else 2, window_id, s, False))
+        _visits.sort(key=lambda visit: visit[0])
+
         # For harmonized windows, the filter result is replaced with a new one
         # carrying the group's harmonized target_position_ha before plan building.
-        for window_id, s in _ordered_window_states:
+        for _, window_id, s, _first_only in _visits:
             if _deferred_comfort_states is not None and not s.is_safety:
                 # Every safety window of this cycle has been dispatched by now.
                 _pending_comfort = _deferred_comfort_states
@@ -8172,6 +8240,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 )
                 _exec_results = []
                 for _intent in _exec_plan.intents:
+                    if _first_only and _intent.cover_entity_id not in _first_protection:
+                        continue
+                    _early = _early_results.get((window_id, _intent.cover_entity_id))
+                    if _early is not None:
+                        _exec_results.append(_early)
+                        continue
                     _first_protection.discard(_intent.cover_entity_id)
                     if not _intent.allowed:
                         # CommandFilter blocked this intent — no dispatch.
@@ -8434,6 +8508,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                         _intent_result.failure_exception_type,
                                     )
                         _exec_results.append(_intent_result)
+                if _first_only:
+                    # The window is completed by its regular visit.
+                    _early_results.update(
+                        ((window_id, _r.entity_id), _r) for _r in _exec_results)
+                    continue
                 _exec_plan_result = build_execution_plan_result(window_id, _exec_results)
 
                 # B3-010 R12: resolve a still-pending Morning occurrence
@@ -8567,11 +8646,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                             # trustworthy immediately.
                             if not _sent_cap.has_reliable_position_feedback:
                                 self._override_detector.suppress_next_override_tick(window_id)
+                            _sent_key = _normalize_cover_id(_sent_result.entity_id)
                             self._record_own_motion(
                                 window_id, _sent_result.entity_id,
                                 _sent_result.target_position_internal, _sent_cap,
-                                travel_ended=_sent_result.completion_status == "completed")
-                            _sent_key = _normalize_cover_id(_sent_result.entity_id)
+                                travel_ended=_sent_result.completion_status == "completed",
+                                absence_release=(
+                                    s.absence_release
+                                    and _sent_key in self._absence_release_covers))
+                            if not absence_active:
+                                self._absence_release_covers.discard(_sent_key)
                             if _exec_plan_result.any_failed:
                                 self.guard.record_action_sent(_sent_key, now)
                                 self._cover_movement_holds.setdefault(
@@ -9656,6 +9740,16 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # plan is built, refreshed by the live validation right before the send.
         cover_state_by_entity: dict[str, tuple] = {}
 
+        def _released(s, cover_id):
+            return (
+                s.absence_release
+                and _normalize_cover_id(cover_id) in self._absence_release_covers)
+
+        def _called_back(s, intent):
+            """Still on its absence move when somebody comes home: not at any target yet."""
+            return _released(s, intent.cover_entity_id) and self._heads_elsewhere(
+                intent.cover_entity_id, intent.target_position_internal)
+
         for window_id, s in ordered_window_states:
             harm = harmonization[window_id]
             exec_filter_for_dispatch = _harmonized_filter_for_dispatch(
@@ -9691,7 +9785,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 classification = classify_cover_intent(
                     intent,
                     current_position_ha=(
-                        _own_snap.current_position_ha if _own_snap is not None
+                        None if _called_back(s, intent)
+                        else _own_snap.current_position_ha if _own_snap is not None
                         else (
                             s.exec_snapshot.current_position_ha
                             if s.exec_snapshot is not None else None)
@@ -10044,6 +10139,19 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 if fresh_snapshot.assumed_position_internal is not None
                 else fresh_snapshot.current_position_internal
             )
+            if _called_back(s, intent):
+                _own_position_internal = None
+            # The window's cooldown was checked when the plan was made; this is the
+            # cover's own one after a cycle in which another cover failed.  After an
+            # absence the window passed only for the covers that still wait for their
+            # first command: any other one keeps the window's cooldown as well.
+            _interval_allowed = _released(s, intent.cover_entity_id) or (
+                s.min_interval_bypassed and not s.absence_release
+            ) or (
+                self.guard.can_send_action(_cover_key, s.new_state, dt_util.utcnow())
+                and (not s.absence_release or self.guard.can_send_action(
+                    window_id, s.new_state, dt_util.utcnow()))
+            )
             filt = CommandFilter().evaluate(
                 target_position_internal=intent.target_position_internal,
                 current_position_internal=_own_position_internal,
@@ -10051,12 +10159,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 is_safety=False,
                 is_manual_override=current_override is not None,
                 is_cover_available=fresh_snapshot.available,
-                # The window's cooldown was checked when the plan was made; this is the
-                # cover's own one after a cycle in which another cover failed.
-                state_guard_allowed=(
-                    s.min_interval_bypassed
-                    or self.guard.can_send_action(_cover_key, s.new_state, dt_util.utcnow())
-                ),
+                state_guard_allowed=_interval_allowed,
                 execution_capability=ExecutionCapability(),
                 invert_position=fresh_cap.invert_position,
                 comfort_hold_allowed=not comfort_hold_held,

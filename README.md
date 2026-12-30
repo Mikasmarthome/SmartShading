@@ -513,6 +513,10 @@ Cover movement follows one fixed rule; there are no pacing modes to choose from.
 - **Each cover on its own** — a cover is judged by its own state, not by the first cover of its window. One
   that is already at its target, already travelling there, unavailable or not controlled by this zone is
   skipped individually and causes no waiting time.
+- **Failed commands** — if the cover's integration reports an error, at once or later, the command is shown as
+  failed and sent again with the next evaluation that still wants it. SmartShading does not wait for the result;
+  a call that never returns counts as sent. If the cover drives all the same after such an error, that is not
+  read as moved by hand, and neither is a stop on that way.
 - **Safety first** — storm, wind and rain protection never wait for a package; their commands are only kept at
   least 2 seconds apart, and an unavailable cover does not hold back the others. A cover without a
   known state still gets them, and the first ones go ahead of repeated ones. Safety

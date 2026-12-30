@@ -270,7 +270,7 @@ def _zone_maps(states):
 _NOW = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 
-async def _fake_sent_dispatch(hass, intent, *, now_utc):
+async def _fake_sent_dispatch(hass, intent, *, now_utc, **_kw):
     return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
 
@@ -343,7 +343,7 @@ class TestOverlappingCycles:
         _setup_coord(coord, [s1], current_position_by_entity={"cover.w1": 0})
         dispatch_calls = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -394,7 +394,7 @@ class TestOverlappingCycles:
         _setup_coord(coord, [s1], current_position_by_entity={"cover.w1": 0})
         active = {"count": 0, "max": 0}
 
-        async def dispatch_and_track(hass, intent, *, now_utc):
+        async def dispatch_and_track(hass, intent, *, now_utc, **_kw):
             active["count"] += 1
             active["max"] = max(active["max"], active["count"])
             try:
@@ -441,7 +441,7 @@ class TestOverlappingCycles:
         _setup_coord(coord, [s1], current_position_by_entity={"cover.w1": 0})
         dispatch_calls = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -541,7 +541,7 @@ class TestTaskLifecycle:
         _setup_coord(coord, [s1])
         seen_during_run = {"task": None, "cancellation": None}
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             seen_during_run["task"] = coord._active_comfort_dispatch_task
             seen_during_run["cancellation"] = coord._active_dispatch_cancellation
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)

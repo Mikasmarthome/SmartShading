@@ -1100,6 +1100,8 @@ async def _refuse(cover, go):
 async def _evaluate(h, minutes=5, entry_id="ea"):
     h.frozen.tick(60 * minutes)
     h.clock.t += 60 * minutes
+    h.sim.tick()
+    await h.settle()
     await h.drive(h.refresh(entry_id))
     await h.settle()
 
@@ -1151,3 +1153,166 @@ async def test_a_command_that_never_returns_holds_up_nothing(zones):
     finally:
         stuck.set()
         await h.settle()
+
+
+# --- a command that fails after it was sent (a gateway that gives up after seconds) --------
+
+def _gives_up(h, after=10.0, *, drives=False, only=None):
+    """The call runs for ``after`` seconds and then raises; the cover stands still or,
+    with ``drives``, starts at that moment all the same."""
+    async def behave(cover, go):
+        if only is not None and cover not in only:
+            go()
+            return
+        await h.clock.sleep(after)
+        if drives:
+            go()
+        raise HomeAssistantError("timeout")
+
+    return behave
+
+
+def _overrides(h, entry_id="ea"):
+    return h.coord(entry_id)._override_detector.active_overrides_snapshot(NOW())
+
+
+async def _late(h, seconds=30):
+    end = h.clock.t + seconds
+    await h.drive(horizon=end)
+    h.clock.t = max(h.clock.t, end)
+    h.sim.tick()
+    await h.settle()
+
+
+@pytest.mark.parametrize("shade", [0, 50])       # without and with a wait for the travel
+@pytest.mark.parametrize("behaviour", ["real", "assumed"])
+async def test_a_late_failure_is_shown_and_the_command_sent_again(zones, shade, behaviour):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, shade, None)],
+                         behaviours={"cover.a1": behaviour})
+    _service(h, _gives_up(h))
+    await _run(h)
+    await _late(h)
+    assert _diag(h).service_call_failed and not _diag(h).service_call_sent
+    assert "timeout" in _diag(h).execution_error
+    for count in (2, 3, 4):
+        await _evaluate(h)
+        await _late(h)
+        assert len(h.clock.calls()) == count
+        assert _overrides(h) == [] and _diag(h).service_call_failed
+
+
+async def test_a_late_failure_concerns_only_its_own_cover(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1", "cover.a2"]}, 0, None)])
+    _service(h, _gives_up(h, only=["cover.a2"]))
+    await _run(h)
+    await _late(h)
+    assert _diag(h).service_call_failed and _diag(h).service_call_sent
+    await _evaluate(h)
+    assert [c[1] for c in h.clock.calls()] == ["cover.a1", "cover.a2", "cover.a2"]
+
+
+async def test_a_protection_command_that_fails_late_is_shown_and_repeated(zones):
+    h = await _safety_zone(zones, covers=["cover.a1"])
+    _service(h, _gives_up(h))
+    _trigger(h, "rain")
+    await _late(h)
+    assert _diag(h).safety_result_failed and not _diag(h).service_call_sent
+    before = len(h.clock.calls())
+    await _evaluate(h)
+    assert len(h.clock.calls()) == before + 1
+
+
+@pytest.mark.parametrize("shade", [0, 50])
+@pytest.mark.parametrize("travel", [20.0, 400.0])     # arrived / still under way at the next look
+async def test_a_cover_that_drives_after_the_late_failure_was_not_moved_by_hand(zones, shade, travel):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, shade, None)], travel={"cover.a1": travel})
+    _service(h, _gives_up(h, drives=True))
+    await _run(h)
+    await _late(h)
+    for _ in range(4):
+        await _evaluate(h)
+        await _late(h)
+        assert _overrides(h) == [] and h.coord("ea")._cover_stop_holds == {}
+
+
+@pytest.mark.parametrize("cover", ["cover.a1", "cover.a2"])
+async def test_a_cover_that_stops_on_the_way_after_a_late_failure_was_not_stopped_by_hand(zones, cover):
+    h = await zones.boot([("ea", {"wa": ["cover.a1", "cover.a2"]}, 0, None)])
+    _service(h, _gives_up(h, only=[cover]))
+    await _run(h)
+    await _late(h)
+    h.sim.motion.pop(cover, None)
+    h.sim.pos[cover] = 60
+    h.sim.tick()
+    before = len(h.clock.calls())
+    await _evaluate(h)
+    assert _overrides(h) == [] and h.coord("ea")._cover_stop_holds == {}
+    assert [c[1] for c in h.clock.calls()[before:]] == [cover]
+
+
+async def test_a_movement_by_hand_after_a_late_failure_is_still_recognised(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)])
+    _service(h, _gives_up(h))
+    await _run(h)
+    await _late(h)
+    h.sim.pos["cover.a1"] = 20                          # beyond the target of 50
+    h.sim.tick()
+    await _evaluate(h)
+    assert len(_overrides(h)) == 1
+
+
+async def test_an_old_failure_does_not_take_back_a_newer_command(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, RAIN_A)])
+    gives_up = asyncio.Event()
+
+    async def behave(cover, go):
+        if len(h.clock.calls()) == 1:                   # the shading command
+            await gives_up.wait()
+            raise HomeAssistantError("timeout")
+        go()                                            # the protection command
+
+    _service(h, behave)
+    await _run(h)
+    await _late(h)
+    h.rain(RAIN_A)
+    await _late(h)
+    coordinator = h.coord("ea")
+    assert [c[2] for c in h.clock.calls()] == [50, 0] and h.sim.pos["cover.a1"] == 0
+    assert _diag(h).is_safety and _diag(h).service_call_sent
+
+    def known():
+        return (_diag(h), dict(coordinator._own_motion), dict(coordinator._failed_commands),
+                coordinator.assumed_state_manager.get_state("cover.a1", NOW()))
+
+    before = known()
+    gives_up.set()                                      # only now the older call fails
+    await h.settle()
+    assert known() == before
+    await _evaluate(h)
+    assert _overrides(h) == [] and _diag(h).safety_result_failed is False
+
+
+async def test_a_morning_opening_that_fails_late_is_sent_again(zones):
+    from custom_components.smartshading.engines import morning_reconciliation as mr
+
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 0, None)])
+    _service(h, _gives_up(h))
+    coordinator = h.coord("ea")
+    coordinator._set_morning_occurrence("wa", mr.start_occurrence(
+        window_id="wa", occurrence_date=NOW().date(), target_position_internal=30, now=NOW()))
+    await h.drive(h.refresh("ea"))
+    await _late(h)
+    await _evaluate(h)
+    await _late(h)
+    assert [c[2] for c in h.clock.calls()] == [70, 70]
+
+
+async def test_a_late_failure_after_the_zone_was_unloaded_does_nothing(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 0, None)])
+    _service(h, _gives_up(h))
+    await _run(h)
+    coordinator = h.coord("ea")
+    assert await h.hass.config_entries.async_unload("ea")
+    del h.entries["ea"]
+    await _late(h)
+    assert not coordinator.data.execution_diagnostics["wa"].service_call_failed

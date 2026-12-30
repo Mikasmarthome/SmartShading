@@ -338,7 +338,7 @@ def _ordered(states):
     return [(s.window.id, s) for s in states]
 
 
-async def _fake_sent_dispatch(hass, intent, *, now_utc):
+async def _fake_sent_dispatch(hass, intent, *, now_utc, **_kw):
     return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
 
@@ -553,7 +553,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
         _setup_coord_for_dispatch(coord, [s])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.target_position_ha)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -595,7 +595,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
 
         calls2 = []
 
-        async def fake2(hass, intent, *, now_utc):
+        async def fake2(hass, intent, *, now_utc, **_kw):
             calls2.append(intent.target_position_ha)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -640,7 +640,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
         _setup_coord_for_dispatch(coord, [s2], current_position_by_entity={"cover.w1": 70})
         calls2 = []
 
-        async def fake2(hass, intent, *, now_utc):
+        async def fake2(hass, intent, *, now_utc, **_kw):
             calls2.append(intent.target_position_ha)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -668,7 +668,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
         _setup_coord_for_dispatch(coord, [s1, s2])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append((intent.cover_entity_id, intent.target_position_ha))
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -692,7 +692,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
         s = _state_from_decision(window, zone, decision)
         _setup_coord_for_dispatch(coord, [s])
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             raise AssertionError("must not dispatch a stale-generation item")
 
         _patch_dispatch(monkeypatch, coord, fake)
@@ -714,7 +714,7 @@ class TestRealTwoCycleDispatchNoSecondServiceCall:
         _setup_coord_for_dispatch(coord, [s])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.target_position_ha)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 

@@ -495,7 +495,7 @@ class TestSafetyPreemptsActiveComfortPlanMidCompletionWait:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -610,7 +610,7 @@ class TestSafetyPreemptsDuringFullOpenPacing:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -691,7 +691,7 @@ class TestGlobalLockNotHeldDuringCompletionWaitOrPause:
         st.attributes = {"current_position": 0}
         coord.hass.states.get = MagicMock(side_effect=lambda eid: {"cover.w1": st}.get(eid))
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
         monkeypatch.setitem(
@@ -739,7 +739,7 @@ class TestSafetyPreemptsDuringIntermediatePostCompletionPause:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -832,7 +832,7 @@ class TestRecentGlobalDispatchDoesNotThrottleComfortDispatch:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -927,7 +927,7 @@ def _presence_identifiers(function: ast.AST) -> list[str]:
 class TestSafetyIntentNeverReassignedBeforeDispatch:
     # Audit item #14 ("Safety-Ziel wird neu berechnet"): the legacy
     # per-window loop's safety dispatch call
-    # (`dispatch_cover_intent(self.hass, _intent, now_utc=_dispatch_now)`)
+    # (`self._send_command(window_id, _intent, _dispatch_now)`)
     # must dispatch the EXACT same CoverIntent object bound by
     # `for _intent in _exec_plan.intents:` at the top of the loop — never
     # a reconstructed/overwritten one with a different target. This block
@@ -948,16 +948,30 @@ class TestSafetyIntentNeverReassignedBeforeDispatch:
         assert len(loops) == 1, "the safety per-intent loop must exist exactly once"
         loop = loops[0]
 
-        # The real dispatch: dispatch_cover_intent(self.hass, _intent, now_utc=...)
+        # The real dispatch: self._send_command(window_id, _intent, ...)
         # receiving the loop variable itself, not an expression derived from it.
         dispatches = [
             node for stmt in loop.body for node in ast.walk(stmt)
-            if isinstance(node, ast.Call) and _call_name(node) == "dispatch_cover_intent"
+            if isinstance(node, ast.Call) and _call_name(node) == "_send_command"
         ]
         assert len(dispatches) == 1, "exactly one dispatch call inside the safety loop"
         dispatch = dispatches[0]
-        assert [ast.unparse(arg) for arg in dispatch.args] == ["self.hass", "_intent"]
-        assert {kw.arg for kw in dispatch.keywords} == {"now_utc"}
+        assert [ast.unparse(arg) for arg in dispatch.args] == [
+            "window_id", "_intent", "_dispatch_now"]
+        assert dispatch.keywords == []
+        # ... which hands over that same object, unchanged and in one place.
+        send = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.AsyncFunctionDef) and node.name == "_send_command")
+        calls = [
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and _call_name(node) == "dispatch_cover_intent"
+        ]
+        assert len(calls) == 1 and any(node is calls[0] for node in ast.walk(send))
+        assert [ast.unparse(arg) for arg in calls[0].args] == ["self.hass", "intent"]
+        assert not [
+            node for node in ast.walk(send)
+            if isinstance(node, ast.Name) and node.id == "intent" and isinstance(node.ctx, ast.Store)]
         dispatch_pos = (dispatch.lineno, dispatch.col_offset)
 
         # Any store to `_intent` (assignment, augmented/annotated/walrus, nested
@@ -970,7 +984,7 @@ class TestSafetyIntentNeverReassignedBeforeDispatch:
         ]
         assert stores == [], (
             "the safety dispatch intent must never be reassigned between "
-            "its binding and the real dispatch_cover_intent() call — a "
+            "its binding and the real _send_command() call — a "
             "reassignment here would let the actually-dispatched target "
             "silently diverge from what was decided upstream"
         )
@@ -1017,7 +1031,7 @@ class TestSafetyNeverEntersComfortPlanExecutorOrLiveValidation:
         dispatch_calls: list[str] = []
         validate_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -1088,7 +1102,7 @@ class TestShutdownAfterOldStartIntervalNoLongerThrottles:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -1330,7 +1344,7 @@ class TestCancellationEventNeverReusedAcrossCycles:
 
         seen_events: list = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             seen_events.append(coord._active_dispatch_cancellation)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -1409,7 +1423,7 @@ class TestComfortRestartsAfterSafetyPreemption:
 
         dispatch_calls: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
@@ -1462,7 +1476,7 @@ class TestFinallyBlockNeverClobbersANewerRegistration:
         sentinel_task = object()
         sentinel_cancellation = object()
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             # Simulate a newer cycle having already raced ahead and
             # registered its own active task/cancellation by the time
             # THIS (older) cycle's own dispatch call is in flight.

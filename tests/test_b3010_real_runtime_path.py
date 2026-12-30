@@ -442,7 +442,7 @@ def _ordered(states):
 _NOW = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 
-async def _fake_sent_dispatch(hass, intent, *, now_utc):
+async def _fake_sent_dispatch(hass, intent, *, now_utc, **_kw):
     return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
 
@@ -459,7 +459,7 @@ class TestStaleMorningPlanDiscardedByGeneration:
         s1 = _morning_state("w1", "z1", entity_id="cover.w1", morning_target_ha=70)
         _setup_coord(coord, [s1])
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             raise AssertionError("must not dispatch a stale-generation Morning target")
 
         _patch_dispatch_cover_intent(monkeypatch, coord, fake)
@@ -480,7 +480,7 @@ class TestStaleMorningTargetBlockedByLiveRevalidation:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 

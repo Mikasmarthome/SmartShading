@@ -35,7 +35,8 @@ WHAT THIS MODULE DOES NOT DO
   - No state reading, except whether the cover takes a position command at all.
     CoverEntitySnapshot is produced upstream.
   - No waiting for the cover's integration (see _call_service): an error it raises at
-    once makes the command FAILED; a call that is still running counts as sent.
+    once makes the command FAILED; a call that is still running counts as sent, and
+    the caller hears about a later error through ``on_late_failure``.
   - No StateGuard update.  The Coordinator calls StateGuard.record_action_sent()
     ONLY when ExecutionPlanResult.any_sent=True AND any_failed=False.
   - No retry logic.  One attempt per cycle; the next cycle retries naturally.
@@ -92,6 +93,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime
 from typing import TYPE_CHECKING
@@ -128,6 +130,9 @@ _SERVICE_SET_TILT: str = "set_cover_tilt_position"
 _REFUSAL_TURNS = 3
 
 _LOGGER = logging.getLogger(__name__)
+
+#: Called with (service, error text) when a call that counted as sent fails later.
+LateFailure = Callable[[str, str], None]
 
 _FIELD_ENTITY_ID: str = "entity_id"
 _FIELD_POSITION: str = "position"          # HA convention: 0=closed, 100=open
@@ -168,7 +173,9 @@ def _service_trace(
         return result
 
 
-async def _watch_call(call: asyncio.Task, service: str, entity_id: str) -> None:
+async def _watch_call(
+    call: asyncio.Task, service: str, entity_id: str, on_late_failure: LateFailure | None,
+) -> None:
     """See a call through that was still running when the dispatch went on."""
     await asyncio.wait({call})
     error = _call_error(call)
@@ -176,19 +183,24 @@ async def _watch_call(call: asyncio.Task, service: str, entity_id: str) -> None:
         _LOGGER.warning(
             "SmartShading: cover.%s failed after it was sent: entity=%s error=%s (%s)",
             service, entity_id, error, type(error).__name__)
+        if on_late_failure is not None:
+            on_late_failure(service, f"cover.{service} failed: {type(error).__name__}: {error!s}")
 
 
 def _call_error(call: asyncio.Task) -> BaseException | None:
     return asyncio.CancelledError("call cancelled") if call.cancelled() else call.exception()
 
 
-async def _call_service(hass: HomeAssistant, service: str, service_data: dict) -> None:
+async def _call_service(
+    hass: HomeAssistant, service: str, service_data: dict, on_late_failure: LateFailure | None,
+) -> None:
     """Call a cover service and raise the error its integration raises at once.
 
     The call runs in its own task and is never waited for: the caller holds the
     integration-wide admission, and an integration may need the whole travel time or
     never return.  A few turns of the event loop are enough for a refusal that does not
-    depend on an answer from outside."""
+    depend on an answer from outside.  An error that comes later is reported through
+    ``on_late_failure``."""
     call = asyncio.Task(
         hass.services.async_call(_COVER_DOMAIN, service, service_data, blocking=True),
         loop=asyncio.get_running_loop(), eager_start=True)
@@ -200,7 +212,8 @@ async def _call_service(hass: HomeAssistant, service: str, service_data: dict) -
     finally:
         if not call.done():
             # Tracked by Home Assistant, like a call it does not wait for itself.
-            hass.async_create_task(_watch_call(call, service, service_data[_FIELD_ENTITY_ID]))
+            hass.async_create_task(_watch_call(
+                call, service, service_data[_FIELD_ENTITY_ID], on_late_failure))
     if call.done() and (error := _call_error(call)) is not None:
         if isinstance(error, Exception):
             raise error
@@ -212,6 +225,7 @@ async def _dispatch_position(
     intent: CoverIntent,
     *,
     now_utc: datetime,
+    on_late_failure: LateFailure | None = None,
 ) -> tuple[bool, str | None, float, float, str | None]:
     """Send cover.set_cover_position.
 
@@ -224,7 +238,7 @@ async def _dispatch_position(
     }
     started = time.monotonic()
     try:
-        await _call_service(hass, _SERVICE_SET_POSITION, service_data)
+        await _call_service(hass, _SERVICE_SET_POSITION, service_data, on_late_failure)
         return True, None, started, time.monotonic(), None
     except Exception as exc:
         return (False, f"cover.set_cover_position raised {type(exc).__name__}: {exc!s}",
@@ -234,6 +248,7 @@ async def _dispatch_position(
 async def _dispatch_tilt(
     hass: HomeAssistant,
     intent: CoverIntent,
+    on_late_failure: LateFailure | None = None,
 ) -> tuple[bool, str | None, float, float, str | None]:
     """Send cover.set_cover_tilt_position.
 
@@ -245,7 +260,7 @@ async def _dispatch_tilt(
     }
     started = time.monotonic()
     try:
-        await _call_service(hass, _SERVICE_SET_TILT, service_data)
+        await _call_service(hass, _SERVICE_SET_TILT, service_data, on_late_failure)
         return True, None, started, time.monotonic(), None
     except Exception as exc:
         return (False, f"cover.set_cover_tilt_position raised {type(exc).__name__}: {exc!s}",
@@ -261,6 +276,7 @@ async def dispatch_cover_intent(
     intent: CoverIntent,
     *,
     now_utc: datetime,
+    on_late_failure: LateFailure | None = None,
 ) -> ExecutionResult:
     """Dispatch one CoverIntent to the appropriate HA cover service(s).
 
@@ -311,7 +327,8 @@ async def dispatch_cover_intent(
                 intent,
                 reason="target_position_ha is None — cannot dispatch cover.set_cover_position",
             )
-        sent_ok, err, _t0, _t1, _et = await _dispatch_position(hass, intent, now_utc=now_utc)
+        sent_ok, err, _t0, _t1, _et = await _dispatch_position(
+            hass, intent, now_utc=now_utc, on_late_failure=on_late_failure)
         if not sent_ok:
             return _service_trace(build_failed_result(
                 intent, error=err or "unknown", sent_at_utc=now_utc,
@@ -333,7 +350,7 @@ async def dispatch_cover_intent(
                 intent,
                 reason="target_tilt is None — cannot dispatch cover.set_cover_tilt_position",
             )
-        tilt_ok, tilt_err, _t0, _t1, _et = await _dispatch_tilt(hass, intent)
+        tilt_ok, tilt_err, _t0, _t1, _et = await _dispatch_tilt(hass, intent, on_late_failure)
         if not tilt_ok:
             return _service_trace(build_failed_result(
                 intent, error=tilt_err or "unknown", sent_at_utc=now_utc,
@@ -360,7 +377,7 @@ async def dispatch_cover_intent(
         # Step 1: position dispatch (if a position target exists).
         if intent.target_position_ha is not None:
             sent_ok, pos_err, _pt0, _pt1, _pet = await _dispatch_position(
-                hass, intent, now_utc=now_utc)
+                hass, intent, now_utc=now_utc, on_late_failure=on_late_failure)
             if not sent_ok:
                 return _service_trace(build_failed_result(
                     intent, error=pos_err or "unknown", sent_at_utc=now_utc,
@@ -375,7 +392,7 @@ async def dispatch_cover_intent(
                     f"entity={intent.cover_entity_id!r} ha_position={intent.target_position_ha}"
                 ),
             ), started=_pt0, completed=_pt1, exc_type=None)
-        tilt_ok, tilt_err, _tt0, _tt1, _tet = await _dispatch_tilt(hass, intent)
+        tilt_ok, tilt_err, _tt0, _tt1, _tet = await _dispatch_tilt(hass, intent, on_late_failure)
         if not tilt_ok:
             # Position succeeded, tilt failed: partial failure.
             # sent_at_utc reflects when position was dispatched.

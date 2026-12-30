@@ -287,7 +287,7 @@ def _zone_maps(states: list[_WindowComputeState]):
 _NOW = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 
-async def _fake_sent_dispatch(hass, intent, *, now_utc):
+async def _fake_sent_dispatch(hass, intent, *, now_utc, **_kw):
     return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
 
@@ -311,7 +311,7 @@ class TestBasicDispatch:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -354,7 +354,7 @@ class TestBasicDispatch:
         _setup_coord(coord, [s1], current_position_by_entity={"cover.w1": 100})
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -382,7 +382,7 @@ class TestSafetyExcluded:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -415,7 +415,7 @@ class TestNoMovementExcluded:
         _setup_coord(coord, [s1], current_position_by_entity={"cover.w1": 40})
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -500,7 +500,7 @@ class TestLockOwnership:
 
         lock_held_during_dispatch = {"value": None}
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             lock_held_during_dispatch["value"] = coord._serial_dispatch.lock.locked()
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -541,7 +541,7 @@ class TestStaleGeneration:
         s1 = _state("w1", "z1", entity_id="cover.w1")
         _setup_coord(coord, [s1])
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             raise AssertionError("must not dispatch a stale-generation item")
 
         _patch_dispatch_cover_intent(monkeypatch, coord, fake)
@@ -675,7 +675,7 @@ class TestCoverSpecificValidation:
         sent: list[str] = []
         waited: list[str] = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             sent.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 

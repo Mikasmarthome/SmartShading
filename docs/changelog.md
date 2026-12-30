@@ -136,10 +136,14 @@ features, settings or entities, and safety thresholds are unchanged.
   substitute. A venetian blind that can only be tilted keeps its tilt commands for shading,
   but **gets no rain, wind or storm protection** either. A cover that is only unavailable is
   not affected.
-- **A command the cover's integration refuses no longer counts as sent.** SmartShading did
-  not notice the error. After a refused shading command it took the cover, which had not
-  moved, for one moved by hand and left it alone for two hours. Such a command is now shown
-  as failed, logged as a warning and sent again with the next evaluation.
+- **A command the cover's integration fails to carry out no longer counts as sent.**
+  SmartShading did not notice the error. After a failed shading command it took the cover,
+  which had not moved, for one moved by hand and left it alone for two hours. Such a command
+  is now shown as failed, logged as a warning and sent again with the next evaluation that
+  still wants it. This also covers errors that come seconds later, such as a gateway that
+  does not answer. If the cover drives all the same, that does not count as moved by hand.
+  SmartShading does not wait for the result, and a call that never returns still counts as
+  sent.
 - **Coming home shortly after the absence move is acted on at once.** Between two commands
   to a window SmartShading waits at least 3 minutes. If somebody came home less than
   3 minutes after the covers had moved to the absence position, the opening or shading was

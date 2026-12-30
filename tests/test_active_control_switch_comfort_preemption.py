@@ -897,7 +897,7 @@ class TestFreshPlanExecutionModeGate:
 
         dispatch_calls = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             from custom_components.smartshading.cover_control.execution_result import build_sent_result
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
@@ -940,7 +940,7 @@ class TestFreshPlanExecutionModeGate:
 
         dispatch_calls = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             from custom_components.smartshading.cover_control.execution_result import build_sent_result
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
@@ -979,7 +979,7 @@ class TestFreshPlanExecutionModeGate:
 
         dispatch_calls = []
 
-        async def fake_dispatch(hass, intent, *, now_utc):
+        async def fake_dispatch(hass, intent, *, now_utc, **_kw):
             dispatch_calls.append(intent.cover_entity_id)
             from custom_components.smartshading.cover_control.execution_result import build_sent_result
             return build_sent_result(intent, sent_at_utc=now_utc, reason="test")

@@ -257,6 +257,17 @@ class AssumedStateManager:
             return
         self._records[cover_id] = replace(record, assumed_position=position)
 
+    def command_failed(self, cover_id: str, position: int | None) -> None:
+        """The last command did not go through: the cover is taken to be at ``position``
+        again, not at the commanded target.  None: nothing is known about it."""
+        record = self._records.get(cover_id)
+        if record is None:
+            return
+        if position is None:
+            del self._records[cover_id]
+        else:
+            self._records[cover_id] = replace(record, assumed_position=position)
+
     # -- Reads (confidence/drift are recomputed against `now`, not stored) --
 
     def get_state(self, cover_id: str, now: datetime) -> AssumedPositionState | None:

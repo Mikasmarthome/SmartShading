@@ -763,6 +763,20 @@ _OWN_MOTION_MARGIN_S = 60.0
 _OWN_MOTION_JUDGE_GRACE_S = 2 * DEFAULT_UPDATE_INTERVAL.total_seconds()
 
 
+@dataclass(eq=False)
+class _SentCommand:
+    """The last command sent to a cover, for the case that its call fails later."""
+    window_id: str
+    entity_id: str
+    decided_by: str | None
+    start_internal: int | None
+    target_internal: int | None
+    error: str | None = None
+    position_failed: bool = False
+    #: True once the evaluation that sent it has recorded it (see _settle_sent_commands).
+    recorded: bool = False
+
+
 @dataclass(frozen=True)
 class _CoverStopHold:
     """A cover that was stopped on its way to SmartShading's own target and is not
@@ -1805,6 +1819,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         #: Start and target of the absence move a cover was called back from, while the
         #: newer entry in _own_motion lasts.
         self._own_motion_turned: dict[str, tuple[int, int]] = {}
+        # Last command sent per cover, and per cover whose last command failed after it was
+        # sent: (position before, target, both internal; monotonic end of the time in which
+        # it may drive all the same).  Both by normalized id, gone with unload/reload.
+        self._sent_commands: dict[str, _SentCommand] = {}
+        self._failed_commands: dict[str, tuple[int, int, float]] = {}
         # Covers (normalized id) recognised as stopped on the way to our own target, other
         # than the window's first cover (that one is the window override's business).
         # Instance state like the override: gone with unload/reload.
@@ -3013,6 +3032,109 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if turned_from is not None:
             self._own_motion_turned[key] = turned_from
 
+    async def _send_command(self, window_id: str, intent, now: datetime):
+        """Send one command and keep what is needed if its call fails later."""
+        window = self.windows.get(window_id)
+        snapshot = (
+            self._build_cover_entity_snapshot_for_window(window, now, intent.cover_entity_id)[2]
+            if window is not None else None)
+        start = None
+        if snapshot is not None:
+            start = snapshot.current_position_internal
+            if start is None:
+                start = snapshot.assumed_position_internal
+        command = _SentCommand(
+            window_id, intent.cover_entity_id, intent.decided_by, start,
+            intent.target_position_internal)
+        result = await dispatch_cover_intent(
+            self.hass, intent, now_utc=now,
+            on_late_failure=lambda service, error: self._command_failed_late(
+                command, service, error))
+        if result.status is ExecutionStatus.SENT:
+            key = _normalize_cover_id(intent.cover_entity_id)
+            self._sent_commands[key] = command
+            self._failed_commands.pop(key, None)
+        return result
+
+    def _command_failed_late(self, command: _SentCommand, service: str, error: str) -> None:
+        command.error = error
+        command.position_failed |= service == "set_cover_position"
+        if command.recorded and not self._unloading and self.data is not None:
+            self._take_back_failed_command(command, self.data.execution_diagnostics)
+
+    def _settle_sent_commands(self, diagnostics: dict[str, WindowExecutionDiagnostics]) -> None:
+        """End of an evaluation: its commands are recorded.  One that failed while the
+        evaluation was still running is taken back now, a later failure at once."""
+        for command in list(self._sent_commands.values()):
+            if not command.recorded:
+                command.recorded = True
+                if command.error is not None:
+                    self._take_back_failed_command(command, diagnostics)
+
+    def _take_back_failed_command(
+        self, command: _SentCommand, diagnostics: dict[str, WindowExecutionDiagnostics],
+    ) -> None:
+        """A sent command failed: show it, and let the next evaluation send it again.
+
+        Only for the last command of the cover; a newer one stands.  The cover may drive
+        all the same (the integration only got no answer), see _failed_command_explains."""
+        key = _normalize_cover_id(command.entity_id)
+        if self._sent_commands.get(key) is not command:
+            return
+        diag = diagnostics.get(command.window_id)
+        if diag is not None:
+            others = any(
+                other.window_id == command.window_id and other.error is None
+                for other in self._sent_commands.values())
+            diagnostics[command.window_id] = replace(
+                diag, service_call_failed=True, execution_error=command.error,
+                service_call_sent=diag.service_call_sent and others,
+                safety_result_failed=diag.safety_result_failed or diag.is_safety,
+                last_command_status=(
+                    ExecutionStatus.FAILED.value if diag.cover_entity_id == command.entity_id
+                    else diag.last_command_status))
+        if not command.position_failed or command.target_internal is None:
+            return
+        start, target = command.start_internal, command.target_internal
+        self.assumed_state_manager.command_failed(command.entity_id, start)
+        if start is not None:
+            cap = self._get_or_detect_capability(command.entity_id)
+            estimate = estimate_travel_duration_s(
+                start_position_ha=100 - start, target_position_ha=100 - target,
+                travel_time_open_s=cap.travel_time_open_s,
+                travel_time_close_s=cap.travel_time_close_s)
+            self._failed_commands[key] = (
+                start, target, _monotonic() + estimate + _OWN_MOTION_MARGIN_S)
+        morning = self._morning_reconciliation.get(command.window_id)
+        if (
+            command.decided_by == "MorningEvaluator" and morning is not None
+            and morning.status == "dispatched" and morning.created_at is not None
+            and dt_util.utcnow() - morning.created_at
+            < timedelta(minutes=COMFORT_MOVEMENT_MIN_HOLD_MINUTES)
+        ):
+            # The same limited retry a morning command gets that fails at once.
+            self._morning_reconciliation[command.window_id] = replace(
+                morning, status="pending", dispatch_attempted=False)
+
+    def _failed_command_explains(self, cover_id: str | None, observed_internal: int | None) -> bool:
+        """True while the position of a cover whose last command failed after it was sent
+        is not a movement by hand: it stands where it stood, or it drove towards the target
+        all the same.  The first look after the time for that is over keeps the position
+        found then; from there on any other position is a movement by hand again."""
+        if cover_id is None or observed_internal is None:
+            return False
+        key = _normalize_cover_id(cover_id)
+        entry = self._failed_commands.get(key)
+        if entry is None:
+            return False
+        start, target, until = entry
+        tolerance = self._override_detection_tolerance
+        if not min(start, target) - tolerance <= observed_internal <= max(start, target) + tolerance:
+            return False
+        if _monotonic() > until and not self._cover_reports_travel(cover_id):
+            self._failed_commands[key] = (observed_internal, observed_internal, float("inf"))
+        return True
+
     def _heads_elsewhere(self, cover_id: str, target_internal: int | None) -> bool:
         """True while the last command may still move this cover to another position than
         ``target_internal``: where it stands now says nothing about where it ends up."""
@@ -3043,9 +3165,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if not snapshot.has_position_feedback or snapshot.is_moving:
             return False
         observed = snapshot.current_position_internal
-        entry = self._own_motion.get(_normalize_cover_id(cover_id))
-        if observed is None or entry is None:
-            return False
+        key = _normalize_cover_id(cover_id)
+        entry = self._own_motion.get(key)
+        if observed is None or entry is None or key in self._failed_commands:
+            return False                    # a failed command explains the stop itself
         start, target, until = entry
         tolerance = self._override_detection_tolerance
         return (
@@ -7016,7 +7139,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 _prev_obs = self._prev_observed_internal.get(window_id)
                 _last_commanded_was_available = _last_commanded is not None
                 _prev_obs_was_available = _prev_obs is not None
-                if self._silent_cover_unchanged(_cov_id, observed_internal):
+                if self._failed_command_explains(_cov_id, observed_internal):
+                    _override_assumed = observed_internal
+                    _override_ref_source = "failed_command"
+                elif self._silent_cover_unchanged(_cov_id, observed_internal):
                     # The cover timed out after our last command and still stands
                     # where it stood: it did not answer, nobody moved it.
                     _override_assumed = observed_internal
@@ -8574,9 +8700,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                     _intent, reason="unloading"))
                                 continue
                             _dispatch_now = dt_util.utcnow()
-                            _intent_result = await dispatch_cover_intent(
-                                self.hass, _intent, now_utc=_dispatch_now
-                            )
+                            _intent_result = await self._send_command(
+                                window_id, _intent, _dispatch_now)
                             if _admission.info is not None:
                                 _intent_result = replace(
                                     _intent_result,
@@ -9183,6 +9308,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if _should_persist:
             await self._save_learning_snapshot(now)
 
+        self._settle_sent_commands(execution_diagnostics)
         return SmartShadingData(
             window_results=window_results,
             adaptive_profiles=dict(self._adaptive_profiles),
@@ -9930,9 +10056,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         self._lifecycle_stats["dispatches_blocked_unloading"] += 1
                         return build_not_attempted_result(intent, reason="unloading")
                     dispatch_now = dt_util.utcnow()
-                    result = await dispatch_cover_intent(
-                        self.hass, intent, now_utc=dispatch_now
-                    )
+                    result = await self._send_command(window_id, intent, dispatch_now)
                     if _admission.info is not None:
                         result = replace(
                             result,

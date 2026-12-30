@@ -262,7 +262,7 @@ def _zone_maps(states):
 _NOW = datetime(2026, 6, 15, 12, 0, tzinfo=timezone.utc)
 
 
-async def _fake_sent_dispatch(hass, intent, *, now_utc):
+async def _fake_sent_dispatch(hass, intent, *, now_utc, **_kw):
     return build_sent_result(intent, sent_at_utc=now_utc, reason="test")
 
 
@@ -303,7 +303,7 @@ class TestSamePosition:
         calls = []
         _patch_dispatch_cover_intent(
             monkeypatch, coord,
-            lambda hass, intent, *, now_utc: calls.append(1) or _fake_sent_dispatch(hass, intent, now_utc=now_utc),
+            lambda hass, intent, *, now_utc, **_kw: calls.append(1) or _fake_sent_dispatch(hass, intent, now_utc=now_utc),
         )
         results = asyncio.run(_run_plan(coord, [s1]))
         assert results[("w1", "cover.w1")].status is ExecutionStatus.NOT_ATTEMPTED
@@ -372,7 +372,7 @@ class TestAvailability:
         calls = []
         _patch_dispatch_cover_intent(
             monkeypatch, coord,
-            lambda hass, intent, *, now_utc: (_ for _ in ()).throw(
+            lambda hass, intent, *, now_utc, **_kw: (_ for _ in ()).throw(
                 AssertionError("must not dispatch an unavailable cover")
             ),
         )
@@ -390,7 +390,7 @@ class TestManualOverride:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -413,7 +413,7 @@ class TestComfortHold:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -437,7 +437,7 @@ class TestNightHold:
         _setup_coord(coord, [s1])
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -464,7 +464,7 @@ class TestAlreadyMoving:
         self._seed_assumed_position(coord, "cover.w1", 50)
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 
@@ -501,7 +501,7 @@ class TestBlockerIsolation:
         )
         calls = []
 
-        async def fake(hass, intent, *, now_utc):
+        async def fake(hass, intent, *, now_utc, **_kw):
             calls.append(intent.cover_entity_id)
             return await _fake_sent_dispatch(hass, intent, now_utc=now_utc)
 

@@ -502,3 +502,21 @@ async def test_a_return_ends_everyone_home_although_the_other_tracker_is_down(zo
     await h.pass_time(1800)
     await h.drive(h.refresh())
     assert _sent(h, done) == [("cover.a1", SHADE_HA)]
+
+
+async def test_coming_home_after_an_absence_move_that_failed_late_calls_the_cover_back(zones):
+    from homeassistant.exceptions import HomeAssistantError
+
+    h = await _boot_group(zones, covers=("cover.a1",))
+
+    async def handler(call):
+        target = call.data["position"]
+        h.clock.event("CALL", f"cover.a1->{target}")
+        if target == ABSENCE_HA:
+            await h.clock.sleep(5)
+            raise HomeAssistantError("timeout")      # it may drive all the same
+
+    h.hass.services.async_register("cover", "set_cover_position", handler)
+    assert await _leave_shortly(h) == [("cover.a1", ABSENCE_HA)]
+    assert "cover.a1" in h.coord("ea")._failed_commands
+    assert await _return(h) == [("cover.a1", 100)]

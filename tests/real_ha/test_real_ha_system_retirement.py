@@ -203,7 +203,7 @@ class TestRetirementAtStart:
         system = hass.config_entries.async_get_entry("system")
         assert system.state is ConfigEntryState.LOADED                      # kept: a zone is blocked
         assert not [e for e in reg.entities.values() if e.config_entry_id == "system"]
-        assert not dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+        assert not dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
         assert all(hass.states.get(entity_id) is None for entity_id in legacy_rows)
         assert hass.states.async_entity_ids("button") == []
         zone_rows = [e.entity_id for e in reg.entities.values() if e.config_entry_id == "good"]
@@ -215,7 +215,7 @@ class TestRetirementAtStart:
         await hass.async_block_till_done()
         assert _systems(hass) == []
         assert not [e for e in reg.entities.values() if e.config_entry_id == "system"]
-        assert not dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+        assert not dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
         assert [e.entity_id for e in reg.entities.values() if e.config_entry_id == "good"] == zone_rows
         assert good.state is ConfigEntryState.LOADED
         assert _issue_ids(hass) == []

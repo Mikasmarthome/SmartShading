@@ -11,10 +11,15 @@ specific attributes for their own needs, but the baseline stubs registered
 here prevent contamination when alphabetically-earlier test files register
 weaker versions (e.g. EntityCategory=MagicMock).
 """
+import asyncio
 import enum
+import selectors
 import sys
+import time
 import types
 from pathlib import Path
+
+import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _INTEGRATION_ROOT = _REPO_ROOT / "custom_components" / "smartshading"
@@ -235,3 +240,42 @@ _SHARED_HA_STUBS = {
 
 for _name, _mod in _SHARED_HA_STUBS.items():
     sys.modules.setdefault(_name, _mod)
+
+
+# ---------------------------------------------------------------------------
+# Virtual clock
+# ---------------------------------------------------------------------------
+
+class _JumpingSelector(selectors.DefaultSelector):
+    """Moves the virtual clock to the next timer instead of waiting for it."""
+
+    def __init__(self, now: list[float]) -> None:
+        super().__init__()
+        self._now = now
+
+    def select(self, timeout=None):
+        if timeout is None:                # no timer pending: only real I/O can wake the loop
+            return super().select(None)
+        events = super().select(0)
+        if not events and timeout > 0:
+            self._now[0] += timeout
+        return events
+
+
+@pytest.fixture
+def virtual_clock(monkeypatch):
+    """Run ``asyncio.run`` on a clock that jumps from timer to timer.
+
+    The event loop and ``time.monotonic`` share the clock, so sleeps, timeouts and timers keep
+    their order and their distances; they only take no real time.
+    """
+    now = [time.monotonic()]
+    real_run = asyncio.run
+
+    def run(main, **kwargs):
+        return real_run(
+            main, loop_factory=lambda: asyncio.SelectorEventLoop(_JumpingSelector(now)), **kwargs)
+
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(asyncio, "run", run)
+    return now

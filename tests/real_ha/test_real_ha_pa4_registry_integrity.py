@@ -120,6 +120,12 @@ def _issue_ids(hass) -> list[str]:
                   if d == DOMAIN and i.startswith(life.ISSUE_ZONE_PREFIX) or i == life.ISSUE_REMOVAL_FAILED)
 
 
+def _all_devices(hass) -> list[dr.DeviceEntry]:
+    """Every device row.  Iterating the registry yields ids up to HA 2026.8 and entries later."""
+    registry = dr.async_get(hass)
+    return [registry.async_get(d) if isinstance(d, str) else d for d in registry.devices]
+
+
 def _snapshot(hass, *, skip_entry: str | None = None) -> dict[str, Any]:
     """Every entity row and device row that does not belong to ``skip_entry``, as plain data."""
     reg = er.async_get(hass)
@@ -129,7 +135,7 @@ def _snapshot(hass, *, skip_entry: str | None = None) -> dict[str, Any]:
         for e in reg.entities.values() if e.config_entry_id != skip_entry
     }
     devices = {d.id: (tuple(sorted(d.identifiers)), d.name, d.area_id, d.disabled_by)
-               for d in dr.async_get(hass).devices.values()
+               for d in _all_devices(hass)
                if tuple(sorted(d.identifiers)) != ((DOMAIN, SYSTEM_DEVICE_IDENTIFIER),)}
     return {"entities": rows, "devices": devices}
 
@@ -152,7 +158,9 @@ def _seed_legacy_rows(hass, system_entry) -> list[str]:
 
 
 def _legacy_device(hass):
-    return dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+    devices = dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+    assert len(devices) <= 1
+    return devices[0] if devices else None
 
 
 def _removed_events(hass) -> list[str]:
@@ -235,6 +243,25 @@ class TestLegacySystemRowsOfAKeptEntry:
                                            disabled_by=disabled_by)
         assert await _start(hass)
         assert reg.async_get(stranger.entity_id) and _legacy_device(hass) is not None
+
+    async def test_a_device_of_another_integration_with_the_same_identifier_is_kept(self, hass) -> None:
+        """A helper attached to the legacy device owns a device row with the same identifier.
+        The System row goes; the helper's row and its entity stay."""
+        bad = _zone("bad", override_policy="not a mapping", absence_flag=False)
+        system_entry = _system()
+        helper = MockConfigEntry(domain="other_integration", entry_id="helper")
+        _add(hass, system_entry, bad)
+        helper.add_to_hass(hass)
+        reg, dev = er.async_get(hass), dr.async_get(hass)
+        identifiers = {(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)}
+        system_device = dev.async_get_or_create(config_entry_id="system", identifiers=identifiers)
+        helper_device = dev.async_get_or_create(config_entry_id="helper", identifiers=identifiers)
+        row = reg.async_get_or_create("sensor", "other_integration", "x",
+                                      config_entry=helper, device_id=helper_device.id)
+        assert system_device.id != helper_device.id
+        assert await _start(hass)
+        assert [d.id for d in dev.async_get_devices(identifiers=identifiers)] == [helper_device.id]
+        assert reg.async_get(row.entity_id).device_id == helper_device.id
 
     async def test_a_disabled_legacy_entity_is_removed_too(self, hass) -> None:
         bad = _zone("bad", override_policy="not a mapping", absence_flag=False)

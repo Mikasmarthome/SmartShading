@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with forty-five fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with forty-six fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -223,6 +223,10 @@ features, settings or entities, and safety thresholds are unchanged.
   former equal share. The truncation data in the download states what was left out.
   To report a problem that affects several zones, download the diagnostics of each
   of them. The stored learning history is unchanged.
+- **No more deprecation warning in the log of newer Home Assistant versions.** Home Assistant
+  2026.12 logged a warning about SmartShading at every start because of an internal call that
+  ends with Home Assistant 2027.8. SmartShading now uses its replacement, which also works on
+  2026.8.0.
 
 ## Known limitations
 
@@ -269,9 +273,8 @@ source archive into your configuration and restart.
 
 - 6713 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
-- 1057 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0
-  and on 2026.8.1. Compatibility with newer Home Assistant releases such as 2026.12
-  is not fully validated.
+- 1058 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0,
+  2026.8.1 and 2026.12.4. On 2026.12.4 SmartShading caused no deprecation warnings.
 - The maintainer runs v1.2.0 on Home Assistant 2026.12.3 without issues; v1.2.1
   itself has not been run there.
 - **Not validated on physical hardware.** The automated tests are not tests on

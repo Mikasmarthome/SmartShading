@@ -45,7 +45,7 @@ class _World:
         self.rows = _FakeEntities({r.entity_id: r for r in rows})
         self.removed_entities: list[str] = []
         self.removed_devices: list[str] = []
-        self.device = SimpleNamespace(id="dev1") if device else None
+        self.device = SimpleNamespace(id="dev1", config_entry_id="sys") if device else None
         self.device_entities = list(device_entities)
         world = self
         self.hass = SimpleNamespace(config_entries=SimpleNamespace(
@@ -66,9 +66,9 @@ class _World:
         world = self
 
         class Reg:
-            def async_get_device(self, identifiers):
+            def async_get_devices(self, *, identifiers):
                 world.seen_identifiers = identifiers
-                return world.device
+                return [world.device] if world.device else []
 
             def async_remove_device(self, device_id):
                 world.removed_devices.append(device_id)
@@ -76,7 +76,7 @@ class _World:
 
 
 def _entry(kind):
-    return SimpleNamespace(data={"entry_type": kind} if kind else {})
+    return SimpleNamespace(domain="smartshading", data={"entry_type": kind} if kind else {})
 
 
 @pytest.fixture

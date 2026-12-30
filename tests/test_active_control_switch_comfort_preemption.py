@@ -84,6 +84,8 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
+
 # ---------------------------------------------------------------------------
 # HA stubs — same technique as the other Debouncer-related test files in
 # this session (test_event_triggered_comfort_preemption.py,
@@ -613,6 +615,7 @@ class TestFlapping:
 
 
 class TestMultiZone:
+    @pytest.mark.usefixtures("virtual_clock")
     @async_test
     async def test_TC_AC_MZ_toggling_one_zone_does_not_corrupt_another(self):
         coord, entry = _make_coord(zone_ids=("z1", "z2"))

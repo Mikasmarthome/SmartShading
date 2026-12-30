@@ -55,6 +55,21 @@ def _is_legacy_system_row(hass: "HomeAssistant", row: er.RegistryEntry) -> bool:
     )
 
 
+def _legacy_system_devices(hass: "HomeAssistant", registry: dr.DeviceRegistry) -> list[dr.DeviceEntry]:
+    """The device rows of the legacy System device.
+
+    Another integration can own a device with the same identifier (a helper attached to it).
+    SmartShading's own rows win then, so the other integration's device is left alone.
+    """
+    devices = registry.async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+    own = [
+        device for device in devices
+        if (owner := hass.config_entries.async_get_entry(device.config_entry_id)) is not None
+        and owner.domain == DOMAIN
+    ]
+    return own or devices
+
+
 def async_remove_legacy_system_registry_rows(hass: "HomeAssistant") -> tuple[int, int]:
     """Remove the legacy System entities and, once empty, the legacy System device.
 
@@ -70,12 +85,14 @@ def async_remove_legacy_system_registry_rows(hass: "HomeAssistant") -> tuple[int
         removed_entities += 1
 
     removed_devices = 0
-    device = device_registry.async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
-    if device is not None and not er.async_entries_for_device(
-        entity_registry, device.id, include_disabled_entities=True
+    devices = _legacy_system_devices(hass, device_registry)
+    if not any(
+        er.async_entries_for_device(entity_registry, device.id, include_disabled_entities=True)
+        for device in devices
     ):
-        device_registry.async_remove_device(device.id)
-        removed_devices = 1
+        for device in devices:
+            device_registry.async_remove_device(device.id)
+            removed_devices += 1
 
     if removed_entities or removed_devices:
         _LOGGER.info(

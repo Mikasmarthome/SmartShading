@@ -88,8 +88,7 @@ async def test_persistent_data_and_entity_identities_survive_upgrade_restarts_an
 
     # No legacy System entity or device remains anywhere.
     assert not [e for e in er.async_get(hass).entities.values() if e.config_entry_id == "system"]
-    assert not [d for d in dr.async_get(hass).devices.values()
-                if (DOMAIN, "smartshading_system") in d.identifiers]
+    assert not dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, "smartshading_system")})
 
     # Persistent data: nothing was removed (a loaded zone may legitimately rewrite its own file);
     # the disabled zone, never set up, is byte-identical.

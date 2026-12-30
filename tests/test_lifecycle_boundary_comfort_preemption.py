@@ -74,6 +74,8 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
+
 # ---------------------------------------------------------------------------
 # HA stubs — same technique as test_event_triggered_comfort_preemption.py,
 # capturing async_track_point_in_time instead of
@@ -340,6 +342,7 @@ def async_test(fn):
 
 
 class TestBoundaryDebouncerRefreshLoss:
+    @pytest.mark.usefixtures("virtual_clock")
     @async_test
     async def test_TC_LB_D1_without_fix_boundary_refresh_is_lost(self):
         """Reproduces the OLD (pre-fix) _on_boundary body directly:

@@ -181,7 +181,7 @@ class TestFreshInstallShowsNoSystemUi:
         assert not [e for e in rows if e.domain == "button"]
         assert not [e for e in rows if "debug_logging" in (e.unique_id or "") or "export" in (e.unique_id or "")]
         assert sorted(e.translation_key for e in rows if e.domain == "switch") == ["active_control", "learning_mode"]
-        assert not dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+        assert not dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
         assert "debug_logging" not in hass.data[DOMAIN]
 
     async def test_diagnostics_still_carry_support_and_research_without_any_system_entry(self, hass) -> None:
@@ -230,7 +230,7 @@ class TestKeptLegacySystemEntry:
         assert await _start(hass)
         assert system.state is ConfigEntryState.LOADED and _systems(hass) == [system]
         assert _registry_rows(hass, "system") == []
-        assert not dr.async_get(hass).async_get_device(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
+        assert not dr.async_get(hass).async_get_devices(identifiers={(DOMAIN, SYSTEM_DEVICE_IDENTIFIER)})
         assert hass.states.async_entity_ids("button") == []
         assert dict(system.data) == _SYSTEM_DATA and dict(system.options) == {}
 

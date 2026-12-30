@@ -126,6 +126,12 @@ def _issue_ids(hass) -> list[str]:
                   if d == DOMAIN and i.startswith(life.ISSUE_ZONE_PREFIX) or i == life.ISSUE_REMOVAL_FAILED)
 
 
+def _all_devices(hass) -> list[dr.DeviceEntry]:
+    """Every device row.  Iterating the registry yields ids up to HA 2026.8 and entries later."""
+    registry = dr.async_get(hass)
+    return [registry.async_get(d) if isinstance(d, str) else d for d in registry.devices]
+
+
 def _registry_rows(hass, entry_id: str) -> list[str]:
     reg = er.async_get(hass)
     return sorted(e.entity_id for e in reg.entities.values() if e.config_entry_id == entry_id)
@@ -337,7 +343,7 @@ class TestUpgradeChain:
             await hass.async_block_till_done()
         assert hass.config_entries.async_entries(DOMAIN) == []
         assert not [e for e in er.async_get(hass).entities.values() if e.platform == DOMAIN]
-        assert not [d for d in dr.async_get(hass).devices.values()
+        assert not [d for d in _all_devices(hass)
                     if any(i[0] == DOMAIN for i in d.identifiers)]
         assert _issue_ids(hass) == []
 

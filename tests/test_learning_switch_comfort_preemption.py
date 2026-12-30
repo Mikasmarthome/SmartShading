@@ -83,6 +83,8 @@ from datetime import datetime, timezone
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
+
 
 def _stub(name: str, **attrs: Any) -> types.ModuleType:
     m = types.ModuleType(name)
@@ -747,6 +749,7 @@ class TestFlapping:
 
 
 class TestMultiZone:
+    @pytest.mark.usefixtures("virtual_clock")
     @async_test
     async def test_TC_LS_MZ_toggling_one_zone_does_not_corrupt_another(self):
         coord, entry = _make_coord(zone_ids=("z1", "z2"))

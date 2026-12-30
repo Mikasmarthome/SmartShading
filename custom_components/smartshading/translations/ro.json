@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Editați fereastra",
         "description": "Fereastră selectată: {window_name}",
         "menu_options": {
           "edit_window_basics": "Date de bază și umbrar",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contact fereastră și ventilație nocturnă",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Contacte de fereastră (opțional)",
           "night_block_on_window_open": "Blochează mișcarea de noapte cât timp fereastra este deschisă (opțiunea A)",
           "night_lift_on_window_open": "Mută în poziția de ventilare când fereastra este deschisă noaptea (opțiunea B)",
           "window_open_night_position": "Poziția de ventilare cu fereastra deschisă noaptea (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Una sau mai multe entități binary_sensor care raportează dacă fereastra este deschisă sau închisă. Cu mai multe contacte, fereastra este considerată deschisă imediat ce cel puțin unul este deschis. Lăsați gol pentru a dezactiva logica de noapte bazată pe contact pentru această fereastră.",
           "night_block_on_window_open": "Opțiunea A: dacă fereastra este deschisă la momentul mișcării de noapte sau starea contactului este neclară, mișcarea automată de noapte este blocată. SmartShading închide umbrarul abia când fereastra este închisă în siguranță. Necesită un contact de fereastră.",
           "night_lift_on_window_open": "Opțiunea B: dacă fereastra este deschisă noaptea după ce a fost atinsă poziția nocturnă, SmartShading mută umbrarul în poziția de ventilare; la închiderea ferestrei, acesta revine în poziția nocturnă. Necesită un contact de fereastră (nu opțiunea A).",
           "window_open_night_position": "Poziția țintă a umbrarului (convenția HA: 0=închis, 100=deschis) pentru opțiunea B. Lăsați gol pentru 100 % deschis (complet deschis pentru ventilare). Setați o valoare mai mică pentru a ventila păstrând o anumită intimitate."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Protejat la furtună",
           "wind_safe": "Protejat la vânt",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protejat la ploaie",
           "manual_override": "Suprascriere manuală",
           "night_closed": "Noapte – închis",
           "night_vent": "Noapte – ventilare",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Protejat la furtună",
           "wind_safe": "Protejat la vânt",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protejat la ploaie",
           "manual_override": "Suprascriere manuală",
           "night_closed": "Noapte – închis",
           "night_vent": "Noapte – ventilare",

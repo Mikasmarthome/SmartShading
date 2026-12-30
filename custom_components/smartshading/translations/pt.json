@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Editar janela",
         "description": "Janela selecionada: {window_name}",
         "menu_options": {
           "edit_window_basics": "Dados básicos e estore",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contacto da janela e ventilação noturna",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Contactos da janela (opcional)",
           "night_block_on_window_open": "Bloquear o movimento noturno enquanto a janela estiver aberta (opção A)",
           "night_lift_on_window_open": "Mover para a posição de ventilação quando a janela é aberta à noite (opção B)",
           "window_open_night_position": "Posição de ventilação com a janela aberta à noite (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Uma ou mais entidades binary_sensor que indicam se a janela está aberta ou fechada. Com vários contactos, a janela é considerada aberta assim que pelo menos um estiver aberto. Deixe vazio para desativar a lógica noturna baseada em contactos para esta janela.",
           "night_block_on_window_open": "Opção A: se a janela estiver aberta na altura do movimento noturno, ou o estado do contacto não for claro, o movimento noturno automático é bloqueado. O SmartShading só fecha o estore quando a janela estiver seguramente fechada. Requer um contacto da janela.",
           "night_lift_on_window_open": "Opção B: se a janela for aberta à noite depois de atingida a posição noturna, o SmartShading move o estore para a posição de ventilação; quando a janela é fechada, regressa à posição noturna. Requer um contacto da janela (não a opção A).",
           "window_open_night_position": "Posição de destino do estore (convenção do HA: 0=fechado, 100=aberto) para a opção B. Deixe vazio para 100 % aberto (totalmente aberto para ventilar). Defina um valor mais baixo para ventilar mantendo alguma privacidade."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Proteção de tempestade",
           "wind_safe": "Proteção de vento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Proteção de chuva",
           "manual_override": "Substituição manual",
           "night_closed": "Noite – fechado",
           "night_vent": "Noite – ventilação",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Proteção de tempestade",
           "wind_safe": "Proteção de vento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Proteção de chuva",
           "manual_override": "Substituição manual",
           "night_closed": "Noite – fechado",
           "night_vent": "Noite – ventilação",

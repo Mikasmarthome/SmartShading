@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Upravit okno",
         "description": "Vybrané okno: {window_name}",
         "menu_options": {
           "edit_window_basics": "Základní údaje a stínění",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Kontakt okna a noční větrání",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Okenní kontakty (volitelné)",
           "night_block_on_window_open": "Blokovat noční pohyb, dokud je okno otevřené (možnost A)",
           "night_lift_on_window_open": "Přesunout do větrací polohy, když se okno v noci otevře (možnost B)",
           "window_open_night_position": "Větrací poloha při otevřeném okně v noci (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Jedna nebo více entit binary_sensor, které hlásí, zda je okno otevřené nebo zavřené. Při více kontaktech se okno považuje za otevřené, jakmile je otevřený alespoň jeden. Ponechte prázdné, chcete-li pro toto okno vypnout noční logiku podle kontaktu.",
           "night_block_on_window_open": "Možnost A: pokud je okno v době nočního pohybu otevřené nebo je stav kontaktu nejasný, automatický noční pohyb se zablokuje. SmartShading stínění zavře až ve chvíli, kdy je okno spolehlivě zavřené. Vyžaduje okenní kontakt.",
           "night_lift_on_window_open": "Možnost B: pokud se okno v noci otevře po dosažení noční polohy, SmartShading přesune stínění do větrací polohy; po zavření okna se vrátí do noční polohy. Vyžaduje okenní kontakt (ne možnost A).",
           "window_open_night_position": "Cílová poloha stínění (konvence HA: 0=zavřeno, 100=otevřeno) pro možnost B. Ponechte prázdné pro 100 % otevřeno (plně otevřeno pro větrání). Nižší hodnota umožní větrání při zachování určitého soukromí."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Ochrana před bouří",
           "wind_safe": "Ochrana před větrem",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Ochrana před deštěm",
           "manual_override": "Ruční přepsání",
           "night_closed": "Noc – zavřeno",
           "night_vent": "Noc – větrání",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Ochrana před bouří",
           "wind_safe": "Ochrana před větrem",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Ochrana před deštěm",
           "manual_override": "Ruční přepsání",
           "night_closed": "Noc – zavřeno",
           "night_vent": "Noc – větrání",

@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Uredi okno",
         "description": "Izbrano okno: {window_name}",
         "menu_options": {
           "edit_window_basics": "Osnovni podatki in senčilo",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Kontakt okna in nočno prezračevanje",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Okenski kontakti (neobvezno)",
           "night_block_on_window_open": "Blokiraj nočni premik, dokler je okno odprto (možnost A)",
           "night_lift_on_window_open": "Premakni v položaj za prezračevanje, ko se okno ponoči odpre (možnost B)",
           "window_open_night_position": "Položaj za prezračevanje ob ponoči odprtem oknu (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Ena ali več entitet binary_sensor, ki sporočajo, ali je okno odprto ali zaprto. Pri več kontaktih okno velja za odprto, takoj ko je odprt vsaj eden. Pustite prazno, če želite za to okno izklopiti nočno logiko na podlagi kontakta.",
           "night_block_on_window_open": "Možnost A: če je okno ob času nočnega premika odprto ali je stanje kontakta nejasno, se samodejni nočni premik blokira. SmartShading zapre senčilo šele, ko je okno zanesljivo zaprto. Zahteva okenski kontakt.",
           "night_lift_on_window_open": "Možnost B: če se okno ponoči odpre, potem ko je nočni položaj dosežen, SmartShading premakne senčilo v položaj za prezračevanje; ko se okno zapre, se vrne v nočni položaj. Zahteva okenski kontakt (ne možnosti A).",
           "window_open_night_position": "Ciljni položaj senčila (dogovor HA: 0=zaprto, 100=odprto) za možnost B. Pustite prazno za 100 % odprto (povsem odprto za prezračevanje). Nižja vrednost omogoča prezračevanje ob ohranjanju nekaj zasebnosti."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Zaščita pred nevihto",
           "wind_safe": "Zaščita pred vetrom",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Zaščita pred dežjem",
           "manual_override": "Ročna preglasitev",
           "night_closed": "Noč – zaprto",
           "night_vent": "Noč – prezračevanje",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Zaščita pred nevihto",
           "wind_safe": "Zaščita pred vetrom",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Zaščita pred dežjem",
           "manual_override": "Ročna preglasitev",
           "night_closed": "Noč – zaprto",
           "night_vent": "Noč – prezračevanje",

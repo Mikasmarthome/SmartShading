@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Pencereyi düzenle",
         "description": "Seçili pencere: {window_name}",
         "menu_options": {
           "edit_window_basics": "Temel bilgiler ve gölgelik",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Pencere kontağı ve gece havalandırması",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Pencere kontakları (isteğe bağlı)",
           "night_block_on_window_open": "Pencere açıkken gece hareketini engelle (Seçenek A)",
           "night_lift_on_window_open": "Pencere gece açıldığında havalandırma konumuna getir (Seçenek B)",
           "window_open_night_position": "Gece pencere açıkken havalandırma konumu (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Pencerenin açık mı kapalı mı olduğunu bildiren bir veya daha fazla binary_sensor varlığı. Birden fazla kontak varsa en az biri açık olduğunda pencere açık sayılır. Bu pencere için kontağa dayalı gece mantığını kapatmak üzere boş bırakın.",
           "night_block_on_window_open": "Seçenek A: gece hareketi zamanı geldiğinde pencere açıksa veya kontak durumu belirsizse otomatik gece hareketi engellenir. SmartShading gölgeliği ancak pencere kesin olarak kapandığında kapatır. Pencere kontağı gerektirir.",
           "night_lift_on_window_open": "Seçenek B: gece konumuna ulaşıldıktan sonra pencere gece açılırsa SmartShading gölgeliği havalandırma konumuna getirir; pencere kapatıldığında gölgelik gece konumuna döner. Pencere kontağı gerektirir (Seçenek A değil).",
           "window_open_night_position": "Seçenek B için hedef gölgelik konumu (HA kuralı: 0=kapalı, 100=açık). %100 açık (havalandırma için tamamen açık) için boş bırakın. Biraz mahremiyet koruyarak havalandırmak için daha düşük bir değer ayarlayın."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Fırtınaya karşı güvenli",
           "wind_safe": "Rüzgâra karşı güvenli",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Yağmura karşı güvenli",
           "manual_override": "Manuel geçersiz kılma",
           "night_closed": "Gece – kapalı",
           "night_vent": "Gece – havalandırma",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Fırtınaya karşı güvenli",
           "wind_safe": "Rüzgâra karşı güvenli",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Yağmura karşı güvenli",
           "manual_override": "Manuel geçersiz kılma",
           "night_closed": "Gece – kapalı",
           "night_vent": "Gece – havalandırma",

@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Змінити вікно",
         "description": "Обране вікно: {window_name}",
         "menu_options": {
           "edit_window_basics": "Основні дані та штора",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Контакт вікна та нічна вентиляція",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Контакти вікна (необов'язково)",
           "night_block_on_window_open": "Блокувати нічний рух, поки вікно відчинене (варіант A)",
           "night_lift_on_window_open": "Переміщувати в положення провітрювання, коли вікно відчиняють уночі (варіант B)",
           "window_open_night_position": "Положення провітрювання при відчиненому вночі вікні (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Один або кілька об'єктів binary_sensor, які повідомляють, відчинене вікно чи зачинене. За кількох контактів вікно вважається відчиненим, щойно відчинено хоча б один. Залиште порожнім, щоб вимкнути для цього вікна нічну логіку за контактом.",
           "night_block_on_window_open": "Варіант A: якщо на момент нічного руху вікно відчинене або стан контакту незрозумілий, автоматичний нічний рух блокується. SmartShading закриває штору лише тоді, коли вікно надійно зачинене. Потрібен контакт вікна.",
           "night_lift_on_window_open": "Варіант B: якщо вікно відчиняють уночі після досягнення нічного положення, SmartShading переміщує штору в положення провітрювання; коли вікно зачиняють, вона повертається в нічне положення. Потрібен контакт вікна (не варіант A).",
           "window_open_night_position": "Цільове положення штори (угода HA: 0=закрито, 100=відкрито) для варіанта B. Залиште порожнім для 100 % (повністю відкрито для провітрювання). Задайте менше значення, щоб провітрювати, зберігаючи певну приватність."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Захист від бурі",
           "wind_safe": "Захист від вітру",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Захист від дощу",
           "manual_override": "Ручне перевизначення",
           "night_closed": "Ніч – закрито",
           "night_vent": "Ніч – вентиляція",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Захист від бурі",
           "wind_safe": "Захист від вітру",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Захист від дощу",
           "manual_override": "Ручне перевизначення",
           "night_closed": "Ніч – закрито",
           "night_vent": "Ніч – вентиляція",

@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Venster bewerken",
         "description": "Geselecteerd raam: {window_name}",
         "menu_options": {
           "edit_window_basics": "Basisgegevens & zonwering",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Raamcontact & nachtventilatie",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Raamcontacten (optioneel)",
           "night_block_on_window_open": "Nachtbeweging blokkeren zolang het raam open is (optie A)",
           "night_lift_on_window_open": "Naar ventilatiepositie bewegen als het raam 's nachts wordt geopend (optie B)",
           "window_open_night_position": "Ventilatiepositie bij 's nachts geopend raam (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Een of meer binary_sensor-entiteiten die melden of het raam open of gesloten is. Bij meerdere contacten geldt het raam als open zodra er minstens één open is. Laat leeg om de nachtlogica op basis van contacten voor dit raam uit te schakelen.",
           "night_block_on_window_open": "Optie A: als het raam open is op het moment van de nachtbeweging, of de contactstatus onduidelijk is, wordt de automatische nachtbeweging geblokkeerd. SmartShading sluit de zonwering pas als het raam zeker gesloten is. Vereist een raamcontact.",
           "night_lift_on_window_open": "Optie B: als het raam 's nachts wordt geopend nadat de nachtpositie is bereikt, beweegt SmartShading naar de ventilatiepositie; bij het sluiten van het raam keert de zonwering terug naar de nachtpositie. Vereist een raamcontact (niet optie A).",
           "window_open_night_position": "Doelpositie van de zonwering (HA-conventie: 0=gesloten, 100=open) voor optie B. Laat leeg voor 100% open (volledig open om te ventileren). Stel een lagere waarde in om te ventileren met behoud van enige privacy."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Stormveilig",
           "wind_safe": "Windveilig",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regenveilig",
           "manual_override": "Handmatige overschrijving",
           "night_closed": "Nacht – dicht",
           "night_vent": "Nacht – ventilatie",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Stormveilig",
           "wind_safe": "Windveilig",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regenveilig",
           "manual_override": "Handmatige overschrijving",
           "night_closed": "Nacht – dicht",
           "night_vent": "Nacht – ventilatie",

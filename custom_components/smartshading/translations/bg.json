@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Редактиране на прозорец",
         "description": "Избран прозорец: {window_name}",
         "menu_options": {
           "edit_window_basics": "Основни данни и щора",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Контакт на прозорец и нощна вентилация",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Контактни сензори на прозореца (по избор)",
           "night_block_on_window_open": "Блокиране на нощното движение, докато прозорецът е отворен (опция A)",
           "night_lift_on_window_open": "Преместване в позиция за проветряване, когато прозорецът се отвори през нощта (опция B)",
           "window_open_night_position": "Позиция за проветряване при отворен прозорец през нощта (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Един или повече обекти binary_sensor, които съобщават дали прозорецът е отворен или затворен. При няколко контакта прозорецът се счита за отворен, щом поне един е отворен. Оставете празно, за да изключите нощната логика по контакт за този прозорец.",
           "night_block_on_window_open": "Опция A: ако прозорецът е отворен, когато е време за нощното движение, или състоянието на контакта е неясно, автоматичното нощно движение се блокира. SmartShading затваря щората едва когато прозорецът е сигурно затворен. Изисква контакт на прозореца.",
           "night_lift_on_window_open": "Опция B: ако прозорецът бъде отворен през нощта, след като нощната позиция е достигната, SmartShading премества щората в позицията за проветряване; при затваряне на прозореца тя се връща в нощната позиция. Изисква контакт на прозореца (не опция A).",
           "window_open_night_position": "Целева позиция на щората (конвенция на HA: 0=затворена, 100=отворена) за опция B. Оставете празно за 100% отворена (напълно отворена за проветряване). Задайте по-ниска стойност, за да проветрявате и да запазите известно уединение."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Защита при буря",
           "wind_safe": "Защита при вятър",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Защита при дъжд",
           "manual_override": "Ръчно заместване",
           "night_closed": "Нощ – затворено",
           "night_vent": "Нощ – вентилация",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Защита при буря",
           "wind_safe": "Защита при вятър",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Защита при дъжд",
           "manual_override": "Ръчно заместване",
           "night_closed": "Нощ – затворено",
           "night_vent": "Нощ – вентилация",

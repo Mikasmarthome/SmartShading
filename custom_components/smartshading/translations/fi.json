@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Muokkaa ikkunaa",
         "description": "Valittu ikkuna: {window_name}",
         "menu_options": {
           "edit_window_basics": "Perustiedot ja varjostin",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Ikkunakontakti ja yötuuletus",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Ikkunakontaktit (valinnainen)",
           "night_block_on_window_open": "Estä yöliike, kun ikkuna on auki (vaihtoehto A)",
           "night_lift_on_window_open": "Siirrä tuuletusasentoon, kun ikkuna avataan yöllä (vaihtoehto B)",
           "window_open_night_position": "Tuuletusasento, kun ikkuna on auki yöllä (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Yksi tai useampi binary_sensor-entiteetti, joka ilmoittaa, onko ikkuna auki vai kiinni. Jos kontakteja on useita, ikkuna katsotaan avoimeksi heti, kun vähintään yksi on auki. Jätä tyhjäksi, jos haluat poistaa kontaktiin perustuvan yölogiikan käytöstä tälle ikkunalle.",
           "night_block_on_window_open": "Vaihtoehto A: jos ikkuna on auki yöliikkeen aikaan tai kontaktin tila on epäselvä, automaattinen yöliike estetään. SmartShading sulkee varjostimen vasta, kun ikkuna on varmasti kiinni. Vaatii ikkunakontaktin.",
           "night_lift_on_window_open": "Vaihtoehto B: jos ikkuna avataan yöllä sen jälkeen, kun yösijainti on saavutettu, SmartShading siirtää varjostimen tuuletusasentoon; kun ikkuna suljetaan, varjostin palaa yösijaintiin. Vaatii ikkunakontaktin (ei vaihtoehtoa A).",
           "window_open_night_position": "Varjostimen kohdesijainti (HA:n käytäntö: 0=kiinni, 100=auki) vaihtoehdolle B. Jätä tyhjäksi, jos haluat 100 % auki (täysin auki tuuletusta varten). Pienempi arvo mahdollistaa tuuletuksen ja säilyttää osan näkösuojasta."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Myrskyturvallinen",
           "wind_safe": "Tuuliturvallinen",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Sadeturvallinen",
           "manual_override": "Manuaalinen ohitus",
           "night_closed": "Yö – suljettu",
           "night_vent": "Yö – tuuletus",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Myrskyturvallinen",
           "wind_safe": "Tuuliturvallinen",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Sadeturvallinen",
           "manual_override": "Manuaalinen ohitus",
           "night_closed": "Yö – suljettu",
           "night_vent": "Yö – tuuletus",

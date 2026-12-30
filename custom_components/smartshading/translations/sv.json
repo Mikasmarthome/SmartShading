@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Redigera fönster",
         "description": "Valt fönster: {window_name}",
         "menu_options": {
           "edit_window_basics": "Grunddata & solskydd",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Fönsterkontakt & nattventilation",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Fönsterkontakter (valfritt)",
           "night_block_on_window_open": "Blockera nattkörning medan fönstret är öppet (alternativ A)",
           "night_lift_on_window_open": "Kör till ventilationsposition när fönstret öppnas på natten (alternativ B)",
           "window_open_night_position": "Ventilationsposition vid öppet fönster på natten (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "En eller flera binary_sensor-entiteter som meddelar om fönstret är öppet eller stängt. Med flera kontakter räknas fönstret som öppet så snart minst en är öppen. Lämna tomt för att stänga av den kontaktbaserade nattlogiken för det här fönstret.",
           "night_block_on_window_open": "Alternativ A: Om fönstret är öppet när nattkörningen ska ske, eller om kontaktens tillstånd är oklart, blockeras den automatiska nattkörningen. SmartShading stänger solskyddet först när fönstret är säkert stängt. Kräver en fönsterkontakt.",
           "night_lift_on_window_open": "Alternativ B: Om fönstret öppnas på natten efter att nattpositionen har nåtts kör SmartShading till ventilationspositionen; när fönstret stängs återgår solskyddet till nattpositionen. Kräver en fönsterkontakt (inte alternativ A).",
           "window_open_night_position": "Målposition för solskyddet (HA-konvention: 0=stängt, 100=öppet) för alternativ B. Lämna tomt för 100 % öppet (helt öppet för vädring). Ange ett lägre värde för att vädra och samtidigt behålla visst insynsskydd."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Stormsäker",
           "wind_safe": "Vindsäker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsäker",
           "manual_override": "Manuell åsidosättning",
           "night_closed": "Natt – stängt",
           "night_vent": "Natt – ventilation",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Stormsäker",
           "wind_safe": "Vindsäker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsäker",
           "manual_override": "Manuell åsidosättning",
           "night_closed": "Natt – stängt",
           "night_vent": "Natt – ventilation",

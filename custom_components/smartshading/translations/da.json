@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Rediger vindue",
         "description": "Valgt vindue: {window_name}",
         "menu_options": {
           "edit_window_basics": "Grunddata & afskærmning",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Vindueskontakt & natudluftning",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Vindueskontakter (valgfrit)",
           "night_block_on_window_open": "Bloker natkørsel, mens vinduet er åbent (mulighed A)",
           "night_lift_on_window_open": "Kør til ventilationsposition, når vinduet åbnes om natten (mulighed B)",
           "window_open_night_position": "Ventilationsposition ved åbent vindue om natten (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "En eller flere binary_sensor-entiteter, der melder, om vinduet er åbent eller lukket. Med flere kontakter regnes vinduet for åbent, så snart mindst én er åben. Lad feltet stå tomt for at slå den kontaktbaserede natlogik fra for dette vindue.",
           "night_block_on_window_open": "Mulighed A: Hvis vinduet er åbent, når natkørslen skal ske, eller kontaktens tilstand er uklar, blokeres den automatiske natkørsel. SmartShading lukker først afskærmningen, når vinduet er sikkert lukket. Kræver en vindueskontakt.",
           "night_lift_on_window_open": "Mulighed B: Hvis vinduet åbnes om natten, efter at natpositionen er nået, kører SmartShading til ventilationspositionen; når vinduet lukkes, vender afskærmningen tilbage til natpositionen. Kræver en vindueskontakt (ikke mulighed A).",
           "window_open_night_position": "Målposition (HA-konvention: 0=lukket, 100=åben) for mulighed B. Lad feltet stå tomt for 100 % åben (helt åben til udluftning). Angiv en lavere værdi for at lufte ud og samtidig bevare noget privatliv."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Stormsikker",
           "wind_safe": "Vindsikker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsikker",
           "manual_override": "Manuel tilsidesættelse",
           "night_closed": "Nat – lukket",
           "night_vent": "Nat – ventilation",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Stormsikker",
           "wind_safe": "Vindsikker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsikker",
           "manual_override": "Manuel tilsidesættelse",
           "night_closed": "Nat – lukket",
           "night_vent": "Nat – ventilation",

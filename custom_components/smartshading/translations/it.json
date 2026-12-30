@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Modifica finestra",
         "description": "Finestra selezionata: {window_name}",
         "menu_options": {
           "edit_window_basics": "Dati di base e tapparella",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contatto finestra e ventilazione notturna",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Contatti finestra (facoltativo)",
           "night_block_on_window_open": "Blocca il movimento notturno mentre la finestra è aperta (opzione A)",
           "night_lift_on_window_open": "Porta in posizione di ventilazione quando la finestra viene aperta di notte (opzione B)",
           "window_open_night_position": "Posizione di ventilazione con finestra aperta di notte (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Una o più entità binary_sensor che segnalano se la finestra è aperta o chiusa. Con più contatti la finestra è considerata aperta non appena almeno uno è aperto. Lascia vuoto per disattivare la logica notturna basata sul contatto per questa finestra.",
           "night_block_on_window_open": "Opzione A: se la finestra è aperta quando è previsto il movimento notturno, o lo stato del contatto non è chiaro, il movimento notturno automatico viene bloccato. SmartShading chiude la tapparella solo quando la finestra è chiusa con certezza. Richiede un contatto finestra.",
           "night_lift_on_window_open": "Opzione B: se la finestra viene aperta di notte dopo che la posizione notturna è stata raggiunta, SmartShading porta la tapparella nella posizione di ventilazione; quando la finestra viene chiusa, torna alla posizione notturna. Richiede un contatto finestra (non l'opzione A).",
           "window_open_night_position": "Posizione di destinazione della tapparella (convenzione HA: 0=chiusa, 100=aperta) per l'opzione B. Lascia vuoto per 100 % aperta (completamente aperta per la ventilazione). Imposta un valore più basso per ventilare mantenendo un po' di privacy."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Protezione tempesta",
           "wind_safe": "Protezione vento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protezione pioggia",
           "manual_override": "Sostituzione manuale",
           "night_closed": "Notte – chiusa",
           "night_vent": "Notte – ventilazione",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Protezione tempesta",
           "wind_safe": "Protezione vento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protezione pioggia",
           "manual_override": "Sostituzione manuale",
           "night_closed": "Notte – chiusa",
           "night_vent": "Notte – ventilazione",

@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Rediger vindu",
         "description": "Valgt vindu: {window_name}",
         "menu_options": {
           "edit_window_basics": "Grunndata og solskjerming",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Vinduskontakt og nattventilasjon",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Vinduskontakter (valgfritt)",
           "night_block_on_window_open": "Blokker nattkjøring mens vinduet er åpent (alternativ A)",
           "night_lift_on_window_open": "Kjør til ventilasjonsposisjon når vinduet åpnes om natten (alternativ B)",
           "window_open_night_position": "Ventilasjonsposisjon ved åpent vindu om natten (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Én eller flere binary_sensor-entiteter som melder om vinduet er åpent eller lukket. Med flere kontakter regnes vinduet som åpent så snart minst én er åpen. La feltet stå tomt for å slå av den kontaktbaserte nattlogikken for dette vinduet.",
           "night_block_on_window_open": "Alternativ A: Hvis vinduet er åpent når nattkjøringen skal skje, eller kontaktens tilstand er uklar, blokkeres den automatiske nattkjøringen. SmartShading lukker solskjermingen først når vinduet er sikkert lukket. Krever en vinduskontakt.",
           "night_lift_on_window_open": "Alternativ B: Hvis vinduet åpnes om natten etter at nattposisjonen er nådd, kjører SmartShading til ventilasjonsposisjonen; når vinduet lukkes, går solskjermingen tilbake til nattposisjonen. Krever en vinduskontakt (ikke alternativ A).",
           "window_open_night_position": "Målposisjon for solskjermingen (HA-konvensjon: 0=lukket, 100=åpen) for alternativ B. La feltet stå tomt for 100 % åpen (helt åpen for lufting). Angi en lavere verdi for å lufte og samtidig beholde noe innsynsskjerming."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Stormsikker",
           "wind_safe": "Vindsikker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsikker",
           "manual_override": "Manuell overstyring",
           "night_closed": "Natt – lukket",
           "night_vent": "Natt – ventilasjon",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Stormsikker",
           "wind_safe": "Vindsikker",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Regnsikker",
           "manual_override": "Manuell overstyring",
           "night_closed": "Natt – lukket",
           "night_vent": "Natt – ventilasjon",

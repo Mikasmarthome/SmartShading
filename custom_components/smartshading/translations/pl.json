@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Edytuj okno",
         "description": "Wybrane okno: {window_name}",
         "menu_options": {
           "edit_window_basics": "Dane podstawowe i osłona",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Kontakt okienny i wentylacja nocna",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Kontakty okienne (opcjonalnie)",
           "night_block_on_window_open": "Blokuj ruch nocny, gdy okno jest otwarte (opcja A)",
           "night_lift_on_window_open": "Przesuń do pozycji wentylacji, gdy okno zostanie otwarte w nocy (opcja B)",
           "window_open_night_position": "Pozycja wentylacji przy otwartym oknie w nocy (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Jedna lub więcej encji binary_sensor, które zgłaszają, czy okno jest otwarte, czy zamknięte. Przy kilku kontaktach okno uznaje się za otwarte, gdy otwarty jest co najmniej jeden. Pozostaw puste, aby wyłączyć dla tego okna logikę nocną opartą na kontakcie.",
           "night_block_on_window_open": "Opcja A: jeśli w chwili ruchu nocnego okno jest otwarte lub stan kontaktu jest niejasny, automatyczny ruch nocny zostaje zablokowany. SmartShading zamyka osłonę dopiero wtedy, gdy okno jest na pewno zamknięte. Wymaga kontaktu okiennego.",
           "night_lift_on_window_open": "Opcja B: jeśli okno zostanie otwarte w nocy po osiągnięciu pozycji nocnej, SmartShading przesuwa osłonę do pozycji wentylacji; po zamknięciu okna osłona wraca do pozycji nocnej. Wymaga kontaktu okiennego (nie opcji A).",
           "window_open_night_position": "Docelowa pozycja osłony (konwencja HA: 0=zamknięta, 100=otwarta) dla opcji B. Pozostaw puste, aby użyć 100% otwarcia (całkowicie otwarta do wentylacji). Ustaw niższą wartość, aby wietrzyć, zachowując nieco prywatności."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Zabezpieczenie burzowe",
           "wind_safe": "Zabezpieczenie wiatrowe",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Zabezpieczenie przeciwdeszczowe",
           "manual_override": "Ręczne zastąpienie",
           "night_closed": "Noc – zamknięte",
           "night_vent": "Noc – wentylacja",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Zabezpieczenie burzowe",
           "wind_safe": "Zabezpieczenie wiatrowe",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Zabezpieczenie przeciwdeszczowe",
           "manual_override": "Ręczne zastąpienie",
           "night_closed": "Noc – zamknięte",
           "night_vent": "Noc – wentylacja",

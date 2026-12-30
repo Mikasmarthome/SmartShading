@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Modifier une fenêtre",
         "description": "Fenêtre sélectionnée : {window_name}",
         "menu_options": {
           "edit_window_basics": "Données de base et volet",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contact de fenêtre et ventilation nocturne",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Contacts de fenêtre (facultatif)",
           "night_block_on_window_open": "Bloquer le mouvement de nuit tant que la fenêtre est ouverte (option A)",
           "night_lift_on_window_open": "Passer en position de ventilation quand la fenêtre s'ouvre la nuit (option B)",
           "window_open_night_position": "Position de ventilation lorsque la fenêtre est ouverte la nuit (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Une ou plusieurs entités binary_sensor qui indiquent si la fenêtre est ouverte ou fermée. Avec plusieurs contacts, la fenêtre est considérée comme ouverte dès qu'au moins un est ouvert. Laissez vide pour désactiver la logique de nuit basée sur le contact pour cette fenêtre.",
           "night_block_on_window_open": "Option A : si la fenêtre est ouverte au moment du mouvement de nuit, ou si l'état du contact n'est pas clair, le mouvement de nuit automatique est bloqué. SmartShading ne ferme le volet qu'une fois la fenêtre fermée de façon certaine. Nécessite un contact de fenêtre.",
           "night_lift_on_window_open": "Option B : si la fenêtre est ouverte la nuit après que la position de nuit a été atteinte, SmartShading déplace le volet en position de ventilation ; à la fermeture de la fenêtre, il revient en position de nuit. Nécessite un contact de fenêtre (pas l'option A).",
           "window_open_night_position": "Position cible du volet (convention HA : 0=fermé, 100=ouvert) pour l'option B. Laissez vide pour 100 % ouvert (entièrement ouvert pour ventiler). Indiquez une valeur plus basse pour ventiler tout en gardant une certaine intimité."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Protégé tempête",
           "wind_safe": "Protégé vent",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protégé pluie",
           "manual_override": "Remplacement manuel",
           "night_closed": "Nuit – fermé",
           "night_vent": "Nuit – ventilation",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Protégé tempête",
           "wind_safe": "Protégé vent",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protégé pluie",
           "manual_override": "Remplacement manuel",
           "night_closed": "Nuit – fermé",
           "night_vent": "Nuit – ventilation",

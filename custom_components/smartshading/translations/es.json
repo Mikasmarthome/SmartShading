@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Editar ventana",
         "description": "Ventana seleccionada: {window_name}",
         "menu_options": {
           "edit_window_basics": "Datos básicos y persiana",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contacto de ventana y ventilación nocturna",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Sensores de contacto de ventana (opcional)",
           "night_block_on_window_open": "Bloquear el movimiento nocturno mientras la ventana esté abierta (opción A)",
           "night_lift_on_window_open": "Mover a la posición de ventilación cuando la ventana se abre de noche (opción B)",
           "window_open_night_position": "Posición de ventilación con la ventana abierta de noche (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Una o más entidades binary_sensor que informan si la ventana está abierta o cerrada. Con varios contactos, la ventana se considera abierta en cuanto al menos uno está abierto. Déjalo vacío para desactivar la lógica nocturna basada en contactos para esta ventana.",
           "night_block_on_window_open": "Opción A: si la ventana está abierta cuando corresponde el movimiento nocturno, o el estado del contacto no está claro, se bloquea el movimiento nocturno automático. SmartShading solo cierra la persiana cuando la ventana está cerrada con seguridad. Requiere un contacto de ventana.",
           "night_lift_on_window_open": "Opción B: si la ventana se abre de noche después de alcanzar la posición nocturna, SmartShading mueve la persiana a la posición de ventilación; al cerrar la ventana, vuelve a la posición nocturna. Requiere un contacto de ventana (no la opción A).",
           "window_open_night_position": "Posición objetivo de la persiana (convención de HA: 0=cerrada, 100=abierta) para la opción B. Déjalo vacío para 100 % abierta (totalmente abierta para ventilar). Define un valor más bajo para ventilar conservando algo de privacidad."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Protección por tormenta",
           "wind_safe": "Protección por viento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protección por lluvia",
           "manual_override": "Anulación manual",
           "night_closed": "Noche – cerrada",
           "night_vent": "Noche – ventilación",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Protección por tormenta",
           "wind_safe": "Protección por viento",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protección por lluvia",
           "manual_override": "Anulación manual",
           "night_closed": "Noche – cerrada",
           "night_vent": "Noche – ventilación",

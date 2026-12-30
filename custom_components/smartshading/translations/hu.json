@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Ablak szerkesztése",
         "description": "Kiválasztott ablak: {window_name}",
         "menu_options": {
           "edit_window_basics": "Alapadatok és árnyékoló",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Ablakkontaktus és éjszakai széllőztetés",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Ablakkontaktusok (opcionális)",
           "night_block_on_window_open": "Éjszakai mozgás letiltása, amíg az ablak nyitva van (A lehetőség)",
           "night_lift_on_window_open": "Szellőztetési pozícióba mozgatás, ha az ablakot éjszaka kinyitják (B lehetőség)",
           "window_open_night_position": "Szellőztetési pozíció éjszaka nyitott ablaknál (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Egy vagy több binary_sensor entitás, amely jelzi, hogy az ablak nyitva vagy zárva van. Több kontaktus esetén az ablak nyitottnak számít, amint legalább egy nyitva van. Hagyja üresen a kontaktusalapú éjszakai logika kikapcsolásához ennél az ablaknál.",
           "night_block_on_window_open": "A lehetőség: ha az ablak az éjszakai mozgás idején nyitva van, vagy a kontaktus állapota nem egyértelmű, az automatikus éjszakai mozgás letiltásra kerül. A SmartShading csak akkor zárja be az árnyékolót, amikor az ablak biztosan be van csukva. Ablakkontaktust igényel.",
           "night_lift_on_window_open": "B lehetőség: ha az ablakot az éjszakai pozíció elérése után éjszaka kinyitják, a SmartShading a szellőztetési pozícióba mozgatja az árnyékolót; az ablak becsukásakor az visszatér az éjszakai pozícióba. Ablakkontaktust igényel (nem az A lehetőséget).",
           "window_open_night_position": "Az árnyékoló célpozíciója (HA-konvenció: 0=zárva, 100=nyitva) a B lehetőséghez. Hagyja üresen a 100%-os nyitáshoz (teljesen nyitva a szellőztetéshez). Alacsonyabb értékkel szellőztethet úgy, hogy közben némi belátásvédelem megmarad."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Viharbiztos",
           "wind_safe": "Szélbiztos",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Esőbiztos",
           "manual_override": "Kézi felülírás",
           "night_closed": "Éjszaka – zárva",
           "night_vent": "Éjszaka – szellőzés",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Viharbiztos",
           "wind_safe": "Szélbiztos",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Esőbiztos",
           "manual_override": "Kézi felülírás",
           "night_closed": "Éjszaka – zárva",
           "night_vent": "Éjszaka – szellőzés",

@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Edita la finestra",
         "description": "Finestra seleccionada: {window_name}",
         "menu_options": {
           "edit_window_basics": "Dades bàsiques i persiana",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Contacte de finestra i ventilació nocturna",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Sensors de contacte de la finestra (opcional)",
           "night_block_on_window_open": "Bloqueja el moviment nocturn mentre la finestra és oberta (opció A)",
           "night_lift_on_window_open": "Mou a la posició de ventilació quan la finestra s'obre de nit (opció B)",
           "window_open_night_position": "Posició de ventilació amb la finestra oberta de nit (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Una o més entitats binary_sensor que informen si la finestra és oberta o tancada. Amb diversos contactes, la finestra es considera oberta quan almenys un és obert. Deixa-ho buit per desactivar la lògica nocturna basada en contactes per a aquesta finestra.",
           "night_block_on_window_open": "Opció A: si la finestra és oberta quan toca el moviment nocturn, o l'estat del contacte no és clar, el moviment nocturn automàtic es bloqueja. SmartShading només tanca la persiana quan la finestra és tancada amb seguretat. Requereix un contacte de finestra.",
           "night_lift_on_window_open": "Opció B: si la finestra s'obre de nit després d'haver arribat a la posició nocturna, SmartShading mou la persiana a la posició de ventilació; quan la finestra es tanca, torna a la posició nocturna. Requereix un contacte de finestra (no l'opció A).",
           "window_open_night_position": "Posició objectiu de la persiana (convenció de HA: 0=tancada, 100=oberta) per a l'opció B. Deixa-ho buit per a 100 % oberta (totalment oberta per ventilar). Defineix un valor més baix per ventilar mantenint una mica de privacitat."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Protecció de tempesta",
           "wind_safe": "Protecció de vent",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protecció de pluja",
           "manual_override": "Substitució manual",
           "night_closed": "Nit – tancada",
           "night_vent": "Nit – ventilació",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Protecció de tempesta",
           "wind_safe": "Protecció de vent",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Protecció de pluja",
           "manual_override": "Substitució manual",
           "night_closed": "Nit – tancada",
           "night_vent": "Nit – ventilació",

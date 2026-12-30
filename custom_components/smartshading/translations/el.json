@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "Επεξεργασία παραθύρου",
         "description": "Επιλεγμένο παράθυρο: {window_name}",
         "menu_options": {
           "edit_window_basics": "Βασικά στοιχεία & σκίαστρο",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "Επαφή παραθύρου & νυχτερινός αερισμός",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "Επαφές παραθύρου (προαιρετικό)",
           "night_block_on_window_open": "Αποκλεισμός νυχτερινής κίνησης όσο το παράθυρο είναι ανοιχτό (επιλογή A)",
           "night_lift_on_window_open": "Μετακίνηση στη θέση αερισμού όταν το παράθυρο ανοίγει τη νύχτα (επιλογή B)",
           "window_open_night_position": "Θέση αερισμού με ανοιχτό παράθυρο τη νύχτα (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "Μία ή περισσότερες οντότητες binary_sensor που αναφέρουν αν το παράθυρο είναι ανοιχτό ή κλειστό. Με πολλές επαφές, το παράθυρο θεωρείται ανοιχτό μόλις ανοίξει τουλάχιστον μία. Αφήστε το κενό για να απενεργοποιήσετε τη νυχτερινή λογική βάσει επαφής για αυτό το παράθυρο.",
           "night_block_on_window_open": "Επιλογή A: αν το παράθυρο είναι ανοιχτό όταν πρέπει να γίνει η νυχτερινή κίνηση ή η κατάσταση της επαφής είναι ασαφής, η αυτόματη νυχτερινή κίνηση αποκλείεται. Το SmartShading κλείνει το σκίαστρο μόνο όταν το παράθυρο έχει κλείσει με ασφάλεια. Απαιτεί επαφή παραθύρου.",
           "night_lift_on_window_open": "Επιλογή B: αν το παράθυρο ανοίξει τη νύχτα αφού έχει επιτευχθεί η θέση νύχτας, το SmartShading μετακινεί το σκίαστρο στη θέση αερισμού· όταν το παράθυρο κλείσει, επιστρέφει στη θέση νύχτας. Απαιτεί επαφή παραθύρου (όχι την επιλογή A).",
           "window_open_night_position": "Θέση-στόχος του σκιάστρου (σύμβαση HA: 0=κλειστό, 100=ανοιχτό) για την επιλογή B. Αφήστε το κενό για 100 % ανοιχτό (πλήρως ανοιχτό για αερισμό). Ορίστε χαμηλότερη τιμή για αερισμό με κάποια ιδιωτικότητα."
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "Ασφαλές σε καταιγίδα",
           "wind_safe": "Ασφαλές σε άνεμο",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Ασφαλές σε βροχή",
           "manual_override": "Χειροκίνητη αντικατάσταση",
           "night_closed": "Νύχτα – κλειστό",
           "night_vent": "Νύχτα – αερισμός",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "Ασφαλές σε καταιγίδα",
           "wind_safe": "Ασφαλές σε άνεμο",
-          "rain_safe": "Rain safe",
+          "rain_safe": "Ασφαλές σε βροχή",
           "manual_override": "Χειροκίνητη αντικατάσταση",
           "night_closed": "Νύχτα – κλειστό",
           "night_vent": "Νύχτα – αερισμός",

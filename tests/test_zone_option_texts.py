@@ -197,6 +197,9 @@ WINDOW_TEXTS = [
     ("edit_window_menu", "menu_options", "edit_window_shading"),
     ("edit_window_basics", "title"),
     ("edit_window_shading", "title"),
+    ("edit_window_menu", "title"),
+    ("edit_window_contact", "data", "contact_sensor_entity_ids"),
+    ("edit_window_contact", "data_description", "contact_sensor_entity_ids"),
     *(("edit_window_contact", part, key)
       for part in ("data", "data_description")
       for key in ("night_block_on_window_open", "night_lift_on_window_open",
@@ -223,6 +226,17 @@ class TestWindowAndCoverTexts:
             steps["edit_window_basics"]["title"]
         assert steps["edit_window_menu"]["menu_options"]["edit_window_shading"] == \
             steps["edit_window_shading"]["title"]
+
+    def test_the_rain_state_is_translated(self, path) -> None:
+        for key in ("state", "state_indexed"):
+            states = json.loads(path.read_text(encoding="utf-8"))["entity"]["sensor"][key]["state"]
+            assert (states["rain_safe"] == "Rain safe") is (_language(path) == "en")
+
+    def test_no_window_text_is_an_older_english_one(self, path) -> None:
+        contact = _steps(path)["edit_window_contact"]
+        for part in ("data", "data_description"):
+            text = contact[part]["contact_sensor_entity_ids"]
+            assert ("window" in text.lower()) is (_language(path) == "en")
 
     def test_a_cover_without_a_position_command_is_explained(self, path) -> None:
         texts = json.loads(path.read_text(encoding="utf-8"))

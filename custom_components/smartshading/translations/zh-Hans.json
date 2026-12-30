@@ -219,7 +219,7 @@
         }
       },
       "edit_window_menu": {
-        "title": "Edit window",
+        "title": "编辑窗户",
         "description": "已选窗户：{window_name}",
         "menu_options": {
           "edit_window_basics": "基本信息与遮阳帘",
@@ -299,13 +299,13 @@
       "edit_window_contact": {
         "title": "窗户接触器与夜间通风",
         "data": {
-          "contact_sensor_entity_ids": "Window contact sensor (optional)",
+          "contact_sensor_entity_ids": "窗户接触器（可选）",
           "night_block_on_window_open": "窗户打开时阻止夜间移动（选项 A）",
           "night_lift_on_window_open": "夜间打开窗户时移动到通风位置（选项 B）",
           "window_open_night_position": "夜间窗户打开时的通风位置 (%)"
         },
         "data_description": {
-          "contact_sensor_entity_ids": "Select a binary_sensor entity that reports the physical window open/closed state (e.g. a reed switch). Leave empty to disable contact-based night logic for this window.",
+          "contact_sensor_entity_ids": "一个或多个报告窗户打开或关闭状态的 binary_sensor 实体。有多个接触器时，只要至少一个打开，窗户即视为打开。留空则为此窗户禁用基于接触器的夜间逻辑。",
           "night_block_on_window_open": "选项 A：如果到了夜间移动的时间窗户仍然打开，或接触器状态不明确，则会阻止自动夜间移动。只有在窗户确实关闭后，SmartShading 才会关闭遮阳帘。需要窗户接触器。",
           "night_lift_on_window_open": "选项 B：如果在到达夜间位置后夜间打开窗户，SmartShading 会将遮阳帘移动到通风位置；窗户关闭后，遮阳帘返回夜间位置。需要窗户接触器（非选项 A）。",
           "window_open_night_position": "选项 B 的遮阳帘目标位置（HA 约定：0=关闭，100=打开）。留空则使用 100% 打开（完全打开以便通风）。设置较低的值可在通风的同时保留一定的隐私。"
@@ -792,7 +792,7 @@
         "state": {
           "storm_safe": "暴风安全",
           "wind_safe": "大风安全",
-          "rain_safe": "Rain safe",
+          "rain_safe": "雨天安全",
           "manual_override": "手动覆盖",
           "night_closed": "夜间 – 关闭",
           "night_vent": "夜间 – 通风",
@@ -808,7 +808,7 @@
         "state": {
           "storm_safe": "暴风安全",
           "wind_safe": "大风安全",
-          "rain_safe": "Rain safe",
+          "rain_safe": "雨天安全",
           "manual_override": "手动覆盖",
           "night_closed": "夜间 – 关闭",
           "night_vent": "夜间 – 通风",

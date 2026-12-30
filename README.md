@@ -62,8 +62,11 @@ Assistant cover entity you assign. **SmartShading needs covers that can be set t
 covers that only support open and close: those receive no commands from it, **not even rain, wind and storm
 protection**. They cannot be selected for a window; one that is already assigned stays in the configuration
 and is named under Home Assistant's **Repairs** once it has reported this for about ten minutes in a zone
-with Active Control. An unavailable cover is not judged. The one exception is a venetian blind that can be
-tilted but not positioned: it gets its tilt commands, but no protection.
+with Active Control. An unavailable cover is not judged.
+
+**Tilt-only blinds get no protection.** A venetian blind that can be tilted but not set to a position still gets
+its tilt commands for shading, but no rain, wind or storm protection: protection always needs a position. Such a
+blind cannot be newly selected either; the exception applies to blinds that are already assigned.
 
 ## Core concepts
 

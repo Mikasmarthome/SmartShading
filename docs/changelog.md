@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with forty-four fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with forty-five fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -136,6 +136,10 @@ features, settings or entities, and safety thresholds are unchanged.
   substitute. A venetian blind that can only be tilted keeps its tilt commands for shading,
   but **gets no rain, wind or storm protection** either. A cover that is only unavailable is
   not affected.
+- **A command the cover's integration refuses no longer counts as sent.** SmartShading did
+  not notice the error. After a refused shading command it took the cover, which had not
+  moved, for one moved by hand and left it alone for two hours. Such a command is now shown
+  as failed, logged as a warning and sent again with the next evaluation.
 - **Coming home shortly after the absence move is acted on at once.** Between two commands
   to a window SmartShading waits at least 3 minutes. If somebody came home less than
   3 minutes after the covers had moved to the absence position, the opening or shading was

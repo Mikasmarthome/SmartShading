@@ -32,9 +32,10 @@ WHAT THIS MODULE DOES NOT DO
 -----------------------------
   - No position conversion.  target_position_ha / target_tilt come pre-converted.
   - No Stop dispatch (future use).
-  - No state reading, except whether the cover takes a position command at all:
-    async_call() does not wait, so Home Assistant's refusal would go unnoticed and
-    the command would count as sent.  CoverEntitySnapshot is produced upstream.
+  - No state reading, except whether the cover takes a position command at all.
+    CoverEntitySnapshot is produced upstream.
+  - No waiting for the cover's integration (see _call_service): an error it raises at
+    once makes the command FAILED; a call that is still running counts as sent.
   - No StateGuard update.  The Coordinator calls StateGuard.record_action_sent()
     ONLY when ExecutionPlanResult.any_sent=True AND any_failed=False.
   - No retry logic.  One attempt per cycle; the next cycle retries naturally.
@@ -88,6 +89,8 @@ importable in the pure-Python test environment without a real HA installation.
 """
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from dataclasses import replace
 from datetime import datetime
@@ -120,6 +123,11 @@ if TYPE_CHECKING:
 _COVER_DOMAIN: str = "cover"
 _SERVICE_SET_POSITION: str = "set_cover_position"
 _SERVICE_SET_TILT: str = "set_cover_tilt_position"
+
+#: Turns of the event loop a call gets to refuse the command (see _call_service).
+_REFUSAL_TURNS = 3
+
+_LOGGER = logging.getLogger(__name__)
 
 _FIELD_ENTITY_ID: str = "entity_id"
 _FIELD_POSITION: str = "position"          # HA convention: 0=closed, 100=open
@@ -160,6 +168,45 @@ def _service_trace(
         return result
 
 
+async def _watch_call(call: asyncio.Task, service: str, entity_id: str) -> None:
+    """See a call through that was still running when the dispatch went on."""
+    await asyncio.wait({call})
+    error = _call_error(call)
+    if error is not None:
+        _LOGGER.warning(
+            "SmartShading: cover.%s failed after it was sent: entity=%s error=%s (%s)",
+            service, entity_id, error, type(error).__name__)
+
+
+def _call_error(call: asyncio.Task) -> BaseException | None:
+    return asyncio.CancelledError("call cancelled") if call.cancelled() else call.exception()
+
+
+async def _call_service(hass: HomeAssistant, service: str, service_data: dict) -> None:
+    """Call a cover service and raise the error its integration raises at once.
+
+    The call runs in its own task and is never waited for: the caller holds the
+    integration-wide admission, and an integration may need the whole travel time or
+    never return.  A few turns of the event loop are enough for a refusal that does not
+    depend on an answer from outside."""
+    call = asyncio.Task(
+        hass.services.async_call(_COVER_DOMAIN, service, service_data, blocking=True),
+        loop=asyncio.get_running_loop(), eager_start=True)
+    try:
+        for _ in range(_REFUSAL_TURNS):
+            if call.done():
+                break
+            await asyncio.sleep(0)
+    finally:
+        if not call.done():
+            # Tracked by Home Assistant, like a call it does not wait for itself.
+            hass.async_create_task(_watch_call(call, service, service_data[_FIELD_ENTITY_ID]))
+    if call.done() and (error := _call_error(call)) is not None:
+        if isinstance(error, Exception):
+            raise error
+        raise RuntimeError(str(error) or type(error).__name__)
+
+
 async def _dispatch_position(
     hass: HomeAssistant,
     intent: CoverIntent,
@@ -177,7 +224,7 @@ async def _dispatch_position(
     }
     started = time.monotonic()
     try:
-        await hass.services.async_call(_COVER_DOMAIN, _SERVICE_SET_POSITION, service_data)
+        await _call_service(hass, _SERVICE_SET_POSITION, service_data)
         return True, None, started, time.monotonic(), None
     except Exception as exc:
         return (False, f"cover.set_cover_position raised {type(exc).__name__}: {exc!s}",
@@ -198,7 +245,7 @@ async def _dispatch_tilt(
     }
     started = time.monotonic()
     try:
-        await hass.services.async_call(_COVER_DOMAIN, _SERVICE_SET_TILT, service_data)
+        await _call_service(hass, _SERVICE_SET_TILT, service_data)
         return True, None, started, time.monotonic(), None
     except Exception as exc:
         return (False, f"cover.set_cover_tilt_position raised {type(exc).__name__}: {exc!s}",

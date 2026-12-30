@@ -3753,13 +3753,14 @@ class TestA6UnloadDuringPlan:
 
         async def main():
             gate = asyncio.Event()
+            dispatch = _coord_mod.dispatch_cover_intent
 
-            async def slow(domain, service, data, **kw):
-                if not gate.is_set():
-                    await gate.wait()
+            async def slow(*args, **kw):
+                result = await dispatch(*args, **kw)
+                await gate.wait()
+                return result
 
-            s.hass.services.async_call = AsyncMock(side_effect=slow)
-            with s._clock(0):
+            with s._clock(0), patch.object(_coord_mod, "dispatch_cover_intent", slow):
                 cycle = asyncio.ensure_future(s.coord._async_update_data())
                 await self._until(lambda: len(s.calls) == 1)
                 shutdown = asyncio.ensure_future(s.coord.async_shutdown())

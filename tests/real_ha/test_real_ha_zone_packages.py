@@ -11,12 +11,18 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+from datetime import datetime, timezone
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 
 TRAVEL_S = 20.0             # the simulated cover's travel time (see the harness in conftest.py)
 S = TRAVEL_S + 2.0          # one intermediate cover: travel + settle
+
+
+def NOW() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def _zone_of(cover: str) -> str:
@@ -1067,3 +1073,81 @@ def test_the_feature_values_are_those_of_home_assistant():
 
     assert cc.FEATURE_SET_POSITION == CoverEntityFeature.SET_POSITION
     assert cc.FEATURE_SET_TILT_POSITION == CoverEntityFeature.SET_TILT_POSITION
+
+
+# --- a command the cover's integration refuses with an error -------------------------------
+
+def _service(h, behave):
+    """Every position command runs ``behave(cover, go)`` instead of the simulated motor;
+    ``go()`` is that motor."""
+    async def handler(call):
+        cover, target = call.data["entity_id"], call.data["position"]
+        h.clock.event("CALL", f"{cover}->{target}")
+
+        def go():
+            h.sim.motion[cover] = (h.clock.t, h.sim.pos[cover], target)
+            h.sim.publish(cover)
+
+        await behave(cover, go)
+
+    h.hass.services.async_register("cover", "set_cover_position", handler)
+
+
+async def _refuse(cover, go):
+    raise HomeAssistantError("the gateway does not answer")
+
+
+async def _evaluate(h, minutes=5, entry_id="ea"):
+    h.frozen.tick(60 * minutes)
+    h.clock.t += 60 * minutes
+    await h.drive(h.refresh(entry_id))
+    await h.settle()
+
+
+async def test_a_refused_shading_command_is_failed_and_sent_again(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 0, None)])
+    _service(h, _refuse)
+    await _run(h)
+    assert _diag(h).service_call_failed and not _diag(h).service_call_sent
+    await _evaluate(h)
+    assert len(h.clock.calls()) == 2
+    assert h.coord("ea")._override_detector.active_overrides_snapshot(NOW()) == []
+
+
+async def test_a_refused_protection_command_is_failed_and_sent_again(zones):
+    h = await _safety_zone(zones, covers=["cover.a1"])
+    _service(h, _refuse)
+    _trigger(h, "rain")
+    await h.drive(horizon=20)
+    await h.settle()
+    assert _diag(h).is_safety and _diag(h).safety_result_failed
+    assert not _diag(h).service_call_sent
+    before = len(h.clock.calls())
+    await _evaluate(h)
+    assert len(h.clock.calls()) == before + 1
+
+
+async def test_a_command_that_never_returns_holds_up_nothing(zones):
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1", "cover.a2"]}, 0, RAIN_A),
+        ("eb", {"wb": ["cover.b1", "cover.b2"]}, 0, None),
+    ])
+    stuck = asyncio.Event()
+
+    async def behave(cover, go):
+        go()
+        await stuck.wait()
+
+    _service(h, behave)
+    try:
+        h.sun_up()
+        tasks = h.refresh()
+        await h.drive(until=lambda: len(h.clock.calls()) == 3)
+        h.rain(RAIN_A)                       # protection overtakes the last normal command
+        await h.drive(until=lambda: len(h.clock.calls()) == 5)
+        await h.drive(tasks)
+        assert [c[0] for c in h.clock.calls()] == [0.0, 2.0, 4.0, 6.0, 8.0]
+        assert [c[1] for c in h.clock.calls()[3:]] == ["cover.a1", "cover.a2"]
+    finally:
+        stuck.set()
+        await h.settle()

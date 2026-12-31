@@ -1,6 +1,7 @@
 {
   "domain": "smartshading",
   "name": "SmartShading",
+  "categories": ["blinds_curtains"],
   "codeowners": ["@Mikasmarthome"],
   "config_flow": true,
   "documentation": "https://github.com/Mikasmarthome/SmartShading",

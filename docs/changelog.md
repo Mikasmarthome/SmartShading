@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with forty-six fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with forty-seven fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -225,6 +225,9 @@ features, settings or entities, and safety thresholds are unchanged.
   former equal share. The truncation data in the download states what was left out.
   To report a problem that affects several zones, download the diagnostics of each
   of them. The stored learning history is unchanged.
+- **SmartShading states its category.** Home Assistant versions that sort integrations by
+  category can now list it under "Blinds & curtains". The logo of the integration has the
+  size Home Assistant asks for.
 - **No more deprecation warning in the log of newer Home Assistant versions.** Home Assistant
   2026.12 logged a warning about SmartShading at every start because of an internal call that
   ends with Home Assistant 2027.8. SmartShading now uses its replacement, which also works on

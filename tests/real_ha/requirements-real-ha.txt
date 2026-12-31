@@ -7,3 +7,6 @@
 # Needs Python 3.14 and a POSIX system (homeassistant.runner imports `fcntl`).
 pytest-homeassistant-custom-component==0.13.355
 pytest-timeout==2.4.0
+# The version Home Assistant 2026.8 pins for its Bluetooth integration. Nothing else limits
+# it here, and newer releases lack a function that the test plugin above patches.
+habluetooth==6.26.5

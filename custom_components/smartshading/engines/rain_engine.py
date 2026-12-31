@@ -60,22 +60,6 @@ class RainSensorReading:
     read_at_utc: datetime | None      # UTC timestamp when value was read; None if absent
     is_stale: bool = False            # True when the reading is older than staleness_s threshold
 
-    @property
-    def is_available(self) -> bool:
-        return self.status is not RainStatus.UNKNOWN
-
-    @property
-    def source_quality(self) -> str:
-        """Human-readable quality indicator for diagnostics."""
-        if self.source_type is RainSourceType.NONE:
-            return "no_sensor"
-        if self.status is RainStatus.UNKNOWN:
-            return "unavailable"
-        if self.is_stale:
-            return "stale"
-        return "ok"
-
-
 # ---------------------------------------------------------------------------
 # Binary-sensor state normalization
 # ---------------------------------------------------------------------------

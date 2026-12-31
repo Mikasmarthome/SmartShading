@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from custom_components.smartshading.engines import reason_codes as rc
 from custom_components.smartshading.engines.research_export_v3 import (
-    build_research_export_v3,
+    build_research_export_all_zones,
 )
 from custom_components.smartshading.engines.support_export import (
     SUPPORT_EXPORT_SCHEMA_VERSION,
@@ -186,7 +186,7 @@ class TestExportCountAndApi:
         assert export["support_export_schema_version"] == SUPPORT_EXPORT_SCHEMA_VERSION
 
     def test_research_call_still_works(self) -> None:
-        export = build_research_export_v3(_Coord(), now=_NOW)
+        export = build_research_export_all_zones([_Coord()], now=_NOW)
         assert "research_export_schema_version" in export
 
     def test_exactly_two_export_functions_in_module_namespace(self) -> None:
@@ -194,10 +194,10 @@ class TestExportCountAndApi:
         import custom_components.smartshading.engines.research_export_v3 as re_mod
         support_builders = [n for n in dir(se) if n.startswith("build_support_export")]
         research_builders = [n for n in dir(re_mod) if n.startswith("build_research_export")]
-        # each module exposes a per-zone + all-zones variant of exactly ONE
-        # export kind — no third "compact"/"basic"/"debug" build function.
+        # support: a per-zone + all-zones variant, research: all zones only; each
+        # module covers exactly ONE export kind — no third "compact"/"basic"/"debug" build function.
         assert set(support_builders) == {"build_support_export_v3", "build_support_export_all_zones"}
-        assert set(research_builders) == {"build_research_export_v3", "build_research_export_all_zones"}
+        assert set(research_builders) == {"build_research_export_all_zones"}
 
 
 class TestSupportExportContent:
@@ -302,11 +302,7 @@ class TestSupportExportContent:
 
 class TestResearchExportContent:
     def _export(self):
-        return build_research_export_v3(_Coord(), now=_NOW)
-
-    def test_reason_codes_present_and_shared_collector(self) -> None:
-        export = self._export()
-        assert isinstance(export["reason_codes"], dict)
+        return build_research_export_all_zones([_Coord()], now=_NOW)
 
     def test_pseudonymization_present(self) -> None:
         export = self._export()
@@ -327,7 +323,7 @@ class TestSupportResearchSeparation:
             assert key not in support
 
     def test_research_lacks_short_term_support_sections(self) -> None:
-        research = build_research_export_v3(_Coord(), now=_NOW)
+        research = build_research_export_all_zones([_Coord()], now=_NOW)
         for key in ("current_snapshot", "support_timeline", "explainability"):
             assert key not in research
 

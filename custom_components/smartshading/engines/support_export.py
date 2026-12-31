@@ -234,7 +234,6 @@ _SAME_POS_REASONS = frozenset({"same_position", "same_position_no_change"})
 MAX_SUPPORT_DISPATCHES_PER_ZONE = 200
 MAX_SUPPORT_NO_DISPATCHES_PER_ZONE = 300
 MAX_SUPPORT_OUTCOMES_PER_ZONE = 100
-MAX_SUPPORT_STORAGE_EVENTS_PER_ZONE = 50
 MAX_SUPPORT_EXPORT_BYTES = 2_000_000
 MAX_SUPPORT_STRING_LENGTH = MAX_STRING_LENGTH
 MAX_SUPPORT_NESTED_DEPTH = MAX_NESTED_DEPTH
@@ -1829,10 +1828,6 @@ def _enforce_byte_cap(contract: dict, cap: int = MAX_SUPPORT_EXPORT_BYTES) -> di
                               "final_bytes": final_bytes,
                               "byte_cap": cap, "sections": rep.sections}
     return contract
-
-
-def _bytes(obj) -> int:
-    return json_size(obj)
 
 
 def _orientation_category(azimuth) -> str:

@@ -105,7 +105,6 @@ state is read or written.  No Tier 1–5 logic is affected.
 """
 from __future__ import annotations
 
-from datetime import timedelta
 
 from ..models.forecast_learning import ForecastRecord, ForecastVariable
 from ..models.forecast_snapshots import (

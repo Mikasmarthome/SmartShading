@@ -15,7 +15,6 @@ from ..cover_control.daytime_min_open import apply_daytime_min_open
 from ..cover_control.position_semantics import clamp_position
 from ..models.cover_group import CoverHardwareType
 from ..models.shadow_proposal import (
-    DIRECTION_CLOSE_MORE,
     SHADOW_CUMULATIVE_CAP_HA,
     SHADOW_MATERIALITY_HA,
     SHADOW_STEP_HA,

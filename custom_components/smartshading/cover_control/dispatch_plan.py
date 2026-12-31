@@ -91,44 +91,6 @@ class DispatchPlan:
     created_at: object
     items: tuple[DispatchPlanItem, ...] = field(default_factory=tuple)
 
-    @property
-    def zone_ids(self) -> tuple[str, ...]:
-        """Derived, not stored — the set of zones actually represented,
-        in the same stable order the items already carry."""
-        seen: list[str] = []
-        for item in self.items:
-            if item.zone_id not in seen:
-                seen.append(item.zone_id)
-        return tuple(seen)
-
-    @property
-    def executable_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class in _EXECUTABLE_CLASSES)
-
-    @property
-    def non_executable_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class not in _EXECUTABLE_CLASSES)
-
-    @property
-    def full_open_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class is DispatchTargetClass.FULL_OPEN)
-
-    @property
-    def full_close_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class is DispatchTargetClass.FULL_CLOSE)
-
-    @property
-    def intermediate_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class is DispatchTargetClass.INTERMEDIATE)
-
-    @property
-    def no_movement_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class is DispatchTargetClass.NO_MOVEMENT)
-
-    @property
-    def blocked_items(self) -> tuple[DispatchPlanItem, ...]:
-        return tuple(i for i in self.items if i.target_class is DispatchTargetClass.BLOCKED)
-
 
 def _sort_key(item: DispatchPlanItem) -> tuple:
     """The full, explicit, deterministic sort key. Never depends on dict

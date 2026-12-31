@@ -1,9 +1,7 @@
 """Experiment engine — LE 2.0 / Phase P7 (pure).
 
-Selection / zone-lock ranking, activation-timing gate, candidate revalidation
-(reusing the real shadow dry-run), honest non-causal baseline comparison +
-evaluation, cooldown logic, the logical-rollback state machine and the P8
-adoption-eligibility snapshot.  No Home Assistant import, no runtime mutation.
+Candidate revalidation (reusing the real shadow dry-run), causal same-cycle
+evaluation, cooldown logic and the P8 adoption-eligibility snapshot.  No Home Assistant import, no runtime mutation.
 """
 from __future__ import annotations
 
@@ -25,10 +23,6 @@ from ..models.bounded_experiment import (
     P8_MIN_DISTINCT_DAYS,
     P8_MIN_VALID_EXPERIMENTS,
     REJECTION_COOLDOWN_DAYS,
-    ROLLBACK_COMPLETE,
-    ROLLBACK_LOGICAL,
-    ROLLBACK_NONE,
-    ROLLBACK_PHYSICAL_PENDING,
     WINDOW_CONTEXT_COOLDOWN_DAYS,
     ZONE_COOLDOWN_S,
     ExperimentEvaluation,
@@ -43,72 +37,6 @@ MIN_BASELINE_DAYS: int = 2
 # Normalized thermal-score margins (higher score = better outcome).
 IMPROVE_MARGIN: float = 0.15
 DEGRADE_MARGIN: float = 0.15
-
-
-# ---------------------------------------------------------------------------
-# Selection / zone-lock ranking
-# ---------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class ExperimentCandidate:
-    """One rankable experiment candidate for a zone's single slot."""
-
-    window_id: str
-    intensity_level: str
-    context_family: str
-    shadow_confidence: float
-    contribution_confidence: float
-    planned_age_s: float
-    recently_experimented: bool   # anti-starvation: deprioritize last-run window
-
-
-def rank_experiment_candidates(
-    candidates: list[ExperimentCandidate],
-) -> list[ExperimentCandidate]:
-    """Deterministic priority: not-recently-run first, then higher confidence,
-    then higher contribution confidence, then older planned candidate."""
-    return sorted(
-        candidates,
-        key=lambda c: (
-            c.recently_experimented,          # False (0) before True (1)
-            -round(c.shadow_confidence, 6),
-            -round(c.contribution_confidence, 6),
-            -round(c.planned_age_s, 3),
-        ),
-    )
-
-
-# ---------------------------------------------------------------------------
-# Activation-timing gate
-# ---------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class ActivationTimingInput:
-    context_reentered: bool             # shadow context family currently present
-    decision_matches_intensity: bool   # regular deterministic decision == proposal intensity
-    regular_target_comparable: bool    # regular target ~ proposal baseline
-    solar_stable_sufficient: bool      # load high enough and not strongly fluctuating
-    thermal_outcome_observable: bool   # P4 can observe an outcome
-    sufficient_observation_time: bool  # enough time before night/lifecycle transition
-    higher_authority_moving: bool      # window already moved by a higher authority
-    command_filter_would_allow: bool
-
-
-def evaluate_activation_timing(inp: ActivationTimingInput) -> tuple[bool, str | None]:
-    checks = [
-        (inp.context_reentered, "context_not_present"),
-        (inp.decision_matches_intensity, "intensity_mismatch"),
-        (inp.regular_target_comparable, "regular_target_not_comparable"),
-        (inp.solar_stable_sufficient, "solar_unstable_or_low"),
-        (inp.thermal_outcome_observable, "no_observable_thermal_outcome"),
-        (inp.sufficient_observation_time, "insufficient_observation_time"),
-        (not inp.higher_authority_moving, "higher_authority_moving"),
-        (inp.command_filter_would_allow, "command_filter_blocks"),
-    ]
-    for ok, code in checks:
-        if not ok:
-            return (False, code)
-    return (True, None)
 
 
 # ---------------------------------------------------------------------------
@@ -191,23 +119,6 @@ def revalidate_experiment_candidate(
     )
 
 
-# ---------------------------------------------------------------------------
-# Honest baseline comparison + evaluation
-# ---------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class ExperimentEvaluationInput:
-    experiment_outcome_available: bool
-    experiment_thermal_score: float | None
-    experiment_preference_score: float | None
-    experiment_movement_score: float | None
-    baseline_thermal_scores: tuple[float, ...]
-    baseline_distinct_days: int
-    user_open_more_rejection: bool
-    reliability: float
-    confounders: tuple[str, ...] = ()
-
-
 def _median(xs: list[float]) -> float:
     s = sorted(xs)
     n = len(s)
@@ -217,81 +128,10 @@ def _median(xs: list[float]) -> float:
     return s[mid] if n % 2 else (s[mid - 1] + s[mid]) / 2.0
 
 
-def evaluate_experiment(inp: ExperimentEvaluationInput) -> ExperimentEvaluation:
-    """Classify the experiment vs a robust baseline range.  Never claims an exact
-    causal effect; a single comparison can at most reach improved/no_degradation
-    relative to the baseline distribution, with non-causal limitations."""
-    baseline = list(inp.baseline_thermal_scores)
-    n = len(baseline)
-    user_acceptance = "rejected" if inp.user_open_more_rejection else "unknown"
-
-    # Preference rejection dominates every thermal reading.
-    if inp.user_open_more_rejection:
-        return ExperimentEvaluation(
-            experiment_outcome_available=inp.experiment_outcome_available,
-            experiment_thermal_score=inp.experiment_thermal_score,
-            experiment_preference_score=inp.experiment_preference_score,
-            experiment_movement_score=inp.experiment_movement_score,
-            baseline_sample_count=n, baseline_distinct_days=inp.baseline_distinct_days,
-            experiment_vs_baseline_class=EVAL_PREFERENCE_REJECTED,
-            user_acceptance="rejected", reliability=inp.reliability, confidence=0.0,
-            confounders=inp.confounders, decision=EVAL_PREFERENCE_REJECTED,
-            p8_adoption_eligible=False,
-        )
-
-    if not inp.experiment_outcome_available or inp.experiment_thermal_score is None:
-        return ExperimentEvaluation(
-            experiment_outcome_available=inp.experiment_outcome_available,
-            baseline_sample_count=n, baseline_distinct_days=inp.baseline_distinct_days,
-            experiment_vs_baseline_class=EVAL_INVALID, user_acceptance=user_acceptance,
-            reliability=inp.reliability, confidence=0.0, confounders=inp.confounders,
-            decision=EVAL_INVALID, p8_adoption_eligible=False,
-        )
-
-    # Robust baseline required.
-    if n < MIN_BASELINE_SAMPLES or inp.baseline_distinct_days < MIN_BASELINE_DAYS:
-        return ExperimentEvaluation(
-            experiment_outcome_available=True,
-            experiment_thermal_score=inp.experiment_thermal_score,
-            experiment_preference_score=inp.experiment_preference_score,
-            experiment_movement_score=inp.experiment_movement_score,
-            baseline_sample_count=n, baseline_distinct_days=inp.baseline_distinct_days,
-            experiment_vs_baseline_class=EVAL_INCONCLUSIVE, user_acceptance=user_acceptance,
-            reliability=inp.reliability, confidence=0.0, confounders=inp.confounders,
-            decision=EVAL_INCONCLUSIVE, p8_adoption_eligible=False,
-        )
-
-    median = _median(baseline)
-    score = inp.experiment_thermal_score
-    if score >= median + IMPROVE_MARGIN:
-        klass = EVAL_IMPROVED
-    elif score <= median - DEGRADE_MARGIN:
-        klass = EVAL_DEGRADED
-    elif score >= median - DEGRADE_MARGIN:
-        klass = EVAL_NO_DEGRADATION
-    else:  # pragma: no cover - unreachable given the bands above
-        klass = EVAL_INCONCLUSIVE
-
-    confidence = min(1.0, n / 6.0) * min(1.0, inp.baseline_distinct_days / 3.0) * inp.reliability
-    return ExperimentEvaluation(
-        experiment_outcome_available=True,
-        experiment_thermal_score=score,
-        experiment_preference_score=inp.experiment_preference_score,
-        experiment_movement_score=inp.experiment_movement_score,
-        baseline_sample_count=n, baseline_distinct_days=inp.baseline_distinct_days,
-        baseline_thermal_distribution={"median": round(median, 4), "n": n},
-        experiment_vs_baseline_class=klass, user_acceptance=user_acceptance,
-        reliability=inp.reliability, confidence=round(confidence, 4),
-        confounders=inp.confounders, decision=klass,
-        # Single experiment never unlocks adoption — P8 needs repeated evidence.
-        p8_adoption_eligible=False,
-    )
-
-
 # ---------------------------------------------------------------------------
 # Causal same-cycle evaluation (Increment 3H)
 # ---------------------------------------------------------------------------
-# The window-wide / context-aggregate baseline median (above) systematically
+# A window-wide / context-aggregate baseline median systematically
 # disadvantages a bounded close-more experiment: the experiment is always
 # observed on the HARDEST (rising-forcing, near-noon) cycle, but compared against
 # a baseline median that mixes easier cycles, so a genuinely-helpful step looks
@@ -445,37 +285,6 @@ def is_cooldown_active(
 
 
 # ---------------------------------------------------------------------------
-# Logical-rollback state machine (no proactive opening command)
-# ---------------------------------------------------------------------------
-
-def next_rollback_state(
-    current: str,
-    *,
-    regular_decision_wants_more_open: bool,
-    regular_movement_allowed: bool,
-) -> str:
-    """Advance the rollback state.
-
-    Logical rollback removes the experiment authority immediately.  Physical
-    opening only completes when a *regular* decision asks for a more-open
-    position and the command path allows it — never proactively forced.
-    """
-    if current in (ROLLBACK_NONE,):
-        return ROLLBACK_LOGICAL
-    if current == ROLLBACK_LOGICAL:
-        if regular_decision_wants_more_open and regular_movement_allowed:
-            return ROLLBACK_COMPLETE
-        if regular_decision_wants_more_open:
-            return ROLLBACK_PHYSICAL_PENDING
-        return ROLLBACK_LOGICAL
-    if current == ROLLBACK_PHYSICAL_PENDING:
-        if regular_decision_wants_more_open and regular_movement_allowed:
-            return ROLLBACK_COMPLETE
-        return ROLLBACK_PHYSICAL_PENDING
-    return current
-
-
-# ---------------------------------------------------------------------------
 # P8 adoption-eligibility snapshot
 # ---------------------------------------------------------------------------
 
@@ -536,10 +345,7 @@ def reconcile_restored_experiments(experiments: list, now: datetime) -> tuple[di
 # Re-exported for the coordinator's single injection point.
 __all__ = [
     "EXPERIMENT_STEP_HA", "EXPERIMENT_MATERIALITY_HA",
-    "ExperimentCandidate", "rank_experiment_candidates",
-    "ActivationTimingInput", "evaluate_activation_timing",
     "ExperimentCandidateResult", "revalidate_experiment_candidate",
-    "ExperimentEvaluationInput", "evaluate_experiment",
-    "is_cooldown_active", "next_rollback_state",
+    "is_cooldown_active",
     "P8AdoptionInput", "derive_p8_adoption_eligible",
 ]

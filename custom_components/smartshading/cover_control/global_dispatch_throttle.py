@@ -286,7 +286,6 @@ class PriorityAdmission:
         self._admitted_safety = 0
         self._safety_overtook_total = 0
         self._cancelled_waiting_total = 0
-        self._last_info: AdmissionInfo | None = None
 
     # -- lock-compatible surface ------------------------------------------
 
@@ -386,14 +385,6 @@ class PriorityAdmission:
     def queued_safety_count(self) -> int:
         return sum(1 for w in self._queue if w.priority == ADMISSION_SAFETY)
 
-    @property
-    def holder_priority(self) -> int | None:
-        return self._holder_priority
-
-    @property
-    def last_info(self) -> AdmissionInfo | None:
-        return self._last_info
-
     def stats(self) -> dict:
         return {
             "held": self._held,
@@ -419,7 +410,6 @@ class PriorityAdmission:
         if waiter.priority == ADMISSION_SAFETY:
             self._admitted_safety += 1
             self._safety_overtook_total += overtaken
-        self._last_info = info
         return info
 
     def _grant_next(self) -> None:

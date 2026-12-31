@@ -271,7 +271,7 @@ source archive into your configuration and restart.
 
 ## Validation
 
-- 6713 tests passed (6 skipped) in the complete stub suite, with deprecation
+- 6703 tests passed (6 skipped) in the complete stub suite, with deprecation
   warnings treated as errors.
 - 1058 tests against a real Home Assistant core passed, on Home Assistant 2026.8.0,
   2026.8.1 and 2026.12.4. On 2026.12.4 SmartShading caused no deprecation warnings.

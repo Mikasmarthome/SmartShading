@@ -129,7 +129,3 @@ class ConfigGenerationTracker:
                 tracker._fingerprints[str(wid)] = fp
                 tracker._generations[str(wid)] = gen
         return tracker
-
-    def remove_window(self, window_id: str) -> None:
-        self._fingerprints.pop(window_id, None)
-        self._generations.pop(window_id, None)

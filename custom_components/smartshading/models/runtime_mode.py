@@ -120,21 +120,6 @@ class RuntimeModeAuthority:
         """
         return self.learning_enabled
 
-    def as_diagnostics(self) -> dict:
-        """Privacy-safe authority snapshot for diagnostics/exports."""
-        return {
-            "runtime_mode": self.mode.value,
-            "learning_enabled": self.learning_enabled,
-            "active_control_enabled": self.active_control_enabled,
-            "learning_allowed": self.learning_allowed,
-            "shadow_evaluation_allowed": self.shadow_evaluation_allowed,
-            "adaptive_reads_allowed": self.adaptive_reads_allowed,
-            "adaptive_writes_allowed": self.adaptive_writes_allowed,
-            "real_control_allowed": self.real_control_allowed,
-            "experiments_allowed": self.experiments_allowed,
-            "outcomes_allowed": self.outcomes_allowed,
-        }
-
 
 def derive_runtime_mode(
     learning_enabled: bool, active_control_enabled: bool

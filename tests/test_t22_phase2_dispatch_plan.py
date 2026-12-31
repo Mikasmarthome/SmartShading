@@ -318,53 +318,6 @@ class TestZoneContiguousOrder:
         ]
 
 
-class TestViews:
-    def _mixed_plan(self) -> DispatchPlan:
-        items = [
-            _item(cover_entity_id="c.full", target_ha=100, target_class=DispatchTargetClass.FULL_OPEN),
-            _item(cover_entity_id="c.inter", target_ha=40, target_class=DispatchTargetClass.INTERMEDIATE),
-            _item(cover_entity_id="c.nomove", target_ha=40, target_class=DispatchTargetClass.NO_MOVEMENT),
-            _item(cover_entity_id="c.blocked", target_ha=None, target_class=DispatchTargetClass.BLOCKED,
-                 reason="blocked:manual_override"),
-        ]
-        return _plan(items)
-
-    def test_executable_items(self) -> None:
-        p = self._mixed_plan()
-        assert {i.cover_entity_id for i in p.executable_items} == {"c.full", "c.inter"}
-
-    def test_non_executable_items(self) -> None:
-        p = self._mixed_plan()
-        assert {i.cover_entity_id for i in p.non_executable_items} == {"c.nomove", "c.blocked"}
-
-    def test_full_open_items(self) -> None:
-        p = self._mixed_plan()
-        assert [i.cover_entity_id for i in p.full_open_items] == ["c.full"]
-
-    def test_intermediate_items(self) -> None:
-        p = self._mixed_plan()
-        assert [i.cover_entity_id for i in p.intermediate_items] == ["c.inter"]
-
-    def test_views_are_tuples(self) -> None:
-        p = self._mixed_plan()
-        assert isinstance(p.executable_items, tuple)
-        assert isinstance(p.non_executable_items, tuple)
-
-    def test_views_preserve_deterministic_order(self) -> None:
-        p = self._mixed_plan()
-        assert p.executable_items[0].target_class is DispatchTargetClass.FULL_OPEN
-
-    def test_zone_ids_derived(self) -> None:
-        items = [
-            _item(zone_id="z2", zone_index=1, cover_entity_id="c1", target_ha=100,
-                 target_class=DispatchTargetClass.FULL_OPEN),
-            _item(zone_id="z1", zone_index=0, cover_entity_id="c2", target_ha=100,
-                 target_class=DispatchTargetClass.FULL_OPEN),
-        ]
-        p = _plan(items)
-        assert p.zone_ids == ("z1", "z2")
-
-
 class TestDeduplication:
     def test_exact_duplicate_collapsed(self) -> None:
         i = _item()

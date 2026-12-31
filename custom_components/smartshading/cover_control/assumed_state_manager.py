@@ -30,7 +30,6 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Literal
 
 # Defaults - tunable, not yet validated against real installations (same
 # caveat as the floor_level_factor placeholders in TODO.md).

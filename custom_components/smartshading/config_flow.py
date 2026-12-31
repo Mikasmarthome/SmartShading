@@ -154,12 +154,10 @@ from .const import (
     CONF_SOLAR_GAIN_ENABLED,
     CONF_SOLAR_RADIATION_SENSOR_ID,
     CONF_STRONG_SHADE_POSITION,
-    CONF_USE_HOME_LOCATION,
     CONF_WEATHER_ENTITY_ID,
     CONF_WIND_SPEED_SENSOR_ID,
     CONF_WIND_THRESHOLD_MS,
     CONF_RAIN_SENSOR_ID,
-    DEFAULT_RAIN_RELEASE_DELAY_MIN,
     CONF_REMOVE_CONFIRMED,
     CONF_WINDOW_ID,
     CONF_WINDOW_NAME,
@@ -439,7 +437,6 @@ def _optional_time_to_storage(value: time | None) -> str | None:
     return value.isoformat() if value is not None else None
 
 
-
 def _parse_time_input(value: Any, fallback: str) -> time:
     """TimeSelector submits a "HH:MM:SS" string. Never raises - an
     unparsable value falls back to the field's own documented default,
@@ -459,23 +456,6 @@ def _elevation_to_preset(elevation: float, presets: dict[str, float]) -> str:
         if value == elevation:
             return key
     return ELEVATION_PRESET_CUSTOM
-
-
-def _resolve_elevation(
-    user_input: dict[str, Any],
-    preset_key: str,
-    custom_key: str,
-    presets: dict[str, float],
-    fallback: float,
-) -> float:
-    """Resolve preset selector + optional custom number → final elevation float.
-    When the preset is a named value, the custom number field is ignored.
-    When the preset is 'custom', the custom number field is used (falling back
-    to `fallback` if the optional field was not submitted)."""
-    preset = user_input[preset_key]
-    if preset != ELEVATION_PRESET_CUSTOM:
-        return presets[preset]
-    return float(user_input.get(custom_key, fallback))
 
 
 def _resolve_azimuth(user_input: dict[str, Any]) -> float | None:
@@ -506,7 +486,6 @@ def _compass_from_azimuth(azimuth: float) -> tuple[str, float | None]:
         if abs(azimuth - preset_az) < 0.5:
             return direction, None
     return CUSTOM_AZIMUTH_OPTION, azimuth
-
 
 
 def _covers_already_assigned(

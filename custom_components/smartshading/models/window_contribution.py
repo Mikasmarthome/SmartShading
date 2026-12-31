@@ -17,7 +17,7 @@ positions HA convention (0=closed, 100=open).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 WINDOW_CONTRIBUTION_SCHEMA_VERSION: int = 1

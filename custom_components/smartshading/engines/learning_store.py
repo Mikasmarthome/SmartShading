@@ -25,10 +25,7 @@ from collections import deque
 from datetime import datetime
 from typing import Generic, TypeVar
 
-from ..models.decision_provenance import (
-    LearningDecisionRecord,
-    RETENTION_PINNED,
-)
+from ..models.decision_provenance import LearningDecisionRecord
 from ..models.learning import (
     DecisionOutcome,
     OverrideRecord,
@@ -48,12 +45,6 @@ _OUTCOMES_CAPACITY: int = 5000
 # Age/full-vs-summary demotion is applied separately by the persistence layer;
 # this is the last-resort in-memory ceiling so RAM never grows unbounded.
 _DECISIONS_HARD_CAP: int = 5000
-
-# Pin caps (P2.8).  Pins protect referenced shadow/experiment records from
-# pruning, but never grant unbounded lifetime (age cap still applies upstream).
-_MAX_PINS_PER_WINDOW: int = 5
-_MAX_PINS_PER_ZONE: int = 10
-_ABSOLUTE_PIN_CAP: int = 50
 
 # How many coordinator cycles between periodic snapshots.
 # At a 1-minute default cycle interval this yields one snapshot every 15 minutes
@@ -124,8 +115,6 @@ class LearningStore:
         # LE 2.0 / P2 — decision records (provenance envelopes), oldest-first
         # per window.  Bounded by _DECISIONS_HARD_CAP + persistence retention.
         self._decisions: dict[str, list[LearningDecisionRecord]] = {}
-        # Active pending decision id per window (max one observation per window).
-        self._pending_decision_ids: dict[str, str] = {}
 
     # ------------------------------------------------------------------
     # Write API
@@ -322,21 +311,7 @@ class LearningStore:
         self.replace_decision(_replace(
             rec, outcome_status=OUTCOME_STATUS_INVALIDATED, invalidation_reason=reason
         ))
-        self.clear_pending_decision(window_id)
         return True
-
-    def set_pending_decision(self, window_id: str, decision_id: str) -> None:
-        """Mark *decision_id* as the active pending observation for the window."""
-        self._pending_decision_ids[window_id] = decision_id
-
-    def get_pending_decision_id(self, window_id: str) -> str | None:
-        return self._pending_decision_ids.get(window_id)
-
-    def clear_pending_decision(self, window_id: str) -> None:
-        self._pending_decision_ids.pop(window_id, None)
-
-    def pending_decision_ids(self) -> dict[str, str]:
-        return dict(self._pending_decision_ids)
 
     def attach_outcome(
         self,
@@ -374,51 +349,7 @@ class LearningStore:
             invalidation_reason=invalidation_reason,
         )
         self.replace_decision(updated)
-        self.clear_pending_decision(window_id)
         return True
-
-    # ------------------------------------------------------------------
-    # Pin management (P2.8)
-    # ------------------------------------------------------------------
-
-    def pin_decision(self, window_id: str, decision_id: str, zone_id_of: dict[str, str] | None = None) -> bool:
-        """Pin a decision record so retention never demotes/deletes it.
-
-        Enforces per-window, per-zone and absolute pin caps.  Returns True when
-        the pin was applied, False when a cap blocked it.
-        """
-        from dataclasses import replace as _replace
-
-        rec = self.get_decision(window_id, decision_id)
-        if rec is None or rec.pinned:
-            return rec is not None and rec.pinned
-
-        if self._count_window_pins(window_id) >= _MAX_PINS_PER_WINDOW:
-            return False
-        if self._count_total_pins() >= _ABSOLUTE_PIN_CAP:
-            return False
-
-        self.replace_decision(_replace(rec, pinned=True, retention_class=RETENTION_PINNED))
-        return True
-
-    def unpin_decision(self, window_id: str, decision_id: str) -> None:
-        from dataclasses import replace as _replace
-        from ..models.decision_provenance import RETENTION_FULL
-
-        rec = self.get_decision(window_id, decision_id)
-        if rec is not None and rec.pinned:
-            self.replace_decision(_replace(rec, pinned=False, retention_class=RETENTION_FULL))
-
-    def _count_window_pins(self, window_id: str) -> int:
-        return sum(1 for r in self._decisions.get(window_id, []) if r.pinned)
-
-    def _count_total_pins(self) -> int:
-        return sum(
-            1 for lst in self._decisions.values() for r in lst if r.pinned
-        )
-
-    def pinned_decision_ids(self, window_id: str) -> set[str]:
-        return {r.decision_id for r in self._decisions.get(window_id, []) if r.pinned}
 
     def set_decisions(self, window_id: str, records: list[LearningDecisionRecord]) -> None:
         """Replace the full decision list for a window (used by restore/retention)."""

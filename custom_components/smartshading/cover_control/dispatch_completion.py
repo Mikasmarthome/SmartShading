@@ -77,7 +77,6 @@ full-range travel is never mistaken for a timeout.  Internal safety limit; not
 configurable."""
 
 MonoClock = Callable[[], float]
-Sleeper = Callable[[float], "asyncio.Future"]
 
 
 class CompletionMethod(Enum):

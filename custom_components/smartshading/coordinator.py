@@ -206,7 +206,6 @@ from .engines.staged_experiment import (
     evaluate_stage_escalation,
 )
 from .models.bounded_experiment import (
-    ACTIVE_STATUSES as _EXP_ACTIVE_STATUSES,
     EVAL_DEGRADED,
     EVAL_IMPROVED,
     EVAL_NO_DEGRADATION,
@@ -400,7 +399,7 @@ from .engines.cover_ownership import (
     CoverOwnershipRegistry,
     normalize_cover_id as _normalize_cover_id,
 )
-from .cover_control.global_dispatch_throttle import GlobalDispatchThrottle, GlobalSerialDispatch
+from .cover_control.global_dispatch_throttle import GlobalSerialDispatch
 from .cover_control.ha_service_adapter import dispatch_cover_intent
 from .cover_control.position_semantics import (
     clamp_position,
@@ -1691,10 +1690,6 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._experiments_active: dict[str, BoundedExperiment] = {}   # zone_id → experiment
         self._experiment_history: list[BoundedExperiment] = []
         self._experiment_zone_last_activation: dict[str, datetime] = {}
-        # 3H — last staged-experiment block per window (diagnostics/export only;
-        # not adaptive authority).  Set when a candidate is blocked, e.g. the
-        # monotonic spacing is insufficient and the slot is handed to strategy.
-        self._experiment_stage_block: dict[str, dict] = {}
         # Per-cycle injection context (window_id → dict), reset each cycle.
         self._cycle_experiment: dict[str, dict] = {}
         # P8 — persistent target adoptions.  At most ONE active adoption per
@@ -10831,26 +10826,6 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             last_rejection_at=last_rej, window_activations_last_30d=win_count,
         )
 
-    def _experiment_stage_handoff(
-        self, *, zone_id, window_id, intensity, context_family, reason, now,
-    ):
-        """Record a staged-experiment block and hand the zone slot to Strategy
-        Learning (privacy-safe diagnostics only — no adaptive authority).
-
-        Called when a position experiment cannot proceed safely (e.g. the
-        next-stronger shade level leaves too little room for a material,
-        monotonicity-preserving close-more step).  The zone slot is simply left
-        free: with no position experiment armed, the existing strategy-experiment
-        path can use it on a later cycle.
-        """
-        self._experiment_stage_block[window_id] = {
-            "reason": reason, "intensity": intensity,
-            "context_family": context_family, "at": now.isoformat(),
-            "handed_to_strategy": True,
-        }
-        self._experiment_stage_handoff_count = (
-            getattr(self, "_experiment_stage_handoff_count", 0) + 1)
-
     def _experiment_try_inject(
         self, *, zone, window, window_id, wdi, eff_ha, cfg_ha, exposure_wm2,
         outdoor_temp, in_solar_sector, manual_pref_active, current_state,
@@ -10944,7 +10919,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # shade level — strong < normal < light must be preserved and neighbour
         # intensities are never silently shifted.  ``strong`` has no stronger
         # neighbour.  If the remaining room is too small for a material step, the
-        # position experiment is blocked, diagnosed, and the zone slot is left for
+        # position experiment is blocked and the zone slot is left free for
         # Strategy Learning.
         if reval.valid and reval.experiment_parameter_target_ha is not None:
             _stronger = {"light": eff_ha.get("normal"),
@@ -10955,10 +10930,6 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 stronger_neighbor_ha=_stronger)
             if _was:
                 if abs(cur_auth_ha - _floor) < EXPERIMENT_MATERIALITY_HA:
-                    self._experiment_stage_handoff(
-                        zone_id=zone_id, window_id=window_id, intensity=intensity,
-                        context_family=ctx_family,
-                        reason="monotonic_spacing_insufficient", now=now)
                     if exp is not None:
                         self._abort_zone_experiment(
                             zone_id, "monotonic_spacing_insufficient", now)
@@ -11275,60 +11246,6 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # Preserve chronological order.
         trimmed.sort(key=lambda e: e.updated_at)
         self._experiment_history = trimmed
-
-    def _experiment_staged_diag(self, obj, window_id: str) -> dict:
-        """Privacy-safe 3H staged + causal fields for one experiment record.
-
-        Surfaces the bounded-staged lineage and the causal same-cycle scores so
-        the observed/counterfactual scores, gap, context quality, confidence,
-        stage, adoption stage, lineage, tested step and any block reason are all
-        traceable in diagnostics and exports."""
-        if obj is None:
-            blk = self._experiment_stage_block.get(window_id)
-            return {
-                "experiment_stage": None, "tested_step_ha": None,
-                "lineage_previous_experiment_id": None,
-                "previous_stage_evaluation": None,
-                "observed_thermal_score": None, "counterfactual_baseline_score": None,
-                "score_gap": None, "baseline_scope": None,
-                "context_baseline_sample_count": None,
-                "context_baseline_distinct_days": None,
-                "evaluation_confidence": None,
-                "stage_block_reason": (blk or {}).get("reason"),
-                "stage_handoff_to_strategy": bool((blk or {}).get("handed_to_strategy")),
-                "adoption_stage": self._adoption_stage_for(window_id, None),
-            }
-        ev = obj.evaluation
-        dist = (ev.baseline_thermal_distribution or {}) if ev else {}
-        obs = ev.experiment_thermal_score if ev else None
-        cf = dist.get("counterfactual_baseline_score")
-        gap = (round(obs - cf, 4) if obs is not None and cf is not None else None)
-        blk = self._experiment_stage_block.get(window_id)
-        return {
-            "experiment_stage": obj.stage, "tested_step_ha": obj.target_step_ha,
-            "lineage_previous_experiment_id": obj.previous_experiment_id,
-            "previous_stage_evaluation": obj.previous_stage_evaluation,
-            "observed_thermal_score": obs,
-            "counterfactual_baseline_score": cf,
-            "score_gap": gap,
-            "baseline_scope": dist.get("scope"),
-            "context_baseline_sample_count": (ev.baseline_sample_count if ev else None),
-            "context_baseline_distinct_days": (ev.baseline_distinct_days if ev else None),
-            "evaluation_confidence": (ev.confidence if ev else None),
-            "stage_block_reason": (blk or {}).get("reason"),
-            "stage_handoff_to_strategy": bool((blk or {}).get("handed_to_strategy")),
-            "adoption_stage": self._adoption_stage_for(window_id, obj.intensity_level),
-        }
-
-    def _adoption_stage_for(self, window_id: str, intensity: str | None) -> int | None:
-        """Current active-adoption stage for (window, intensity), if any."""
-        if intensity is None:
-            for (wid, _int), a in self._adoptions_active.items():
-                if wid == window_id:
-                    return getattr(a, "stage", None)
-            return None
-        a = self._adoptions_active.get((window_id, intensity))
-        return getattr(a, "stage", None) if a is not None else None
 
     def _experiments_storage(self) -> list:
         out = [e.to_dict() for e in self._experiments_active.values()]
@@ -12873,6 +12790,5 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             legacy_record=False,
         )
         self._learning_store.record_decision(record)
-        self._learning_store.set_pending_decision(window_id, decision_id)
         self._last_decision_summaries[window_id] = candidate.to_summary()
         self._mark_learning_dirty()

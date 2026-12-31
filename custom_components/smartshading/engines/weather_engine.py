@@ -283,22 +283,3 @@ class WeatherEngine:
         # Six decimals (one micrometre per second) keep a reading that is exactly
         # on a threshold (72 km/h = 20 m/s) from falling a rounding error short.
         return round(result, 6), WIND_MEASURED
-
-    #: Illuminance units (lux family) that must never be silently treated as
-    #: solar irradiance (W/m²) — visually similar "brightness" sensors are a
-    #: realistic misconfiguration, and there is no safe automatic lux→W/m²
-    #: estimate (see engines/solar_source.py FB_UNIT_MISMATCH).
-    _NON_SOLAR_IRRADIANCE_UNITS = frozenset({"lx", "lux", "klx", "klux"})
-
-    @staticmethod
-    def is_plausible_solar_unit(unit: object) -> bool:
-        """False only for a unit clearly NOT solar irradiance (lux family).
-
-        True for "w/m²", "w/m2", or a missing/unrecognized unit — deliberately
-        permissive by default so an existing sensor with no explicit
-        `unit_of_measurement` (the common case today) keeps working exactly
-        as before. This is a unit-family sanity check, not a conversion.
-        """
-        if isinstance(unit, str) and unit.strip().lower() in WeatherEngine._NON_SOLAR_IRRADIANCE_UNITS:
-            return False
-        return True

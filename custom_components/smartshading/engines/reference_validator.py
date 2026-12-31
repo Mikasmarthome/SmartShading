@@ -26,10 +26,6 @@ class ReferenceValidationResult:
     reason_codes: dict = field(default_factory=dict)   # id → reason
     owner_ok: bool = True
 
-    @property
-    def all_rejected(self) -> bool:
-        return not self.owner_ok
-
 
 def validate_adoptions(
     adoptions: list, *, owner_entry_id: str | None, current_entry_id: str,

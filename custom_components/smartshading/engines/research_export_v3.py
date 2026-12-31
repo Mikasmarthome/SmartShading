@@ -13,8 +13,7 @@ counterfactual, no current snapshot used as history):
 Never mutates runtime, never dispatches, never saves, never resolves an outcome.
 
 T21 Phase D4 audit note — what IS and IS NOT shared with support_export.py:
-shared: the reason-code registry/collector (reason_codes.py), the
-pseudonymization helper (diagnostics_privacy.pseudonymization_metadata),
+shared: the pseudonymization helper (diagnostics_privacy.pseudonymization_metadata),
 runtime_mode derivation (models.runtime_mode.derive_authority). NOT shared:
 decision_record.py's resolve_target_ha/resolve_active_influences/
 resolve_dispatch_action/resolve_target_chain — those operate on the
@@ -52,7 +51,6 @@ from .diagnostics_privacy import (
 from .export_budget import Slot, json_size, meta_reserve, trim_to_cap, water_fill
 from ..models.runtime_mode import derive_authority
 from ..models.decision_provenance import ProvenanceSummary
-from . import reason_codes as rc
 
 RESEARCH_EXPORT_SCHEMA_VERSION: int = 3
 
@@ -184,127 +182,6 @@ def _zone_runtime_mode(c) -> str:
         return "unknown"
 
 
-def build_research_export_v3(coordinator, *, now=None, integration_version="unknown") -> dict:
-    now = now or datetime.now(timezone.utc)
-    c = coordinator
-    entry_id = getattr(getattr(c, "config_entry", None), "entry_id", None)
-    pz = Pseudonymizer(entry_id)
-    errors: dict = {}
-    try:
-        store = getattr(c, "_learning_store", None)
-    except Exception:
-        store = None
-        errors["learning_store"] = {"count": 1, "reason_codes": ["store_access_failed"]}
-
-    # ---- project persisted decisions into research records (honest) ----
-    # Exclusion accounting: excluded records must never silently vanish (survivorship
-    # bias guard) — every examined decision is counted as eligible or excluded-by-reason.
-    accounting = {"examined": 0, "excluded": {}}
-
-    def _records():
-        recs = _project_store_records(store, pz, accounting, now=now)
-        # deterministic order: by timestamp then decision_ref.
-        recs.sort(key=lambda r: (r.get("decision_timestamp_utc") or "", r.get("decision_ref") or ""))
-        # F24: stable chronological ordinal — lets a consumer place records in
-        # relative sequence even when timestamps coincide or are coarse.
-        for _i, _r in enumerate(recs):
-            _r["sample_index"] = _i
-        return recs
-
-    research_records = _safe(_records, errors, "research_records", default=[])
-    capped, rec_trunc = cap_records(research_records if isinstance(research_records, list) else [],
-                                    MAX_RESEARCH_RECORDS_PER_ZONE)
-
-    contract: dict = {
-        "research_export_schema_version": RESEARCH_EXPORT_SCHEMA_VERSION,
-        "generated_at_utc": _iso_s(now),
-        "integration_version": integration_version,
-        "export_scope": "entry_zone",
-        "research_contract": {
-            "baseline": "deterministic ProvenanceSummary.baseline_target_ha (no learned delta)",
-            "adapted": "ProvenanceSummary.final_target_ha after learned adaptation",
-            "executed": "ProvenanceSummary.dispatch_status (actual dispatch outcome)",
-            "observed": "linked DecisionOutcome (resolution_status/outcome_score/objectives)",
-            "counterfactual": "not_available — no stored counterfactual simulation",
-            "attribution": "attributable only when adapted, single learning source, "
-                           "no confounder, outcome resolved complete",
-        },
-        "pseudonymization": _safe(lambda: pseudonymization_metadata(
-            stability_scope="config_entry",
-            security_note="deterministic pseudonymization, NOT strong anonymization "
-                          "against an actor who knows the config entry id"),
-            errors, "pseudonymization"),
-        "system": _safe(lambda: {
-            "entry_ref": pz.ref(NS_ENTRY, entry_id),
-            "zone_ref": pz.ref(NS_ZONE, next(iter(getattr(c, "zones", {}) or {}), None)),
-            "window_count": len(getattr(c, "windows", {}) or {}),
-            "runtime_mode": _zone_runtime_mode(c),
-            "rain_sensor_configured": getattr(c, "_rain_sensor_id", None) is not None,
-            "contact_sensor_any_configured": any(
-                bool(getattr(w, "contact_entity_ids", None))
-                for w in (getattr(c, "windows", {}) or {}).values()
-            ),
-        }, errors, "system"),
-        "research_records": capped,
-        "aggregations": _safe(lambda: _aggregations(research_records, [c]), errors, "aggregations"),
-        "history_metadata": _safe(lambda: _history_metadata(
-            research_records if isinstance(research_records, list) else [], len(capped),
-            store_scope="persistent_learning_history"), errors, "history_metadata"),
-        "development_summary": _safe(
-            lambda: _development_summary(
-                research_records if isinstance(research_records, list) else [], [c]),
-            errors, "development_summary"),
-        "adoption_timeline": _safe(lambda: _adoption_timeline([c], pz),
-                                   errors, "adoption_timeline"),
-        "long_term_summary": _safe(lambda: _long_term_summary([c]),
-                                   errors, "long_term_summary"),
-        "survivorship": _safe(lambda: _survivorship([c]), errors, "survivorship"),
-        "per_window_summaries": _safe(lambda: _per_window(capped, pz), errors,
-                                      "per_window_summaries"),
-        "record_accounting": {
-            "total_decisions_examined": accounting["examined"],
-            "eligible_record_count": (len(research_records)
-                                      if isinstance(research_records, list) else 0),
-            "excluded_record_count": sum(accounting["excluded"].values()),
-            "excluded_by_reason": dict(sorted(accounting["excluded"].items())),
-            "capped_record_count": len(capped),
-            "serialized_record_count": None,  # filled after byte truncation below
-            "record_cap": MAX_RESEARCH_RECORDS_PER_ZONE,
-        },
-        "data_availability": {
-            "research_records": ("available" if research_records else "not_available"),
-            "counterfactual": "not_available",
-            "solar_buckets": "available",  # source authority persisted in summary
-            "forecast_buckets": "available",  # forecast trust/delta persisted in summary
-            "confidence_buckets": "available_from_adoption_history",
-            "reliability_buckets": "not_available",   # not in the persisted summary
-            "behavior_mode_buckets": "not_available",  # not in the persisted summary
-            "per_decision_confidence": "not_available",  # only adoption snapshots exist
-            "per_decision_reliability": "not_available",
-            "adoption_timeline": "available_from_adoption_history",
-            "long_term_decision_evolution": "available_from_daily_buckets",
-        },
-        "section_errors": errors,
-    }
-    # T21 Phase D3: was an unconditional {} — now uses the same shared
-    # collector/registry support_export.py uses, so a code present in this
-    # export is actually described instead of silently omitted.
-    contract["reason_codes"] = rc.collect_reason_codes_from_contract(contract)
-    contract = enforce_depth(truncate_strings(contract, max_len=MAX_STRING_LENGTH),
-                             max_depth=MAX_NESTED_DEPTH)
-    contract = _byte_cap(contract, rec_trunc)
-    # serialized_record_count is only known AFTER byte truncation removed records.
-    if (isinstance(contract.get("record_accounting"), dict)
-            and isinstance(contract.get("research_records"), list)):
-        contract["record_accounting"]["serialized_record_count"] = len(
-            contract["research_records"])
-    if not is_json_safe(contract):
-        return {"research_export_schema_version": RESEARCH_EXPORT_SCHEMA_VERSION,
-                "generated_at_utc": _iso_s(now),
-                "section_errors": {"json_safety": {"count": 1, "reason_codes": ["json_unsafe"]}}}
-    return contract
-
-
 def _history_metadata(eligible_records, serialized_count, *, store_scope,
                       not_projected: int = 0) -> dict:
     """Transparent history span/coverage for an export (privacy-safe — timestamps
@@ -412,16 +289,6 @@ def _project_windows(windows, limits, pz, accounting, now=None) -> list:
                 continue
             recs.append(r)
     return recs
-
-
-def _project_store_records(store, pz, accounting, now=None) -> list:
-    """Project a single learning store's persisted decisions into research records.
-
-    Every examined decision is counted as eligible or excluded-by-reason so no
-    record silently vanishes (survivorship-bias guard).
-    """
-    windows = _collect_window_decisions(store, accounting)
-    return _project_windows(windows, [None] * len(windows), pz, accounting, now=now)
 
 
 def _record_sort_key(r):
@@ -1234,31 +1101,6 @@ def _per_window(records, pz) -> list:
             s["attributable"] += 1
     out = sorted(by_window.values(), key=lambda x: x["window_ref"] or "")
     return out[:MAX_RESEARCH_WINDOW_SUMMARIES]
-
-
-def _byte_cap(contract: dict, rec_trunc: dict, cap: int = MAX_RESEARCH_EXPORT_BYTES) -> dict:
-    """Fit one research export into *cap* bytes, dropping the oldest records first.
-
-    Same selection rule as before (oldest record first) but computed from
-    per-record sizes instead of re-serialising after every removal; see
-    :mod:`export_budget`.
-    """
-    recs = contract.get("research_records")
-    slots = [Slot("research_records", recs, oldest_first=True)] if isinstance(recs, list) and recs else []
-    report = trim_to_cap(contract, [slots], cap, reserve=meta_reserve(0))
-    sections = report.groups[0].sections if report.applied else {"research_records": rec_trunc}
-    final_bytes = report.final_bytes
-    if report.applied:
-        _refresh_research_after_trim(contract)
-        final_bytes = json_size(contract)   # exact: after the refresh, before the truncation record
-    contract["truncation"] = {"applied": report.applied, "original_bytes": report.original_bytes,
-                              "final_bytes": final_bytes, "byte_cap": cap,
-                              "sections": sections}
-    return contract
-
-
-def _bytes(obj) -> int:
-    return json_size(obj)
 
 
 def privacy_scan(export: dict) -> list:

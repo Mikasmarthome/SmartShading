@@ -107,7 +107,6 @@ from .cover_capabilities import accepts_tilt_command, lacks_position_command
 from .execution_plan import CoverCommandType, CoverIntent
 from .execution_result import (
     ExecutionResult,
-    ExecutionStatus,
     build_blocked_result,
     build_failed_result,
     build_not_attempted_result,

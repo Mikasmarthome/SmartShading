@@ -609,10 +609,6 @@ class DecisionProvenance:
     dispatch: DispatchProvenance
     schema_version: int = PROVENANCE_SCHEMA_VERSION
 
-    @property
-    def provenance_id(self) -> str:
-        return self.decision_id
-
     def to_dict(self) -> dict:
         return {
             "schema_version": self.schema_version,
@@ -772,10 +768,6 @@ class LearningDecisionRecord:
     def timestamp(self) -> datetime:
         """Alias used by prune_by_age_and_count."""
         return self.decision_timestamp
-
-    @property
-    def has_outcome(self) -> bool:
-        return self.outcome is not None
 
     def to_dict(self) -> dict:
         return {

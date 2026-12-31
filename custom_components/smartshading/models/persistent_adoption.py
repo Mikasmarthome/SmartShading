@@ -78,10 +78,6 @@ STATUS_REJECTED: str = "rejected"
 STATUS_EXPIRED: str = "expired"
 STATUS_INVALIDATED: str = "invalidated"
 
-# Active = occupies the single per-(window,intensity) slot and may apply a delta.
-ACTIVE_STATUSES: frozenset[str] = frozenset({
-    STATUS_ELIGIBLE, STATUS_ADOPTED, STATUS_MONITORING, STATUS_CONFIRMED, STATUS_REDUCED,
-})
 TERMINAL_STATUSES: frozenset[str] = frozenset({
     STATUS_ROLLED_BACK, STATUS_REJECTED, STATUS_EXPIRED, STATUS_INVALIDATED,
 })
@@ -237,14 +233,6 @@ class PersistentTargetAdoption:
     @property
     def adoption_key(self) -> tuple[str, str]:
         return (self.window_id, self.intensity_level)
-
-    @property
-    def is_active(self) -> bool:
-        return self.status in ACTIVE_STATUSES
-
-    @property
-    def is_terminal(self) -> bool:
-        return self.status in TERMINAL_STATUSES
 
     @property
     def stage(self) -> int:

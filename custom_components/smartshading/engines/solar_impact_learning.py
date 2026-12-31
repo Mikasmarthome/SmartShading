@@ -72,27 +72,6 @@ values beyond the sample midpoint.
 
 ---
 
-Solar Similarity Function (compute_solar_similarity)
------------------------------------------------------
-
-Compares two NormalizedSituations using solar-specific feature weights.
-No mandatory filters on lifecycle_state or decided_by: the same solar angle
-produces useful data regardless of whether shading was active.
-
-Feature weights:
-  effective_exposure_norm     0.50
-  solar_relative_azimuth_norm 0.25
-  sun_elevation_norm          0.15
-  outdoor_temp_norm           0.10
-
-None redistribution: identical to SimilarityCalculator.
-All features None → 0.0.
-
-This function is a utility for future solar-specific neighbourhood queries
-(e.g., querying similar solar conditions for a real-time evaluation).
-
----
-
 Tier safety
 -----------
 
@@ -106,7 +85,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from .confidence_engine import ConfidenceLevel, ConfidenceResult
-from .feature_normalizer import NormalizedSituation, normalize_situation
 from .situation_joiner import SituationRecord
 
 
@@ -125,17 +103,6 @@ _GLOBAL_WEIGHT:      float = 0.40
 _SITUATIONAL_WEIGHT: float = 0.60
 
 _RESOLUTION_COMPLETE: str = "complete"
-
-# Solar-specific feature weights — independent of SimilarityCalculator weights.
-# Exposure dominates: higher irradiance → cleaner thermal causal signal.
-# Indoor temperature is intentionally excluded so that the similarity reflects
-# the *solar input*, not the thermal state that is the *output* we are measuring.
-_SOLAR_FEATURE_WEIGHTS: list[tuple[str, float]] = [
-    ("effective_exposure_norm",     0.50),
-    ("solar_relative_azimuth_norm", 0.25),
-    ("sun_elevation_norm",          0.15),
-    ("outdoor_temp_norm",           0.10),
-]
 
 
 # ---------------------------------------------------------------------------
@@ -180,38 +147,6 @@ class SolarImpactResult:
     distinct_days:            int
     confidence_gate_passed:   bool
     learning_active:          bool
-
-
-# ---------------------------------------------------------------------------
-# Solar similarity function
-# ---------------------------------------------------------------------------
-
-def compute_solar_similarity(a: NormalizedSituation, b: NormalizedSituation) -> float:
-    """Solar-weighted similarity between two NormalizedSituations.
-
-    Uses _SOLAR_FEATURE_WEIGHTS.  Does NOT apply mandatory filters on
-    lifecycle_state or decided_by — solar angle data is useful regardless of
-    whether shading was active or which evaluator decided.
-
-    None weight redistribution: features with a None value in either situation
-    have their weight dropped; remaining weights are re-normalized to 1.0.
-    All features None in either situation → 0.0.
-    """
-    total_weight = 0.0
-    weighted_sum = 0.0
-
-    for field, weight in _SOLAR_FEATURE_WEIGHTS:
-        val_a: float | None = getattr(a, field)
-        val_b: float | None = getattr(b, field)
-        if val_a is None or val_b is None:
-            continue
-        total_weight += weight
-        weighted_sum += abs(val_a - val_b) * weight
-
-    if total_weight == 0.0:
-        return 0.0
-
-    return max(0.0, min(1.0, 1.0 - weighted_sum / total_weight))
 
 
 # ---------------------------------------------------------------------------

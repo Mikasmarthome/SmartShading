@@ -24,15 +24,12 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_ENTRY_TYPE, DOMAIN, ENTRY_TYPE_ZONE
-
-if TYPE_CHECKING:
-    from .coordinator import SmartShadingRuntimeData
 
 from .engines.forecast_trust_engine import (
     compute_forecast_trust,

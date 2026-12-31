@@ -98,8 +98,6 @@ _HEAT_OUTDOOR_MIN: float = 20.0   # °C
 _HEAT_OUTDOOR_MAX: float = 35.0   # °C
 _HEAT_INDOOR_MIN:  float = 19.0   # °C
 _HEAT_INDOOR_MAX:  float = 30.0   # °C
-_POSITION_MIN:     int   = 60     # internal convention (0=open, 100=shaded)
-_POSITION_MAX:     int   = 95
 
 # W/m² clamps for solar entry thresholds (hard bounds; defaults: 150 / 300 / 500)
 _SOLAR_LIGHT_MIN_WM2:  float = 100.0
@@ -111,7 +109,6 @@ _SOLAR_STRONG_MAX_WM2: float = 700.0
 
 # Dead-band: changes smaller than these values are silently discarded
 _HEAT_DEADBAND_C:       float = 0.5   # °C
-_POSITION_DEADBAND:     int   = 2     # internal position units
 _SOLAR_THRESHOLD_DEADBAND_WM2: float = 10.0  # W/m²
 
 
@@ -215,24 +212,6 @@ def _adapt_wm2_threshold(
     if abs(adapted - original) < deadband:
         return original
     return round(adapted, 1)
-
-
-def _adapt_position(
-    original: int,
-    factor: float,
-    clamp_min: int,
-    clamp_max: int,
-    deadband: int,
-) -> int:
-    """Apply *factor* to a shade position value.
-
-    Direct relationship: factor > 1.0 → higher position (more shading).
-    Returns original when within dead-band.
-    """
-    adapted = max(clamp_min, min(clamp_max, round(original * factor)))
-    if abs(adapted - original) < deadband:
-        return original
-    return adapted
 
 
 def _build_reason(

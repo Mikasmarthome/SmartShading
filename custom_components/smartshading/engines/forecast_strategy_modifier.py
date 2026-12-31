@@ -34,8 +34,6 @@ The delta is scaled by both forecast extremity and trust score:
     cloud_factor = clamp((50 − cloud_pct) / 50, −1, +1)
     combined = average of available factors
     delta = −combined × trust_score × FORECAST_MAX_DELTA_WM2
-
-Hard threshold clamps in apply_forecast_modifier() prevent extreme outcomes.
 """
 from __future__ import annotations
 
@@ -52,7 +50,6 @@ from ..models.forecast_snapshots import ForecastSnapshot
 
 if TYPE_CHECKING:
     from ..models.forecast_store import ForecastLearningStore
-    from ..models.behavior_config import BehaviorConfig
 
 
 # ---------------------------------------------------------------------------
@@ -65,14 +62,6 @@ FORECAST_MAX_DELTA_WM2: float = 30.0
 # Forecast snapshot time window around now that counts as "current"
 _LOOKBACK_MINUTES: int = 60
 _LOOKAHEAD_HOURS: int = 4
-
-# Hard clamps applied AFTER the delta (absolute threshold floors/ceilings)
-_LIGHT_FLOOR_WM2: float = 50.0
-_LIGHT_CEIL_WM2: float = 400.0
-_NORMAL_FLOOR_WM2: float = 100.0
-_NORMAL_CEIL_WM2: float = 600.0
-_STRONG_FLOOR_WM2: float = 200.0
-_STRONG_CEIL_WM2: float = 800.0
 
 
 # ---------------------------------------------------------------------------
@@ -249,32 +238,4 @@ def compute_forecast_strategy_modifier(
         forecast_solar_wm2=forecast_solar,
         forecast_cloud_pct=forecast_cloud,
         reason="applied",
-    )
-
-
-def apply_forecast_modifier(
-    bc: BehaviorConfig,
-    modifier: ForecastStrategyModifier,
-) -> BehaviorConfig:
-    """Return a BehaviorConfig with solar thresholds adjusted by *modifier*.
-
-    If *modifier* is not applied, returns *bc* unchanged (same object).
-    Hard clamps are applied after the delta to prevent extreme outcomes.
-    """
-    if not modifier.applied or modifier.threshold_delta_wm2 == 0.0:
-        return bc
-
-    from dataclasses import replace
-    delta = modifier.threshold_delta_wm2
-    return replace(
-        bc,
-        light_shade_threshold_wm2=_clamp(
-            bc.light_shade_threshold_wm2 + delta, _LIGHT_FLOOR_WM2, _LIGHT_CEIL_WM2
-        ),
-        normal_shade_threshold_wm2=_clamp(
-            bc.normal_shade_threshold_wm2 + delta, _NORMAL_FLOOR_WM2, _NORMAL_CEIL_WM2
-        ),
-        strong_shade_threshold_wm2=_clamp(
-            bc.strong_shade_threshold_wm2 + delta, _STRONG_FLOOR_WM2, _STRONG_CEIL_WM2
-        ),
     )

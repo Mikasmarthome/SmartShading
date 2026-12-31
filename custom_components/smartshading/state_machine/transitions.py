@@ -30,11 +30,6 @@ def is_escalation(current: ShadingState, proposed: ShadingState) -> bool:
     return priority(proposed) < priority(current)
 
 
-def is_deescalation(current: ShadingState, proposed: ShadingState) -> bool:
-    """True if proposed has strictly lower priority than current (§5.7, rule 4)."""
-    return priority(proposed) > priority(current)
-
-
 def bypasses_guard(current: ShadingState, proposed: ShadingState) -> bool:
     """True if the (current -> proposed) transition must never be gated by
     StateGuard.is_locked(), regardless of minimum_state_duration/hysteresis.

@@ -124,9 +124,3 @@ class CoverCapability:
     # Cover Compatibility Layer (2026-06-16) - see CoverProfile above.
     cover_profile: CoverProfile = CoverProfile.UNKNOWN
     device_class: str | None = None  # HA cover device_class, e.g. "shutter"/"garage" - diagnostic only for now
-
-    def supports_continuous_positioning(self) -> bool:
-        """True if the cover can be driven to an arbitrary intermediate
-        position. False for Somfy RTS / open-close-only hardware, which
-        the dispatch layer must drive via full OPEN/CLOSE instead."""
-        return self.supports_position and not self.supports_open_close_only

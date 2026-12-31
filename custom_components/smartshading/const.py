@@ -48,17 +48,11 @@ DATA_RETIREMENT_LOCK = "system_retirement_lock"        # asyncio.Lock: one retir
 DATA_ZONE_MIGRATION_FAILURES = "zone_migration_failures"  # entry_id -> "persistence" | "unverifiable"
 DATA_COVER_OWNERSHIP = "cover_ownership"   # CoverOwnershipRegistry instance (A4)
 
-# Zone control persistence key in config_entry.options (Step 9G11).
-# Stores per-zone learning_enabled / active_control_enabled so switch
-# state survives HA restart without modifying config_entry.data.
-CONF_ZONE_CONTROLS = "zone_controls"
-
 # ARCHITECTURE.md §9 Coordinator.
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=5)
 
 # --- Config Flow (ARCHITECTURE.md §7) ---
 
-CONF_USE_HOME_LOCATION = "use_home_location"
 CONF_ZONE_NAME = "zone_name"
 CONF_WINDOW_NAME = "window_name"
 CONF_FLOOR_LEVEL = "floor_level"
@@ -172,12 +166,6 @@ CONF_RAIN_SENSOR_ID = "rain_sensor_id"
 # Optional per-zone Wind Protection threshold in m/s (see models/behavior_config.py).
 CONF_WIND_THRESHOLD_MS = "wind_threshold_ms"
 
-# Rain protection per-window config keys (stored in ConfigEntry.data per window).
-CONF_RAIN_PROTECTION_ENABLED = "rain_protection_enabled"
-
-# Defaults for rain protection settings.
-DEFAULT_RAIN_RELEASE_DELAY_MIN = 30   # minutes dry cooldown before RAIN_SAFE releases
-
 # Lifecycle/Presence inputs (2026-06-16): wires the already-implemented
 # Lifecycle Engine (models/lifecycle.py, engines/lifecycle_engine.py) to
 # real Config Flow input instead of hardcoded defaults.
@@ -286,12 +274,6 @@ COMPASS_AZIMUTHS: dict[str, float] = {
     "northwest": 315.0,
 }
 
-# Default Zone identifiers kept for migration awareness and potential
-# backwards-compatibility guards.  The config flow now uses the user-provided
-# integration name as the zone name (not DEFAULT_ZONE_NAME).
-DEFAULT_ZONE_ID = "default"
-DEFAULT_ZONE_NAME = "Default Zone"
-
 # Comfort settings (Comfort Engine phase, 2026-06-17).
 # All sensor entity IDs follow the same optional-sensor pattern as the
 # weather inputs above.
@@ -300,9 +282,6 @@ CONF_INDOOR_TEMPERATURE_SENSOR_IDS = "indoor_temperature_sensor_ids"  # v1.0 mul
 CONF_HEAT_PROTECTION_ENABLED = "heat_protection_enabled"
 CONF_GLARE_PROTECTION_ENABLED = "glare_protection_enabled"
 CONF_SOLAR_GAIN_ENABLED = "solar_gain_enabled"
-CONF_HEAT_PROTECTION_INDOOR_TEMP_C = "heat_protection_indoor_temp_c"
-CONF_HEAT_PROTECTION_OUTDOOR_TEMP_C = "heat_protection_outdoor_temp_c"
-CONF_SOLAR_GAIN_MAX_OUTDOOR_TEMP_C = "solar_gain_max_outdoor_temp_c"
 
 DEFAULT_HEAT_PROTECTION_INDOOR_TEMP_C = 24.0
 DEFAULT_HEAT_PROTECTION_OUTDOOR_TEMP_C = 26.0
@@ -320,9 +299,7 @@ DEFAULT_SOLAR_GAIN_MAX_OUTDOOR_TEMP_C = 12.0
 # threshold (150) so diffuse glare still applies before full solar shading.
 GLARE_MIN_EXPOSURE_WM2 = 100.0
 
-# Manual Override policy (v1.2.0-beta.1, T7; release-strategy architecture T10;
-# simplified 4-concept release-mode UI T21 Phase B — see
-# models/manual_override.py's OverrideReleaseMode for the full rationale).
+# Manual Override policy (v1.2.0-beta.1, T7; release-strategy architecture T10).
 # CONF_OVERRIDE_RELEASE_STRATEGY (T10's flat 7-value form field) was removed
 # in T21 — the persisted "release_strategy" storage key and its 7 possible
 # values are UNCHANGED, only the OptionsFlow's form fields changed.

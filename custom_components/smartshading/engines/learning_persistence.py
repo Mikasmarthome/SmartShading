@@ -114,10 +114,6 @@ def _strip_none(value: object) -> object:
 # At the 5-minute update interval this is at most 60 minutes between saves.
 PERSISTENCE_INTERVAL_MINUTES: int = 60
 
-# Legacy cycle-count constant — kept for backward compatibility with existing
-# tests that import it.  No longer used by the coordinator.
-PERSISTENCE_SAVE_INTERVAL: int = 30
-
 
 # ---------------------------------------------------------------------------
 # Retention / pruning configuration
@@ -881,9 +877,9 @@ def deserialize_into_learning_store(
     # adaptive authority; reason counters feed structured restore diagnostics.
     from .restore_validation import (
         merge_section_diagnostics, validate_keyed_models, validate_records,
-        R_NAN_OR_INF, R_OUT_OF_RANGE, R_NEGATIVE_COUNT, R_INVALID_TIMESTAMP,
+        R_OUT_OF_RANGE, R_NEGATIVE_COUNT, R_INVALID_TIMESTAMP,
     )
-    from .storage_validation import is_finite_number, parse_utc
+    from .storage_validation import parse_utc
     _sv: dict = {}
 
     # Parse pending outcomes FIRST so their referenced decision_ids are protected

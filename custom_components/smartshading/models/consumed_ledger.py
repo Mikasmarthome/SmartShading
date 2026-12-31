@@ -102,16 +102,6 @@ class ConsumedExperimentLedger:
         self._exact[ledger_type][experiment_id] = created_at or datetime.now(timezone.utc)
         self._compact(ledger_type)
 
-    def is_consumed(self, ledger_type: str, experiment_id: str,
-                    created_at: datetime | None) -> bool:
-        bucket = self._exact.get(ledger_type, {})
-        if experiment_id in bucket:
-            return True
-        wm = self._retired_before.get(ledger_type)
-        if wm is not None and created_at is not None and created_at < wm:
-            return True
-        return False
-
     def consumed_ids(self, ledger_type: str) -> set:
         return set(self._exact.get(ledger_type, {}).keys())
 

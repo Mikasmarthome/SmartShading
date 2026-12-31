@@ -29,7 +29,6 @@ from custom_components.smartshading.engines.support_export import (
     build_support_export_v3,
 )
 from custom_components.smartshading.engines.research_export_v3 import (
-    build_research_export_v3,
     build_research_export_all_zones,
 )
 
@@ -326,11 +325,6 @@ class TestSupportTimelinePersistedMerge:
 # ===========================================================================
 
 class TestLongTermSummary:
-    def test_section_present_in_single_zone_export(self):
-        c = _Coord()
-        out = build_research_export_v3(c, now=_NOW)
-        assert "long_term_summary" in out
-
     def test_section_present_in_all_zones_export(self):
         c = _Coord()
         out = build_research_export_all_zones([c], now=_NOW)
@@ -338,14 +332,14 @@ class TestLongTermSummary:
 
     def test_available_false_when_no_buckets(self):
         c = _Coord()
-        out = build_research_export_v3(c, now=_NOW)
+        out = build_research_export_all_zones([c], now=_NOW)
         lts = out["long_term_summary"]
         assert lts["available"] is False
         assert lts["bucket_count"] == 0
 
     def test_available_true_with_buckets(self):
         c = _Coord(daily_buckets={"2025-06-14": {"decisions": 10, "dispatched": 3}})
-        out = build_research_export_v3(c, now=_NOW)
+        out = build_research_export_all_zones([c], now=_NOW)
         lts = out["long_term_summary"]
         assert lts["available"] is True
         assert lts["bucket_count"] == 1
@@ -369,14 +363,9 @@ class TestLongTermSummary:
             "2025-06-13": {"decisions": 4},
             "2025-06-14": {"decisions": 1},
         })
-        out = build_research_export_v3(c, now=_NOW)
+        out = build_research_export_all_zones([c], now=_NOW)
         dates = [b["date"] for b in out["long_term_summary"]["buckets"]]
         assert dates == sorted(dates)
-
-    def test_data_availability_label_updated(self):
-        c = _Coord()
-        da = build_research_export_v3(c, now=_NOW)["data_availability"]
-        assert da["long_term_decision_evolution"] == "available_from_daily_buckets"
 
     def test_all_zones_data_availability_label(self):
         c = _Coord()
@@ -385,5 +374,5 @@ class TestLongTermSummary:
 
     def test_json_safe(self):
         c = _Coord(daily_buckets={"2025-06-14": {"decisions": 10}})
-        out = build_research_export_v3(c, now=_NOW)
+        out = build_research_export_all_zones([c], now=_NOW)
         json.dumps(out)  # must not raise

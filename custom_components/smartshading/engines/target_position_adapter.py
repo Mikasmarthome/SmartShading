@@ -418,18 +418,6 @@ class TargetPositionAdapter:
         return result
 
     # ------------------------------------------------------------------
-    # Window lifecycle
-    # ------------------------------------------------------------------
-
-    def remove_window(self, window_id: str) -> None:
-        """Remove adaptation state for a deleted window."""
-        self._windows.pop(window_id, None)
-
-    def get_window_ids(self) -> set[str]:
-        """All window IDs that have accumulated any adaptation state."""
-        return set(self._windows.keys())
-
-    # ------------------------------------------------------------------
     # Serialization / deserialization
     # ------------------------------------------------------------------
 
@@ -514,4 +502,3 @@ def _deserialize_intensity(data: Any) -> ShadeIntensityAdaptation:
             "(%s: %s) — using zero-confidence baseline", type(exc).__name__, exc,
         )
         return ShadeIntensityAdaptation()
-

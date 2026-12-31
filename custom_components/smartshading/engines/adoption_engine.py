@@ -17,14 +17,11 @@ from ..models.bounded_experiment import (
     EVAL_PREFERENCE_REJECTED,
 )
 from ..models.persistent_adoption import (
-    ACTION_CONFIRM,
     ACTION_FULL_ROLLBACK,
     ACTION_INVALIDATE,
     ACTION_REDUCE_ONE_STEP,
     ACTION_RETAIN,
     ACTION_TEMPORARY_SUSPEND,
-    ADOPTION_MAX_DELTA_HA,
-    ADOPTION_STEP_HA,
     CONFIRM_S1_DAYS,
     CONFIRM_S1_DISTINCT_DAYS,
     CONFIRM_S1_OUTCOMES,
@@ -305,7 +302,6 @@ NEED_MAX_REACHED: str = "maximum_adoption_reached"
 NEED_REVALIDATION: str = "revalidation_required"
 NEED_STABLE_SUPPRESS: str = "stable_adoption_no_experiment_needed"
 NEED_MONITORING_INCOMPLETE: str = "monitoring_period_incomplete"
-NEED_STAGE2_INSUFFICIENT: str = "stage_two_evidence_insufficient"
 
 
 @dataclass(frozen=True)

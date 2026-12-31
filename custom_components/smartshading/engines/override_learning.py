@@ -20,9 +20,7 @@ Architecture
 
 Signal chain:
 
-  DecisionOutcome.override_delay_min
-        ↓  compute_override_signal_strength()
-  override_signal_strength            (0.0 – 1.0)
+  override_signal_strength            (0.0 – 1.0, supplied by the caller)
 
   SimilarityResult.override_rate      → situational override rate
   SimilarityResult.agreement_rate     → directional consistency
@@ -142,8 +140,7 @@ class OverrideLearningInput:
 
     similarity_result       — from SimilarityPipeline (9F5-6)
     confidence_result       — from ConfidenceEngine (9F6)
-    override_signal_strength — delay-weighted signal [0.0, 1.0] | None;
-                               computed by compute_override_signal_strength()
+    override_signal_strength — delay-weighted signal [0.0, 1.0] | None
     global_override_rate    — total overrides / total resolved for this window;
                                None when insufficient data
     decided_by              — evaluator that produced the decision (pattern dim.)
@@ -178,46 +175,6 @@ class OverrideLearningResult:
     confidence_gate_passed:    bool
     directional_consistent:    bool | None
     pattern_dimension:         str | None
-
-
-# ---------------------------------------------------------------------------
-# Override signal strength
-# ---------------------------------------------------------------------------
-
-def compute_override_signal_strength(
-    *,
-    override_occurred: bool,
-    override_delay_min: float | None,
-    override_event_type: str | None,  # accepted for API completeness; reserved for future patterns
-) -> float:
-    """Map a DecisionOutcome override event to a signal strength in [0.0, 1.0].
-
-    Rules:
-      override_occurred = False       → 0.00  (no correction at all)
-      override_occurred = True:
-        delay < 5 min                 → 1.00  (immediate rejection; clearly wrong)
-        delay < 30 min                → 0.75  (quick correction; likely wrong)
-        delay < 120 min               → 0.40  (moderate delay; possibly situational)
-        delay >= 120 min              → 0.10  (long delay; weak signal at best)
-        delay = None (unknown)        → 0.50  (override happened, timing unknown)
-
-    override_event_type is accepted but not yet used in signal computation.
-    It is reserved for future pattern extensions (e.g. distinguishing a
-    MANUAL_OPEN from a SCENE_TRIGGERED correction).
-    """
-    if not override_occurred:
-        return 0.0
-
-    if override_delay_min is None:
-        return 0.50
-
-    if override_delay_min < 5:
-        return 1.00
-    if override_delay_min < 30:
-        return 0.75
-    if override_delay_min < 120:
-        return 0.40
-    return 0.10
 
 
 # ---------------------------------------------------------------------------

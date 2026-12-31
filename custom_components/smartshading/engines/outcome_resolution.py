@@ -504,8 +504,7 @@ _THERMAL_STATES: frozenset[ShadingState] = frozenset({
     ShadingState.LIGHT_SHADE, ShadingState.NORMAL_SHADE, ShadingState.STRONG_SHADE,
 })
 
-# Preference signal strength by override delay (minutes) — mirrors
-# override_learning.compute_override_signal_strength so the two stay consistent.
+# Preference signal strength by override delay (minutes).
 def _preference_strength_from_delay(delay_min: float | None) -> float:
     if delay_min is None:
         return 0.50

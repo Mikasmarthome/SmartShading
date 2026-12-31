@@ -79,10 +79,6 @@ STATUS_EXPIRED: str = "expired"
 STATUS_INVALIDATED: str = "invalidated"
 STATUS_INTERRUPTED_PARTIAL: str = "interrupted_partial"
 
-# Active = occupies the single per-zone slot.
-ACTIVE_STATUSES: frozenset[str] = frozenset({
-    STATUS_ARMED, STATUS_ACTIVATED, STATUS_OBSERVING,
-})
 TERMINAL_STATUSES: frozenset[str] = frozenset({
     STATUS_COMPLETED, STATUS_ACCEPTED_FOR_P8, STATUS_REJECTED, STATUS_ABORTED,
     STATUS_ROLLED_BACK, STATUS_EXPIRED, STATUS_INVALIDATED, STATUS_INTERRUPTED_PARTIAL,
@@ -288,14 +284,6 @@ class BoundedExperiment:
     @property
     def experiment_key(self) -> tuple[str, str, str]:
         return (self.window_id, self.intensity_level, self.context_family)
-
-    @property
-    def is_active(self) -> bool:
-        return self.status in ACTIVE_STATUSES
-
-    @property
-    def is_terminal(self) -> bool:
-        return self.status in TERMINAL_STATUSES
 
     def to_dict(self) -> dict:
         return {

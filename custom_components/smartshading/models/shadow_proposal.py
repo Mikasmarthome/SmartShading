@@ -201,11 +201,6 @@ class ShadowProposal:
     def proposal_key(self) -> tuple[str, str, str]:
         return (self.window_id, self.intensity_level, self.context_family)
 
-    @property
-    def experiment_candidate_ready(self) -> bool:
-        """Diagnostic snapshot only — P7 must re-derive from current data."""
-        return self.status == STATUS_SUPPORTED
-
     def to_dict(self) -> dict:
         return {
             "shadow_id": self.shadow_id, "window_id": self.window_id, "zone_id": self.zone_id,

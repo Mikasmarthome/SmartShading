@@ -10,7 +10,6 @@ from custom_components.smartshading.engines import reason_codes as rc
 from custom_components.smartshading.engines.explainability import _REASON_DESCRIPTIONS
 from custom_components.smartshading.engines.research_export_v3 import (
     build_research_export_all_zones,
-    build_research_export_v3,
 )
 from custom_components.smartshading.engines.support_export import (
     build_support_export_v3,
@@ -82,20 +81,17 @@ class TestExplainabilityDeadDescriptionsRemoved:
 
 
 class TestSharedHelpersBetweenExports:
-    def test_both_exports_use_the_same_reason_codes_collector(self) -> None:
+    def test_support_export_uses_the_reason_codes_collector(self) -> None:
         support = build_support_export_v3(_Coord(), now=_NOW)
-        research = build_research_export_v3(_Coord(), now=_NOW)
         assert isinstance(support["reason_codes"], dict)
-        assert isinstance(research["reason_codes"], dict)
-        # same collector semantics: an unregistered code gets the same
-        # honest "registered: False" fallback shape from both.
+        # an unregistered code gets an honest "registered: False" fallback shape.
         assert rc.collect_reason_codes_from_contract(
             {"gate_reason": "brand_new_code"}
         )["brand_new_code"]["registered"] is False
 
     def test_both_exports_use_the_shared_pseudonymization_helper(self) -> None:
         support = build_support_export_v3(_Coord(), now=_NOW)
-        research = build_research_export_v3(_Coord(), now=_NOW)
+        research = build_research_export_all_zones([_Coord()], now=_NOW)
         for meta in (support["pseudonymization"], research["pseudonymization"]):
             assert "algorithm" in meta
             assert "stability_scope" in meta
@@ -111,8 +107,8 @@ class TestSharedHelpersBetweenExports:
         # indirectly: an empty coordinator with no windows yields the same
         # "unknown"/"off"-style default mode label from both exports.
         support = build_support_export_v3(_Coord(), now=_NOW)
-        research = build_research_export_v3(_Coord(), now=_NOW)
-        assert research["system"]["runtime_mode"] == derive_authority(False, False).mode.value
+        research = build_research_export_all_zones([_Coord()], now=_NOW)
+        assert research["system"]["runtime_modes"] == [derive_authority(False, False).mode.value]
         assert support["configuration"]["runtime_mode"] == derive_authority(False, False).mode.value
 
 

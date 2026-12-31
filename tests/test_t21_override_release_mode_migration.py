@@ -3,8 +3,8 @@ active-override continuity protection.
 
 T21 Phase B replaced the OptionsFlow's flat 7-value "release strategy"
 dropdown with a simplified 4-concept model (release_mode + an optional
-second-level sub-choice) — see models/manual_override.py's
-OverrideReleaseMode/release_strategy_to_mode()/release_mode_to_strategy().
+second-level sub-choice); Phase 5 replaced that model with the five
+RELEASE_CHOICES of models/manual_override.py.
 
 Critically, this is a PRESENTATION-LAYER change only:
   - The persisted ManualOverride.release_strategy string format (7 values)
@@ -126,7 +126,7 @@ class TestOverrideReleaseEngineUnaffectedForEveryLegacyStrategy:
 class TestOverridePolicyConfigStorageUnaffected:
     """config_entry_data.py's stored OverridePolicyConfig round trip is
     untouched by T21 Phase B — its release_strategy field is still an
-    OverrideReleaseStrategy, unaffected by the new UI-only OverrideReleaseMode."""
+    OverrideReleaseStrategy, unaffected by the UI-only release choices."""
 
     def test_override_policy_config_still_uses_original_enum(self) -> None:
         from custom_components.smartshading.models.override_policy import OverridePolicyConfig

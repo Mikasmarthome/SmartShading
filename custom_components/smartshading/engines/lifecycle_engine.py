@@ -177,11 +177,8 @@ from ..models.lifecycle import (
     SunEvent,
 )
 
-# Fallback times used when a fixed_time field is None but the trigger expects one.
-_DEFAULT_NIGHT_TIME = time(22, 0)
-_DEFAULT_WEEKEND_NIGHT_TIME = time(23, 0)
+# Fallback time used when a morning time is None but the trigger expects one.
 _DEFAULT_MORNING_TIME = time(6, 30)
-_DEFAULT_WEEKEND_MORNING_TIME = time(8, 30)
 
 # Sun elevation below which we treat night as carrying over after a restart.
 # Using 0° (horizon) rather than the configured threshold: more conservative

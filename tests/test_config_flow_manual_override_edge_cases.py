@@ -22,10 +22,8 @@ Coverage:
   EDGE-07  Zero, negative, and wrong-type numeric input are handled safely
            (clamped to a sane default/bound, never crash, never stored
            as-is).
-  EDGE-08  release_mode_to_strategy() / release_strategy_to_mode() (T21
-           Phase B) and release_choice_to_strategy() /
-           release_strategy_to_choice() (Phase 5) round-trip losslessly for
-           all 7 OverrideReleaseStrategy values.
+  EDGE-08  release_choice_to_strategy() / release_strategy_to_choice()
+           (Phase 5) round-trip losslessly for all 7 OverrideReleaseStrategy values.
 """
 from __future__ import annotations
 

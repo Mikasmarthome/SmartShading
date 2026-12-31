@@ -57,7 +57,7 @@ Pure data construction — no I/O, no scheduling, no HA dependencies.
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 
 from ..models.forecast_learning import ForecastVariable

@@ -1879,10 +1879,24 @@ class TestNextActionAndReason:
         assert build_next_action(
             ShadingState.RAIN_SAFE, ShadingState.OPEN, self.DEFAULTS) == "MOVE_TO_0"
 
-    def test_other_states_ignore_the_supplied_target(self):
+    @pytest.mark.parametrize("state", [
+        ShadingState.LIGHT_SHADE, ShadingState.NORMAL_SHADE, ShadingState.STRONG_SHADE,
+        ShadingState.NIGHT_CLOSED, ShadingState.ABSENCE_CLOSED,
+    ])
+    def test_every_other_state_reports_the_real_target_too(self, state):
         assert build_next_action(
-            ShadingState.STRONG_SHADE, ShadingState.OPEN, self.DEFAULTS,
-            target_position_ha=99) == f"MOVE_TO_{self.DEFAULTS.strong_shade_position}"
+            state, ShadingState.OPEN, self.DEFAULTS, target_position_ha=17) == "MOVE_TO_17"
+
+    @pytest.mark.parametrize("shade_position, sent", [(25, 25), (0, 10)],
+                             ids=["window_position", "raised_to_the_daytime_minimum"])
+    def test_coordinator_label_matches_the_shading_command(self, shade_position, sent):
+        s = _Scenario(ROLLER)
+        s.coord.windows["w1"] = replace(
+            s.coord.windows["w1"], light_shade_position=shade_position,
+            normal_shade_position=shade_position, strong_shade_position=shade_position)
+        data = s.cycle()
+        assert s.position_calls == [sent]
+        assert data.window_results["w1"].next_action == f"MOVE_TO_{sent}"
 
     def test_no_action_when_the_state_does_not_change(self):
         assert build_next_action(
@@ -1903,6 +1917,55 @@ class TestNextActionAndReason:
         assert data.window_results["w1"].next_action == expected
         assert f"MOVE_TO_{s.diag(data).target_position_ha}" == expected
         assert s.position_calls == [int(expected.rsplit("_", 1)[1])]
+
+    @pytest.mark.parametrize("hw", [ROLLER, SCREEN])
+    @pytest.mark.parametrize("position, target, sent", [
+        (0, 0, [10]), (0, 3, [10]), (0, 5, [10]),     # below the minimum: opened to it
+        (10, 0, []), (13, 0, []), (8, 0, []),         # already there, no command and no repeat
+        (40, 0, [10]),
+    ])
+    def test_the_daytime_minimum_applies_wherever_the_cover_stands(self, hw, position, target, sent):
+        s = _Scenario(hw, cover_position=position)
+        self._shade_at(s, target)
+        for minutes in (0, 5, 10, 70):
+            data = s.cycle(minutes)
+            if s.position_calls:
+                s.set_cover_position(s.position_calls[-1])
+        assert s.position_calls == sent
+        d = s.diag(data)
+        assert (d.target_position_ha, d.daytime_min_open_applied) == (10, True)
+        assert d.command_blocked_reason == "same_position"
+
+    def test_a_cover_type_without_a_minimum_stays_closed(self):
+        s = _Scenario(VENETIAN, cover_position=0)
+        self._shade_at(s, 0)
+        s.cycle()
+        assert s.position_calls == []
+
+    def test_a_morning_position_that_leaves_the_cover_closed_is_kept(self, monkeypatch):
+        s = _Scenario(ROLLER, cover_position=0)
+        s.coord._lifecycle_config = replace(s.coord._lifecycle_config, morning_position=0)
+        s.coord._current_states["w1"] = ShadingState.NIGHT_CLOSED
+        s.hass.states.set("sun.sun", "above_horizon", azimuth=10.0, elevation=20.0)
+        monkeypatch.setattr(s.coord.lifecycle_engine, "get_lifecycle_state",
+                            lambda *a, **k: LifecycleState.MORNING)
+        data = s.cycle()
+        assert s.diag(data).tier_decided_by == "MorningEvaluator"
+        assert s.position_calls == []
+
+    def test_the_minimum_does_not_open_a_closed_cover_at_night(self):
+        s = _Scenario(ROLLER, cover_position=0)
+        self._shade_at(s, 0)
+        s.night()
+        data = s.cycle()
+        assert s.state(data) is ShadingState.NIGHT_CLOSED
+        assert s.position_calls == []
+
+    @staticmethod
+    def _shade_at(s, target):
+        s.coord.windows["w1"] = replace(
+            s.coord.windows["w1"], light_shade_position=target,
+            normal_shade_position=target, strong_shade_position=target)
 
     def test_rain_reason_is_reported_as_rain(self):
         assert build_reason(ShadingState.RAIN_SAFE) == ("RAIN", "rain_detected")

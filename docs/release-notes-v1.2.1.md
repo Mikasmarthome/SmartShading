@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with forty-seven fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with fifty-one fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -196,6 +196,21 @@ features, settings or entities, and safety thresholds are unchanged.
   Records already stored in °F are not corrected; they expire after 90 days.
 - **The position uncertainty of a cover without feedback stops at 100%.** It grew with every
   command without a limit.
+- **The minimum opening of 10% also applies to a cover that is already closed.** Roller
+  shutters and exterior screens stay at least 10% open while they shade. With a shading
+  position below 10% an open cover stopped at 10%, but one that was already closed, for
+  example after an absence, stayed closed. **Such a cover now opens to 10% when shading
+  starts.** Night, absence, the morning position, protection and manual overrides are
+  unchanged, and so are zones with shading positions of 10% or more.
+- **A night or morning by sun event starts at the event.** With sunrise, sunset, dawn or
+  dusk the covers followed only with the next periodic evaluation, up to 5 minutes later.
+  They now move at the event, as with a fixed time; earliest and latest times apply as
+  before. A night or morning by sun elevation still follows with the periodic evaluation.
+- **A zone whose start fails leaves no forecast timers behind.** If the start failed after
+  Forecast Learning had begun, its two timers kept running, and every new attempt added
+  two more, all writing to the same stored data. They now end with the failed start.
+- **The attribute `next_action` shows the real target.** It named fixed positions, for
+  example `MOVE_TO_50`, although the window has its own position. The commands were right.
 - **Remaining English texts are translated.** The titles of the window settings, the texts for
   window contacts and night ventilation and the state "Rain safe" were still in English in
   22 languages.

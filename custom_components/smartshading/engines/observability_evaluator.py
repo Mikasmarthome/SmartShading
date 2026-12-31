@@ -18,7 +18,7 @@ from ..models.comfort import ComfortAssessment
 from ..models.config import ShadePositionDefaults
 from ..models.state import ReasonCode
 from ..state_machine.guards import HysteresisConfig
-from ..state_machine.states import SAFETY_SHADING_STATES, ShadingState
+from ..state_machine.states import ShadingState
 from .exposure_engine import WindowExposure
 from .learning_store import LearningStore
 
@@ -85,38 +85,21 @@ def build_next_action(
     be able to crash the coordinator, so an unmapped/future ShadingState now
     falls back to a safe, self-describing label instead of raising.
 
-    NIGHT_VENT and RAIN_SAFE (like NIGHT_CLOSED/ABSENCE_CLOSED before them)
-    do not have a real target position available here — `defaults` only
-    carries light/normal/strong shade positions (ShadePositionDefaults), not
-    the per-window night/vent/absence/rain-safe position. NIGHT_VENT is
-    labelled as a named action (its real position is per-window config, not
-    a fixed default) rather than a fabricated percentage; RAIN_SAFE mirrors
-    STORM_SAFE/WIND_SAFE (all three Tier-1 safety states are simplified to
-    "MOVE_TO_0" here when no real target is supplied).
+    The real target depends on the window's own positions, the hardware type,
+    Learning and the minimum opening, so a constant per state can be wrong. When
+    the caller passes the already-computed target (``target_position_ha``, HA
+    convention, 0=closed/100=open, the same value that is dispatched), the label
+    is "MOVE_TO_<ha>" with exactly that target; nothing is calculated here.
+    NIGHT_VENT keeps its named action.
 
-    Tier-1 safety states depend on the cover's hardware type (and, for rain,
-    an optional per-window position), so a constant label can be wrong.  When
-    the caller passes the already-computed HA target (``target_position_ha``,
-    the same value that is dispatched) the label reports exactly that target;
-    nothing is calculated here.
-
-    B3-010: ShadingState.OPEN is no longer always "fully open" —
-    MorningEvaluator's one-cycle transition can dispatch OPEN with a
-    partial (non-zero) target_position. `target_position_ha` (HA
-    convention, 0=closed/100=open), when supplied, is used to label the
-    action precisely ("MOVE_TO_<ha>", matching every other position-based
-    state) instead of the bare "OPEN" label, which previously always
-    implied fully open regardless of the real target. None preserves the
-    prior bare "OPEN" behavior exactly (e.g. for call sites that never
-    pass it), so it is optional and backward-compatible.
+    Without a target the labels below are used: the shade positions in `defaults`,
+    "OPEN", and "MOVE_TO_0" for the three Tier-1 safety states.
     """
     if new_state == current_state:
         return "NO_ACTION"
     if new_state is ShadingState.MANUAL_OVERRIDE:
         return "NO_ACTION"  # never override the user
-    if (
-        new_state is ShadingState.OPEN or new_state in SAFETY_SHADING_STATES
-    ) and target_position_ha is not None:
+    if target_position_ha is not None and new_state is not ShadingState.NIGHT_VENT:
         return f"MOVE_TO_{target_position_ha}"
     action = {
         ShadingState.OPEN: "OPEN",

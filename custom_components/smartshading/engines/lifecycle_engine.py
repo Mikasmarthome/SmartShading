@@ -816,6 +816,39 @@ class LifecycleEngine:
         """Return the schedule profile active for the current local datetime."""
         return _active_profile(now, config, sun_event_times)
 
+    def sun_event_boundaries(
+        self,
+        now: datetime,
+        sun_elevation_deg: float | None,
+        config: NightDayLifecycleConfig,
+        sun_event_times: SunEventTimes,
+    ) -> list[tuple[datetime, str]]:
+        """Upcoming (time, reason) of a night or morning that starts by a sun event.
+
+        Only what is known at `now`: sun.sun reports the next occurrence, so the one
+        after that shows up once this one has passed. Earliest and latest times are
+        applied exactly as in the evaluation. Empty without sun data.
+        """
+        profile = _active_profile(now, config, sun_event_times)
+
+        def today_at(at: time | None) -> datetime | None:
+            return None if at is None else now.replace(
+                hour=at.hour, minute=at.minute, second=at.second, microsecond=at.microsecond)
+
+        candidates: list[tuple[datetime | None, str]] = []
+        if config.night_enabled and config.night_sun_event is not None and (
+            config.night_trigger in (NightTrigger.FIXED_TIME, NightTrigger.BOTH)
+        ):
+            candidates.append((
+                _sun_night_start(now, sun_elevation_deg, config, sun_event_times)
+                if config.night_sun_event in _SUN_NIGHT_EVENT_ELEVATION_DEG
+                else today_at(profile.night_fixed_time), "night_start"))
+        if config.morning_enabled and config.morning_sun_event is not None and (
+            config.morning_trigger in (MorningTrigger.FIXED_TIME, MorningTrigger.BOTH)
+        ):
+            candidates.append((today_at(profile.morning_fixed_time), "morning_release"))
+        return [(when, reason) for when, reason in candidates if when is not None and when > now]
+
     def is_morning_trigger_due(
         self,
         now: datetime,

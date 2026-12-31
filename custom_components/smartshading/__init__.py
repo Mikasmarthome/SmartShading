@@ -542,6 +542,10 @@ async def _async_setup_zone_entry(
             cloud_entity_id=entry_data.cloud_cover_sensor_id,
             solar_entity_id=entry_data.solar_radiation_sensor_id,
         )
+        # Home Assistant does not unload an entry whose setup fails further down, it
+        # only runs these callbacks.  Cancelling twice (see async_unload_entry) is harmless.
+        for _fl_cancel_one in _fl_cancel or ():
+            entry.async_on_unload(_fl_cancel_one)
     except Exception:
         _LOGGER.error(
             "SmartShading: Forecast Learning setup failed — continuing without it"

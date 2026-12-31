@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import sys
 import types
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, call, patch
@@ -752,6 +753,7 @@ from custom_components.smartshading.models.lifecycle import (  # noqa: E402
     MorningTrigger,
     NightDayLifecycleConfig,
     NightTrigger,
+    SunEvent,
 )
 
 _TZ = _datetime.timezone.utc
@@ -784,6 +786,21 @@ def _make_coord_lc(lc):
 
 def _local(y, mo, d, h, mi):
     return _datetime.datetime(y, mo, d, h, mi, tzinfo=_TZ)
+
+
+@contextmanager
+def _sun_events(coord, now):
+    """sun.sun as Home Assistant reports it at `now`: the next occurrence of each event."""
+    events = {"next_dawn": (3, 30), "next_rising": (4, 10),
+              "next_setting": (19, 40), "next_dusk": (20, 20)}
+    attributes = {"azimuth": 180.0, "elevation": 30.0, "rising": now.hour < 12}
+    for name, at in events.items():
+        when = now.replace(hour=at[0], minute=at[1])
+        attributes[name] = when if when > now else when + _td(days=1)
+    sun = MagicMock(state="above_horizon", attributes=attributes)
+    coord.hass.states.get = lambda entity_id: sun if entity_id == "sun.sun" else None
+    with patch.object(_coord_module_ref.dt_util, "as_local", create=True, side_effect=lambda d: d):
+        yield
 
 
 class TestLifecycleBoundaryComputation:
@@ -833,6 +850,32 @@ class TestLifecycleBoundaryComputation:
         for now in (_local(2026, 6, 28, 12, 0), _local(2026, 6, 29, 0, 30)):
             assert late._next_lifecycle_boundary(now) == (
                 _local(2026, 6, 29, 1, 0), "night_start")
+
+    @pytest.mark.parametrize("overrides, now, expected", [
+        # The event replaces the stored time of day, for the night as for the morning.
+        ({"night_sun_event": SunEvent.SUNSET}, (30, 12, 0), ((30, 19, 40), "night_start")),
+        ({"night_sun_event": SunEvent.DUSK}, (30, 12, 0), ((30, 20, 20), "night_start")),
+        ({"morning_sun_event": SunEvent.SUNRISE}, (30, 3, 0), ((30, 4, 10), "morning_release")),
+        ({"morning_sun_event": SunEvent.DAWN}, (30, 3, 0), ((30, 3, 30), "morning_release")),
+        # The earliest and latest time limit the event here as in the engine.
+        ({"night_sun_event": SunEvent.SUNSET, "night_not_before": _time(20, 30)},
+         (30, 12, 0), ((30, 20, 30), "night_start")),
+        ({"morning_sun_event": SunEvent.SUNRISE, "morning_not_before": _time(6, 0)},
+         (30, 5, 0), ((30, 6, 0), "morning_release")),
+        # The other phase keeps its fixed time.
+        ({"night_sun_event": SunEvent.SUNSET}, (30, 5, 0), ((30, 6, 35), "morning_release")),
+    ])
+    def test_a_sun_event_is_a_boundary(self, overrides, now, expected):
+        coord, _ = _make_coord_lc(_lc(**overrides))
+        now = _local(2026, 6, now[0], *now[1:])
+        with _sun_events(coord, now):
+            assert coord._next_lifecycle_boundary(now) == (
+                _local(2026, 6, expected[0][0], *expected[0][1:]), expected[1])
+
+    def test_without_sun_data_a_sun_event_has_no_boundary(self):
+        coord, _ = _make_coord_lc(_lc(
+            night_sun_event=SunEvent.SUNSET, morning_sun_event=SunEvent.SUNRISE))
+        assert coord._next_lifecycle_boundary(_local(2026, 6, 30, 12, 0)) is None
 
     def test_disabled_has_no_boundary(self):
         coord, _ = _make_coord_lc(_lc(night_enabled=False, morning_enabled=False))

@@ -16,10 +16,12 @@ Assistant's runner imports the POSIX-only ``fcntl``)::
 """
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, time as dt_time, timedelta, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from freezegun import freeze_time
+from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -37,7 +39,16 @@ from custom_components.smartshading.const import (
     DOMAIN,
     ENTRY_TYPE_ZONE,
 )
+from custom_components.smartshading.coordinator import SmartShadingCoordinator
+from custom_components.smartshading.engines import forecast_scheduler
 from custom_components.smartshading.models.cover_group import CoverGroup
+from custom_components.smartshading.models.lifecycle import (
+    LifecycleState,
+    MorningTrigger,
+    NightDayLifecycleConfig,
+    NightTrigger,
+    SunEvent,
+)
 from custom_components.smartshading.models.window import WindowConfig
 from custom_components.smartshading.models.zone import ZoneConfig
 
@@ -371,3 +382,134 @@ class TestPeriodicRefreshStopsWithTheCoordinator:
 
         assert counts == {"during_flush": 1}, "no refresh was started while the unload was flushing"
         assert update.await_count == 1
+
+
+class TestFailedSetupLeavesNoForecastTimers:
+    """A setup that fails after Forecast Learning has started is not unloaded by Home
+    Assistant, and every retry starts its own timers."""
+
+    @pytest.mark.parametrize("fail_at", ["first_refresh", "platforms"])
+    async def test_the_timers_end_with_the_failed_setup(self, hass, fail_at) -> None:
+        hass.states.async_set("cover.test_cover", "closed", {"current_position": 0})
+        data = {**_zone_entry_data(), CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE,
+                "weather_entity_id": "weather.home"}
+        entry = MockConfigEntry(domain=DOMAIN, data=data, entry_id=f"entry_fail_{fail_at}")
+        entry.add_to_hass(hass)
+        broken = (
+            patch.object(SmartShadingCoordinator, "async_config_entry_first_refresh",
+                         AsyncMock(side_effect=ConfigEntryNotReady("not yet")))
+            if fail_at == "first_refresh" else
+            patch.object(hass.config_entries, "async_forward_entry_setups",
+                         AsyncMock(side_effect=RuntimeError("platform")))
+        )
+        with (
+            patch.object(forecast_scheduler, "async_collect_forecast_cycle", AsyncMock()) as forecast,
+            patch.object(forecast_scheduler, "async_collect_reality_cycle", AsyncMock()) as reality,
+        ):
+            with broken:
+                assert not await hass.config_entries.async_setup(entry.entry_id)
+                await hass.async_block_till_done(wait_background_tasks=True)
+            if entry.state.value == "setup_retry":
+                assert await hass.config_entries.async_unload(entry.entry_id)   # no further try
+            forecast.reset_mock()
+            reality.reset_mock()
+
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=2))
+            await hass.async_block_till_done(wait_background_tasks=True)
+
+        assert (forecast.await_count, reality.await_count) == (0, 0)
+
+    async def test_the_timers_run_after_a_successful_setup_and_end_with_the_unload(self, hass) -> None:
+        hass.states.async_set("cover.test_cover", "closed", {"current_position": 0})
+        data = {**_zone_entry_data(), CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE,
+                "weather_entity_id": "weather.home"}
+        entry = MockConfigEntry(domain=DOMAIN, data=data, entry_id="entry_forecast_ok")
+        entry.add_to_hass(hass)
+        with (
+            patch.object(forecast_scheduler, "async_collect_forecast_cycle", AsyncMock()) as forecast,
+            patch.object(forecast_scheduler, "async_collect_reality_cycle", AsyncMock()),
+        ):
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=True)
+            forecast.reset_mock()
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=2))
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert forecast.await_count == 1
+
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            async_fire_time_changed(hass, dt_util.utcnow() + timedelta(hours=5))
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert forecast.await_count == 1
+
+
+class TestSunEventBoundary:
+    """A night or morning by sun event starts at the event, not up to 5 minutes later."""
+
+    _SUNSET = datetime(2026, 6, 30, 19, 41, 27, 512000, tzinfo=timezone.utc)
+
+    def _sun(self, hass, elevation: float, sunset: datetime) -> None:
+        hass.states.async_set("sun.sun", "above_horizon", {
+            "azimuth": 300.0, "elevation": elevation, "rising": False,
+            "next_dawn": (self._SUNSET + timedelta(hours=8)).isoformat(),
+            "next_rising": (self._SUNSET + timedelta(hours=9)).isoformat(),
+            "next_setting": sunset.isoformat(),
+            "next_dusk": (self._SUNSET + timedelta(minutes=40)).isoformat()})
+
+    def _entry(self, hass) -> MockConfigEntry:
+        zone = ZoneConfig(id="zone1", name="Living Room")
+        window = WindowConfig(id="window1", name="South Window", zone_id="zone1",
+                              azimuth=180.0, floor_level=0, cover_group_id="cg1")
+        group = CoverGroup(id="cg1", window_id="window1", cover_ids=["cover.test_cover"])
+        lifecycle = NightDayLifecycleConfig(
+            id="default", night_enabled=True, morning_enabled=True,
+            night_trigger=NightTrigger.FIXED_TIME, night_sun_event=SunEvent.SUNSET,
+            night_fixed_time=dt_time(22, 0),
+            morning_trigger=MorningTrigger.FIXED_TIME, morning_fixed_time=dt_time(7, 0))
+        data = to_storage_dict(SmartShadingConfigEntryData(
+            name="Test Zone", use_home_location=False, zones=[zone], windows=[window],
+            cover_groups=[group], lifecycle_config=lifecycle))
+        entry = MockConfigEntry(
+            domain=DOMAIN, data={**data, CONF_ENTRY_TYPE: ENTRY_TYPE_ZONE}, entry_id="entry_sunset")
+        entry.add_to_hass(hass)
+        return entry
+
+    @pytest.mark.parametrize("sun_first", [True, False],
+                             ids=["sun_already_updated", "sun_not_yet_updated"])
+    async def test_the_night_starts_at_sunset(self, hass, sun_first) -> None:
+        await hass.config.async_set_time_zone("UTC")
+        hass.states.async_set("cover.test_cover", "open", {"current_position": 100})
+        with freeze_time(self._SUNSET - timedelta(minutes=2), real_asyncio=True) as frozen:
+            self._sun(hass, 0.2, self._SUNSET)
+            entry = self._entry(hass)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            coordinator = entry.runtime_data.coordinator
+            assert coordinator._lifecycle_state is LifecycleState.DAY
+
+            frozen.move_to(self._SUNSET + timedelta(seconds=1))
+            if sun_first:
+                self._sun(hass, -0.83, self._SUNSET + timedelta(days=1))
+            async_fire_time_changed(hass, dt_util.utcnow())
+            await hass.async_block_till_done(wait_background_tasks=True)
+            assert coordinator._lifecycle_state is LifecycleState.NIGHT
+
+    async def test_the_boundary_follows_the_sun_and_ends_with_the_unload(self, hass) -> None:
+        """The event of the next day is only known once sun.sun reports it."""
+        await hass.config.async_set_time_zone("UTC")
+        hass.states.async_set("cover.test_cover", "open", {"current_position": 100})
+        with freeze_time(self._SUNSET - timedelta(hours=2), real_asyncio=True):
+            self._sun(hass, 20.0, self._SUNSET)
+            entry = self._entry(hass)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            coordinator = entry.runtime_data.coordinator
+            assert coordinator._next_lifecycle_boundary_utc == self._SUNSET
+
+            later = self._SUNSET + timedelta(minutes=1)
+            self._sun(hass, 20.0, later)
+            await coordinator.async_refresh()
+            assert coordinator._next_lifecycle_boundary_utc == later
+
+            assert await hass.config_entries.async_unload(entry.entry_id)
+            assert coordinator._next_lifecycle_boundary_utc is None
+            assert coordinator._unsub_lifecycle_boundary is None

@@ -1243,6 +1243,22 @@ def _read_local_datetime_attr(sun_state: Any, attr_name: str) -> datetime | None
     return dt_util.as_local(value)
 
 
+def _sun_event_times_from_state(sun_state: Any) -> SunEventTimes:
+    """The `next_*` events of HA's sun.sun entity in local time.
+
+    Converted once, here at the HA boundary, so lifecycle_engine itself stays
+    HA-independent.  A missing, unavailable or malformed attribute is None; the
+    engine then fails safe, as with a missing sun elevation.
+    """
+    return SunEventTimes(
+        next_sunrise=_read_local_datetime_attr(sun_state, "next_rising"),
+        next_sunset=_read_local_datetime_attr(sun_state, "next_setting"),
+        next_dawn=_read_local_datetime_attr(sun_state, "next_dawn"),
+        next_dusk=_read_local_datetime_attr(sun_state, "next_dusk"),
+        rising=sun_state.attributes.get("rising") if sun_state is not None else None,
+    )
+
+
 def _apply_window_behavior_mode(
     wdi: WindowDecisionInput,
     behavior_mode: WindowBehaviorMode,
@@ -1460,6 +1476,11 @@ def _harmonized_filter_for_dispatch(exec_filter_result, harm, exec_cap):
             target_position_internal=harm_internal,
         )
     return exec_filter_result
+
+
+_SHADE_STATES = frozenset({
+    ShadingState.LIGHT_SHADE, ShadingState.NORMAL_SHADE, ShadingState.STRONG_SHADE,
+})
 
 
 class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
@@ -1877,11 +1898,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # the listener turns into an immediate re-evaluation (A1).
         self._unsub_sun_listener: Callable[[], None] | None = None
         self._last_sun_usable: bool | None = None
-        # Single point-in-time timer for the next fixed-time lifecycle boundary
-        # (night start / morning release).  Managed by the lifecycle-boundary
+        # Single point-in-time timer for the next lifecycle boundary with a known time
+        # (night start / morning release, by fixed time or sun event).  Managed by the lifecycle-boundary
         # scheduler so those time-based moves fire promptly, not at the next
         # periodic cycle.  Diagnostic fields record the scheduled/last boundary.
         self._unsub_lifecycle_boundary: Callable[[], None] | None = None
+        self._lifecycle_boundary_timer_on = False
         # DT-2: one point-in-time timer for the absence activation deadline
         # (``absent_since + absence_delay_min``).  It only asks for an evaluation
         # at that moment; the decision and every command stay in the normal cycle.
@@ -4102,12 +4124,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
     def _next_lifecycle_boundary(
         self, now_local: datetime
     ) -> tuple[datetime, str] | None:
-        """Soonest upcoming fixed-time lifecycle boundary, or None.
+        """Soonest upcoming lifecycle boundary with a known time, or None.
 
         Considers night start and morning release whenever their trigger uses a
-        fixed time (FIXED_TIME or BOTH).  Sun-elevation-only triggers have no
-        fixed clock boundary (the periodic cycle covers them).  Looks ahead up to
-        8 local days so weekday/weekend profiles are honoured.  Pure/no HA calls.
+        time (FIXED_TIME or BOTH): the configured one, or the sun event that
+        replaces it, as sun.sun reports it now.  Sun-elevation-only triggers have
+        no clock boundary (the periodic cycle covers them).  Looks ahead up to
+        8 local days so weekday/weekend profiles are honoured.
         """
         config = self._lifecycle_config
         night_time_based = config.night_enabled and config.night_trigger in (
@@ -4117,6 +4140,15 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         if not night_time_based and not morning_time_based:
             return None
         best: tuple[datetime, str] | None = None
+        if config.night_sun_event is not None or config.morning_sun_event is not None:
+            sun_state = self.hass.states.get("sun.sun")
+            sun_position = _sun_position_from_state(sun_state)
+            best = min(self.lifecycle_engine.sun_event_boundaries(
+                now_local, sun_position.elevation if sun_position is not None else None,
+                config, _sun_event_times_from_state(sun_state)), default=None)
+            # The event replaces the configured time.
+            night_time_based = night_time_based and config.night_sun_event is None
+            morning_time_based = morning_time_based and config.morning_sun_event is None
         for day_offset in range(0, 8):
             day = now_local + timedelta(days=day_offset)
             # The night plan changes with the evening, not with the date: ask late for
@@ -4146,17 +4178,30 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         Night start and morning release are time-based core functions: they must
         fire at (practically) the configured minute, not up to one periodic cycle
         (5 min) later.  A single point-in-time timer is scheduled at the next
-        fixed-time boundary; on firing it requests an immediate refresh and
-        reschedules the following boundary.  The refresh only RE-EVALUATES — the
+        boundary (a fixed time or a sun event); on firing it requests an immediate
+        refresh and reschedules the following boundary.  The refresh only RE-EVALUATES — the
         lifecycle engine, NightContactHold, CommandFilter, safety and the global
         dispatch serialisation are unchanged.  Per-coordinator (per-zone), so
         zones with different times are independent; the dispatch stays globally
         serialised.  Re-registered on reload/options change via entry setup.
         """
         entry.async_on_unload(self.async_teardown_lifecycle_boundary_timer)
+        self._lifecycle_boundary_timer_on = True
         self._schedule_next_lifecycle_boundary()
 
-    def _schedule_next_lifecycle_boundary(self) -> None:
+    def _follow_sun_event_boundary(self, now_local: datetime) -> None:
+        """Schedule the boundary again when it depends on a sun event.
+
+        sun.sun only knows the next occurrence, and its time shifts from day to day,
+        so every evaluation reads it afresh.  Nothing before the setup of the timer or
+        after its teardown."""
+        config = self._lifecycle_config
+        if self._lifecycle_boundary_timer_on and (
+            config.night_sun_event is not None or config.morning_sun_event is not None
+        ):
+            self._schedule_next_lifecycle_boundary(now_local)
+
+    def _schedule_next_lifecycle_boundary(self, now_local: datetime | None = None) -> None:
         """Cancel any pending boundary timer and schedule the next one."""
         if self._unsub_lifecycle_boundary is not None:
             self._unsub_lifecycle_boundary()
@@ -4164,7 +4209,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._next_lifecycle_boundary_utc = None
         self._next_lifecycle_boundary_reason = None
         try:
-            nxt = self._next_lifecycle_boundary(dt_util.now())
+            nxt = self._next_lifecycle_boundary(
+                dt_util.now() if now_local is None else now_local)
         except Exception:  # never let scheduling break the coordinator
             _LOGGER.warning("SmartShading: lifecycle boundary computation failed",
                             exc_info=True)
@@ -4274,6 +4320,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
     def async_teardown_lifecycle_boundary_timer(self) -> None:
         """Cancel the pending lifecycle-boundary timer.  Idempotent."""
+        self._lifecycle_boundary_timer_on = False
         if self._unsub_lifecycle_boundary is not None:
             self._unsub_lifecycle_boundary()
             self._unsub_lifecycle_boundary = None
@@ -5402,21 +5449,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # Remembered for the sun-listener catch-up check (async_setup_sun_listener).
         self._last_sun_usable = sun_position is not None
 
-        # v1.2.0-beta.1 SUN_EVENT triggers: HA's sun.sun entity already
-        # exposes next_rising/next_setting/next_dawn/next_dusk (backed by
-        # astral internally) — no extra dependency needed. Converted to
-        # local time here (once, at the HA boundary) so lifecycle_engine
-        # itself stays HA-independent, exactly like sun_position above.
-        # Missing/unavailable/malformed attributes resolve to None per
-        # field, never raise — the engine's absent-evidence fail-safe
-        # handles a None the same way it already does for sun_elevation_deg.
-        _sun_event_times = SunEventTimes(
-            next_sunrise=_read_local_datetime_attr(sun_state, "next_rising"),
-            next_sunset=_read_local_datetime_attr(sun_state, "next_setting"),
-            next_dawn=_read_local_datetime_attr(sun_state, "next_dawn"),
-            next_dusk=_read_local_datetime_attr(sun_state, "next_dusk"),
-            rising=sun_state.attributes.get("rising") if sun_state is not None else None,
-        )
+        _sun_event_times = _sun_event_times_from_state(sun_state)
 
         weather_inputs = self._read_weather_inputs()
         self._last_wind_band, self._last_wind_effective_ms = self._wind_band_of_inputs(
@@ -5492,6 +5525,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 local_now, _sun_elevation, self._lifecycle_config, _sun_event_times)
         ):
             self._morning_seen_on = local_now.date()
+        self._follow_sun_event_boundary(local_now)
 
         # Night Hard Hold: pre-computed once per cycle for O(1) per-window check.
         # Dual condition: cached lifecycle state OR independent fresh evaluation.
@@ -7753,6 +7787,61 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 if _exec_target_internal is not None and _exec_cap is not None
                 else None
             )
+
+            # Cover group + hardware settings — resolved once and shared between
+            # Daytime Minimum Open Position and Anti-Heat-Buildup.
+            _cg = self.cover_groups.get(window.cover_group_id)
+            _hw_settings = (
+                default_hardware_settings(_cg.hardware_type) if _cg is not None else {}
+            )
+            _hw_type = _cg.hardware_type if _cg is not None else CoverHardwareType.GENERIC
+            _hw_min: int | None = _hw_settings.get("daytime_min_open_position_ha")
+            _ahb_enabled: bool = _hw_settings.get("anti_heat_buildup_enabled", False)
+            _ahb_position: int | None = _hw_settings.get("anti_heat_buildup_position_ha")
+            _allow_during_absence: bool = _hw_settings.get(
+                "allow_anti_heat_buildup_during_absence", False
+            )
+
+            # Daytime Minimum Open Position (Step 9G10f-b), then Anti-Heat-Buildup
+            # (Step 9G10f-c: a roller shutter nearly closed under direct strong solar
+            # radiation).  Both only ever raise the target, before ShadingGroup
+            # harmonization, so no group can force a position below them.
+            _daytime_min_applied = False
+            _pre_daytime_min_target_ha: int | None = None
+            _ahb_applied = False
+            _pre_ahb_target_ha: int | None = None
+            _raised_target_ha: int | None = None
+            _raised_target_internal: int | None = None
+            if _comfort_target_ha is not None and _exec_cap is not None:
+                _clamped_ha, _daytime_min_applied, _pre_daytime_min_target_ha = (
+                    apply_daytime_min_open(
+                        target_position_ha=_comfort_target_ha,
+                        daytime_min_ha=_hw_min,
+                        new_state=new_state,
+                    )
+                )
+                _clamped_ha, _ahb_applied, _pre_ahb_target_ha = apply_anti_heat_buildup(
+                    target_position_ha=_clamped_ha,
+                    ahb_position_ha=_ahb_position,
+                    enabled=_ahb_enabled,
+                    hardware_type=_hw_type,
+                    new_state=new_state,
+                    in_solar_sector=_effective_in_solar_sector,
+                    effective_exposure_wm2=exposure.effective_exposure if exposure is not None else 0.0,
+                    allow_during_absence=_allow_during_absence,
+                )
+                if _daytime_min_applied or _ahb_applied:
+                    _raised_target_ha = _clamped_ha
+                    _raised_target_internal = to_internal_position(
+                        _clamped_ha, invert=_exec_cap.invert_position
+                    )
+            # Shading compares the cover with the raised target, so a closed cover is
+            # opened to the minimum.  Other states keep comparing the decided one: a
+            # cover that a morning position leaves closed is not opened by the minimum.
+            _filter_target_internal = _exec_target_internal
+            if _raised_target_internal is not None and new_state in _SHADE_STATES:
+                _filter_target_internal = _raised_target_internal
+                _comfort_target_ha = _raised_target_ha
             # Shared geometric, hysteresis-free fact for both carve-outs
             # below: a Fallback/Open proposal on a window confirmed OUT of
             # its solar sector this cycle (not exposure-threshold noise).
@@ -7834,9 +7923,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 # block the window: each cover is validated on its own later.
                 _filter_current_internal = _exec_snapshot.assumed_position_internal
                 if not _is_safety and (
-                    self._group_member_off_target(window, _exec_target_internal, now)
+                    self._group_member_off_target(window, _filter_target_internal, now)
                     or any(
-                        self._heads_elsewhere(c, _exec_target_internal)
+                        self._heads_elsewhere(c, _filter_target_internal)
                         for c in _absence_release_pending)
                 ):
                     _filter_current_internal = None
@@ -7861,7 +7950,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     _exec_entity_id, now
                 )
                 _exec_filter_result = CommandFilter().evaluate(
-                    target_position_internal=_exec_target_internal,
+                    target_position_internal=_filter_target_internal,
                     current_position_internal=_filter_current_internal,
                     execution_mode=_exec_mode,
                     is_safety=_is_safety,
@@ -7876,74 +7965,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     has_position_command=not _no_position_command,
                 )
 
-            # Cover group + hardware settings — resolved once and shared between
-            # Daytime Minimum Open Position and Anti-Heat-Buildup blocks.
-            _cg = self.cover_groups.get(window.cover_group_id)
-            _hw_settings = (
-                default_hardware_settings(_cg.hardware_type) if _cg is not None else {}
-            )
-            _hw_type = _cg.hardware_type if _cg is not None else CoverHardwareType.GENERIC
-
-            # Daytime Minimum Open Position (Step 9G10f-b): clamp the target
-            # before ShadingGroup harmonization so no group can force a
-            # position below this window's hardware-type minimum.
-            _daytime_min_applied = False
-            _pre_daytime_min_target_ha: int | None = None
-            _hw_min: int | None = _hw_settings.get("daytime_min_open_position_ha")
-            if (
-                _exec_filter_result is not None
-                and _exec_filter_result.target_position_ha is not None
-                and _exec_cap is not None
-            ):
-                _clamped_ha, _daytime_min_applied, _pre_daytime_min_target_ha = (
-                    apply_daytime_min_open(
-                        target_position_ha=_exec_filter_result.target_position_ha,
-                        daytime_min_ha=_hw_min,
-                        new_state=new_state,
-                    )
+            # The daytime minimum and Anti-Heat-Buildup may raise the decided target.
+            if _exec_filter_result is not None and _raised_target_internal is not None:
+                _exec_filter_result = replace(
+                    _exec_filter_result,
+                    target_position_ha=_raised_target_ha,
+                    target_position_internal=_raised_target_internal,
                 )
-                if _daytime_min_applied:
-                    _exec_filter_result = replace(
-                        _exec_filter_result,
-                        target_position_ha=_clamped_ha,
-                        target_position_internal=to_internal_position(
-                            _clamped_ha, invert=_exec_cap.invert_position
-                        ),
-                    )
-
-            # Anti-Heat-Buildup (Step 9G10f-c): raise the target when a roller
-            # shutter is nearly closed under direct strong solar radiation.
-            # Runs AFTER daytime clamp so both protections stack correctly.
-            _ahb_applied = False
-            _pre_ahb_target_ha: int | None = None
-            _ahb_enabled: bool = _hw_settings.get("anti_heat_buildup_enabled", False)
-            _ahb_position: int | None = _hw_settings.get("anti_heat_buildup_position_ha")
-            _allow_during_absence: bool = _hw_settings.get(
-                "allow_anti_heat_buildup_during_absence", False
-            )
-            if (
-                _exec_filter_result is not None
-                and _exec_filter_result.target_position_ha is not None
-                and _exec_cap is not None
-            ):
-                _clamped_ha, _ahb_applied, _pre_ahb_target_ha = apply_anti_heat_buildup(
-                    target_position_ha=_exec_filter_result.target_position_ha,
-                    ahb_position_ha=_ahb_position,
-                    enabled=_ahb_enabled,
-                    hardware_type=_hw_type,
-                    new_state=new_state,
-                    in_solar_sector=_effective_in_solar_sector,
-                    effective_exposure_wm2=exposure.effective_exposure if exposure is not None else 0.0,
-                    allow_during_absence=_allow_during_absence,
-                )
-                if _ahb_applied:
-                    _exec_filter_result = replace(
-                        _exec_filter_result,
-                        target_position_ha=_clamped_ha,
-                        target_position_internal=to_internal_position(
-                            _clamped_ha, invert=_exec_cap.invert_position
-                        ),
-                    )
 
             # Combined floor for ShadingGroup harmonization.
             # Daytime floor: minimum open position that is never negotiable during
@@ -8241,7 +8269,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 reason_code=reason_code,
                 next_action=build_next_action(
                     new_state, current_state, self.shade_position_defaults,
-                    target_position_ha=_comfort_target_ha,
+                    target_position_ha=(
+                        _exec_filter_result.target_position_ha
+                        if _exec_filter_result is not None else _comfort_target_ha
+                    ),
                 ),
                 guard_blocked=guard_blocked,
                 exposure=exposure,

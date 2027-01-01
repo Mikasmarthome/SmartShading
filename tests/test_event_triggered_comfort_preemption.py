@@ -596,7 +596,6 @@ class TestContactClose:
         await asyncio.wait_for(cycle1, timeout=2.0)
         await _wait_for_recompute_count(call_count, 2)
         assert call_count["n"] == 2, events
-        assert events.count(("comfort_completed_naturally", 1, events[1][2])) == 0 or True
 
 
 # ---------------------------------------------------------------------------

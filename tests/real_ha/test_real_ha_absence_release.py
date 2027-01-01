@@ -12,7 +12,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-PERSON = "person.mika"
+PERSON = "person.first"
 ABSENCE_HA = 20
 SHADE_HA = 50
 #: inside the solar sector, but so low that nothing asks for shading (fallback open)

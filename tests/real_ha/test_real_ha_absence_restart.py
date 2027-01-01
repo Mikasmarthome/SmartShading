@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-PERSON = "person.mika"
+PERSON = "person.first"
 SOLAR = "sensor.solar_test"
 RAIN = "binary_sensor.rain_test"
 DELAY_MIN = 30

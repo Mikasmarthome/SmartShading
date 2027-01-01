@@ -407,7 +407,9 @@ class TestOneCoverAtATime:
         assert rig.starts["cover.e0"] == 0.0
         assert rig.starts["cover.c0"] >= 2.0
         assert rig.starts["cover.c1"] - rig.starts["cover.c0"] >= 10.0
-        assert rig.max_active <= 1 or True
+        # The rig ends a travel only when it is waited for: the endpoint cover, which is not
+        # waited for, counts to the end, next to exactly one intermediate cover at a time.
+        assert rig.max_active == 2
 
     def test_different_feedback_capabilities_in_one_group(self):
         rig = Rig({"cover.c0": realistic(0, 50, 10.0), "cover.c1": lambda t: ("open", None)})

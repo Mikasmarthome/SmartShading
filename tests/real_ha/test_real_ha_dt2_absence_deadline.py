@@ -25,7 +25,7 @@ import pytest
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-PERSON = "person.mika"
+PERSON = "person.first"
 PERSON2 = "person.second"
 RAIN = "binary_sensor.dt2_rain"
 ABSENCE_HA = 20

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import Counter
+from dataclasses import replace
 from datetime import datetime, time as dt_time, timedelta, timezone
 
 import astral.sun
@@ -40,7 +41,7 @@ from custom_components.smartshading.models.lifecycle import (
 )
 from custom_components.smartshading.models.manual_override import OverrideReleaseStrategy
 from custom_components.smartshading.models.override_policy import OverridePolicyConfig
-from custom_components.smartshading.models.window import WindowConfig
+from custom_components.smartshading.models.window import WindowBehaviorMode, WindowConfig
 from custom_components.smartshading.models.zone import ZoneConfig
 from custom_components.smartshading.models.zone_execution_config import ZoneExecutionConfig
 
@@ -1307,6 +1308,32 @@ async def test_a_night_without_a_morning_keeps_a_manual_override(morning, no_mor
         seen.append((minute, commands, detector.get("z1_a", dt_util.utcnow()) is not None,
                      h.lifecycle_states() == {LifecycleState.NIGHT}))
     assert seen == [(minute, [], True, True) for minute in range(0, 60, 5)]
+
+
+# ---------------------------------------------------------------------------
+# A window that is switched to another behavior mode during the night
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("mode, expected", [
+    (WindowBehaviorMode.ABSENCE_ONLY, []),
+    (WindowBehaviorMode.ABSENCE_AND_SCHEDULE, [("cover.z1a", 100), ("cover.z1b", 100)]),
+])
+async def test_only_a_mode_with_a_schedule_is_released_in_the_morning(morning, mode, expected):
+    """The night position is almost open: the position recovery, which opens a cover that is
+    clearly closed in both modes, stays out of it."""
+    morning.lifecycle = _lifecycle(
+        night_position=85, weekday_night_position=85, weekend_night_position=85)
+    h = await _boot(morning, zones=1)
+    _once_each(await h.cycle(_at(22, 5, add=0), -45.0), h.covers(), 85)
+    windows = h.coord("z1").windows
+    for window_id, window in list(windows.items()):
+        windows[window_id] = replace(window, behavior_mode=mode)
+
+    assert await h.cycle(_at(3, 0), -60.0) == []
+    sent = []
+    for at in (_at(6, 35), _at(6, 40), _at(7, 30), _at(10, 0)):
+        sent += await h.cycle(at, -13.0 if at.hour < 7 else 2.0)
+    assert sorted(sent) == expected
 
 
 # ---------------------------------------------------------------------------

@@ -508,19 +508,6 @@ class TestMR06_AbsenceOnlyNoNightMorning:
             is_lifecycle_release=False,
         ) is False
 
-    def test_lifecycle_release_not_called_for_absence_only(self):
-        """The coordinator guards `is_lifecycle_release` with behavior==ABSENCE_AND_SCHEDULE.
-        For ABSENCE_ONLY, _mode_dispatch_allowed is never passed is_lifecycle_release=True.
-        Verify that even if it were (defensive), it would be blocked by the caller guard."""
-        # The coordinator only computes _is_lifecycle_release when
-        # _window_behavior is ABSENCE_AND_SCHEDULE. This tests the
-        # _mode_dispatch_allowed surface — ABSENCE_ONLY + is_lifecycle_release=True
-        # is not a real production path, but the function must still not
-        # silently allow it (it falls through to the is_lifecycle_release=True
-        # branch which IS allowed by _mode_dispatch_allowed for any mode).
-        # The real protection is the caller-level behavior check.
-        pass  # isolation ensured by coordinator caller guard, not _mode_dispatch_allowed
-
 
 # ===========================================================================
 # MR-07  DISABLED_AUTOMATIC: no morning release

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-PERSON = "person.mika"
+PERSON = "person.first"
 RAIN = "binary_sensor.pa5_rain"
 ABSENCE_MIN = 2
 

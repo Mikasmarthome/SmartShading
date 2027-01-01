@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Posició de la persiana mentre la zona està desocupada, llevat que s'apliqui una decisió de protecció més forta (0 = totalment tancada, 100 = totalment oberta). S'aplica a totes les finestres d'aquesta zona. Si buideu el camp, s'aplica el valor per defecte del 10 %.",
-          "presence_policy": "Controla com es combinen diverses entitats de presència en un sol senyal. Algú a casa (per defecte): present tan bon punt una persona seleccionada és a casa. Tothom a casa: present només quan totes les persones seleccionades són a casa. Invertit: inverteix el significat d'\"algú a casa\" — present només quan es confirma que algú és absent.",
+          "presence_policy": "Controla com es combinen diverses entitats de presència en un sol senyal. Algú a casa (per defecte): present tan bon punt una persona seleccionada és a casa. Tothom a casa: present només quan totes les persones seleccionades són a casa. Invertit: inverteix el significat d'\"algú a casa\" — absent tan bon punt una persona seleccionada és a casa, present quan totes les persones seleccionades són fora.",
           "absence_delay_use_system_default": "Només es mostra mentre aquesta zona encara té paràmetres no convertits d'una versió anterior. Quan està activat, la zona continua prenent el retard d'absència de l'antiga entrada del sistema. Desactiveu-lo per definir el valor propi d'aquesta zona a la pantalla següent. No cal crear ni canviar res a l'antiga entrada del sistema."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Introdueix un azimut personalitzat entre 0 i 359 graus, o tria una direcció de la brúixola.",
       "no_covers_selected": "Selecciona almenys una entitat de persiana per a aquesta finestra.",
       "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada.",
-      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: només admet obrir i tancar. SmartShading necessita persianes amb control de posició."
+      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: per exemple, només admet obrir i tancar, o només inclinar. SmartShading necessita persianes amb control de posició."
     },
     "abort": {
       "legacy_system_entry": "Aquesta és l'antiga entrada del Sistema de SmartShading. Ja no té ajustos propis i s'elimina automàticament tan bon punt cap zona en depèn. Per canviar l'anul·lació manual o la presència, obre les opcions de la mateixa zona."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Posició de la persiana mentre la zona està desocupada, llevat que s'apliqui una decisió de protecció més forta (0 = totalment tancada, 100 = totalment oberta). S'aplica a totes les finestres d'aquesta zona.",
-          "presence_policy": "Controla com es combinen diverses entitats de presència en un sol senyal. Algú a casa (per defecte): present tan bon punt una persona seleccionada és a casa. Tothom a casa: present només quan totes les persones seleccionades són a casa. Invertit: inverteix el significat d'\"algú a casa\" — present només quan es confirma que algú és absent."
+          "presence_policy": "Controla com es combinen diverses entitats de presència en un sol senyal. Algú a casa (per defecte): present tan bon punt una persona seleccionada és a casa. Tothom a casa: present només quan totes les persones seleccionades són a casa. Invertit: inverteix el significat d'\"algú a casa\" — absent tan bon punt una persona seleccionada és a casa, present quan totes les persones seleccionades són fora."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "L'activador nocturn més aviat no pot ser posterior al més tard.",
       "morning_clamp_window_invalid": "L'activador matinal més aviat no pot ser posterior al més tard.",
       "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada.",
-      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: només admet obrir i tancar. SmartShading necessita persianes amb control de posició."
+      "cover_no_position_command": "Almenys una persiana seleccionada no es pot moure a una posició: per exemple, només admet obrir i tancar, o només inclinar. SmartShading necessita persianes amb control de posició."
     },
     "abort": {
       "single_instance_allowed": "SmartShading ja està configurat.",

@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Solskjermingens posisjon mens sonen er ubebodd, med mindre en sterkere beskyttelsesbeslutning gjelder (0 = helt lukket, 100 = helt åpen). Gjelder alle vinduer i denne sonen. Hvis feltet tømmes, gjelder standardverdien 10 %.",
-          "presence_policy": "Styrer hvordan flere tilstedeværelsesenheter kombineres til ett signal. Noen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: til stede bare når alle valgte personer er hjemme. Invertert: snur betydningen av \"noen hjemme\" — til stede først når noen er bekreftet borte.",
+          "presence_policy": "Styrer hvordan flere tilstedeværelsesenheter kombineres til ett signal. Noen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: til stede bare når alle valgte personer er hjemme. Invertert: snur betydningen av \"noen hjemme\" — borte så snart én valgt person er hjemme, til stede når alle valgte personer er borte.",
           "absence_delay_use_system_default": "Vises bare så lenge denne sonen fortsatt har innstillinger fra en eldre versjon som ikke er konvertert. Når aktivert, henter sonen fortsatt fraværsforsinkelsen fra den gamle systeminnføringen. Slå det av for å angi sonens egen verdi på neste skjerm. Ingenting må opprettes eller endres i den gamle systeminnføringen."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Angi en tilpasset asimut mellom 0 og 359 grader, eller velg en kompassretning.",
       "no_covers_selected": "Velg minst én solskjermingsentitet for dette vinduet.",
       "cover_already_assigned": "Minst ett valgt dekke er allerede tilordnet et annet SmartShading-vindu. Et dekke kan bare tilordnes én gang.",
-      "cover_no_position_command": "Minst én valgt solskjerming kan ikke kjøres til en posisjon: den støtter bare åpne og lukke. SmartShading trenger solskjerminger med posisjonsstyring."
+      "cover_no_position_command": "Minst én valgt solskjerming kan ikke kjøres til en posisjon: den støtter for eksempel bare åpne og lukke eller bare vipping. SmartShading trenger solskjerminger med posisjonsstyring."
     },
     "abort": {
       "legacy_system_entry": "Dette er den gamle SmartShading-systemoppføringen. Den har ikke lenger egne innstillinger og fjernes automatisk så snart ingen sone avhenger av den. Åpne innstillingene for selve sonen for å endre manuell overstyring eller tilstedeværelse."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Solskjermingens posisjon mens sonen er ubebodd, med mindre en sterkere beskyttelsesbeslutning gjelder (0 = helt lukket, 100 = helt åpen). Gjelder alle vinduer i denne sonen.",
-          "presence_policy": "Styrer hvordan flere tilstedeværelsesenheter kombineres til ett signal. Noen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: til stede bare når alle valgte personer er hjemme. Invertert: snur betydningen av \"noen hjemme\" — til stede først når noen er bekreftet borte."
+          "presence_policy": "Styrer hvordan flere tilstedeværelsesenheter kombineres til ett signal. Noen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: til stede bare når alle valgte personer er hjemme. Invertert: snur betydningen av \"noen hjemme\" — borte så snart én valgt person er hjemme, til stede når alle valgte personer er borte."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Tidligste nattutløser kan ikke være senere enn seneste.",
       "morning_clamp_window_invalid": "Tidligste morgenutløser kan ikke være senere enn seneste.",
       "cover_already_assigned": "Minst ett valgt dekke er allerede tilordnet et annet SmartShading-vindu. Et dekke kan bare tilordnes én gang.",
-      "cover_no_position_command": "Minst én valgt solskjerming kan ikke kjøres til en posisjon: den støtter bare åpne og lukke. SmartShading trenger solskjerminger med posisjonsstyring."
+      "cover_no_position_command": "Minst én valgt solskjerming kan ikke kjøres til en posisjon: den støtter for eksempel bare åpne og lukke eller bare vipping. SmartShading trenger solskjerminger med posisjonsstyring."
     },
     "abort": {
       "single_instance_allowed": "SmartShading er allerede konfigurert.",

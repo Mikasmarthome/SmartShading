@@ -107,7 +107,8 @@ class WindowDecisionInput:
 
     # True when presence is configured but its state cannot currently be
     # determined (every configured presence entity is unknown/unavailable, e.g.
-    # right after an HA restart before they hydrate).  The TierOrchestrator uses
+    # right after an HA restart before they hydrate), or while an "Everyone home"
+    # absence waits for a person who was away and cannot be read.  The TierOrchestrator uses
     # this only to hold instead of driving the non-protective daytime fallback to
     # fully open — it never affects safety/manual/night/absence/heat/glare/solar.
     presence_uncertain: bool = False
@@ -119,7 +120,8 @@ class WindowDecisionInput:
     absence_resume_pending: bool = False
 
     # True while absence_active is only kept from before the trackers dropped out
-    # (nobody is known to be home, nobody can be read as away).  Such an absence
+    # (nobody can be read as away; nobody is known to be home, or with "Everyone home"
+    # the person who was away cannot be read).  Such an absence
     # still keeps a cover from opening, but the TierOrchestrator does not let it
     # open one further itself, e.g. out of the night position in the morning.
     absence_kept_without_reading: bool = False

@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Poziția umbrarului cât timp zona este neocupată, cu excepția cazului în care se aplică o decizie de protecție mai puternică (0 = complet închis, 100 = complet deschis). Se aplică tuturor ferestrelor din această zonă. Dacă goliți câmpul, se aplică valoarea implicită de 10%.",
-          "presence_policy": "Controlează modul în care mai multe entități de prezență sunt combinate într-un singur semnal. Cineva acasă (implicit): prezent imediat ce o persoană selectată este acasă. Toți acasă: prezent doar când toate persoanele selectate sunt acasă. Inversat: inversează semnificația „cineva acasă” — prezent doar după ce se confirmă că cineva este plecat.",
+          "presence_policy": "Controlează modul în care mai multe entități de prezență sunt combinate într-un singur semnal. Cineva acasă (implicit): prezent imediat ce o persoană selectată este acasă. Toți acasă: prezent doar când toate persoanele selectate sunt acasă. Inversat: inversează semnificația „cineva acasă” — absent imediat ce o persoană selectată este acasă, prezent când toate persoanele selectate sunt plecate.",
           "absence_delay_use_system_default": "Afișat doar cât timp această zonă mai are setări neconvertite dintr-o versiune mai veche. Când este activată, zona preia în continuare întârzierea absenței din vechea intrare de sistem. Dezactivați pentru a configura valoarea proprie a zonei pe ecranul următor. Nu trebuie creat sau modificat nimic în vechea intrare de sistem."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Introduceți un azimut personalizat între 0 și 359 de grade sau alegeți o direcție a busolei.",
       "no_covers_selected": "Selectați cel puțin o entitate de umbrar pentru această fereastră.",
       "cover_already_assigned": "Cel puțin o acoperire selectată este deja atribuită altei ferestre SmartShading. O acoperire poate fi atribuită o singură dată.",
-      "cover_no_position_command": "Cel puțin un umbrar selectat nu poate fi mutat într-o poziție: acceptă doar deschiderea și închiderea. SmartShading are nevoie de umbrare cu control al poziției."
+      "cover_no_position_command": "Cel puțin un umbrar selectat nu poate fi mutat într-o poziție: de exemplu, acceptă doar deschiderea și închiderea sau doar înclinarea. SmartShading are nevoie de umbrare cu control al poziției."
     },
     "abort": {
       "legacy_system_entry": "Aceasta este vechea intrare Sistem SmartShading. Nu mai are setări proprii și este eliminată automat de îndată ce nicio zonă nu depinde de ea. Pentru a modifica suprascrierea manuală sau prezența, deschide opțiunile zonei însăși."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Poziția umbrarului cât timp zona este neocupată, cu excepția cazului în care se aplică o decizie de protecție mai puternică (0 = complet închis, 100 = complet deschis). Se aplică tuturor ferestrelor din această zonă.",
-          "presence_policy": "Controlează modul în care mai multe entități de prezență sunt combinate într-un singur semnal. Cineva acasă (implicit): prezent imediat ce o persoană selectată este acasă. Toți acasă: prezent doar când toate persoanele selectate sunt acasă. Inversat: inversează semnificația „cineva acasă” — prezent doar după ce se confirmă că cineva este plecat."
+          "presence_policy": "Controlează modul în care mai multe entități de prezență sunt combinate într-un singur semnal. Cineva acasă (implicit): prezent imediat ce o persoană selectată este acasă. Toți acasă: prezent doar când toate persoanele selectate sunt acasă. Inversat: inversează semnificația „cineva acasă” — absent imediat ce o persoană selectată este acasă, prezent când toate persoanele selectate sunt plecate."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Declanșatorul de noapte cel mai devreme nu trebuie să fie mai târziu decât cel mai târziu.",
       "morning_clamp_window_invalid": "Declanșatorul de dimineață cel mai devreme nu trebuie să fie mai târziu decât cel mai târziu.",
       "cover_already_assigned": "Cel puțin o acoperire selectată este deja atribuită altei ferestre SmartShading. O acoperire poate fi atribuită o singură dată.",
-      "cover_no_position_command": "Cel puțin un umbrar selectat nu poate fi mutat într-o poziție: acceptă doar deschiderea și închiderea. SmartShading are nevoie de umbrare cu control al poziției."
+      "cover_no_position_command": "Cel puțin un umbrar selectat nu poate fi mutat într-o poziție: de exemplu, acceptă doar deschiderea și închiderea sau doar înclinarea. SmartShading are nevoie de umbrare cu control al poziției."
     },
     "abort": {
       "single_instance_allowed": "SmartShading este deja configurat.",

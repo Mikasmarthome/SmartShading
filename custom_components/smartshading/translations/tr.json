@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Daha güçlü bir koruma kararı geçerli olmadıkça, bölge boşken gölgeliğin konumu (0 = tamamen kapalı, 100 = tamamen açık). Bu bölgedeki tüm pencerelere uygulanır. Alanı boşaltırsanız varsayılan %10 değeri geçerli olur.",
-          "presence_policy": "Birden fazla bulunma varlığının tek bir sinyalde nasıl birleştirileceğini belirler. Biri evde (varsayılan): seçilen kişilerden biri evde olur olmaz bulunuluyor sayılır. Herkes evde: yalnızca seçilen tüm kişiler evdeyken bulunuluyor sayılır. Ters çevrilmiş: \"biri evde\" anlamını tersine çevirir — yalnızca birinin dışarıda olduğu doğrulanınca bulunuluyor sayılır.",
+          "presence_policy": "Birden fazla bulunma varlığının tek bir sinyalde nasıl birleştirileceğini belirler. Biri evde (varsayılan): seçilen kişilerden biri evde olur olmaz bulunuluyor sayılır. Herkes evde: yalnızca seçilen tüm kişiler evdeyken bulunuluyor sayılır. Ters çevrilmiş: \"biri evde\" anlamını tersine çevirir — seçilen kişilerden biri evde olur olmaz bulunulmuyor, seçilen tüm kişiler dışarıdayken bulunuluyor sayılır.",
           "absence_delay_use_system_default": "Yalnızca bu bölgede eski bir sürümden kalan, dönüştürülmemiş ayarlar bulunduğu sürece gösterilir. Etkinleştirildiğinde, bölge yokluk gecikmesini eski sistem girişinden almaya devam eder. Bir sonraki ekranda bu bölgenin kendi değerini ayarlamak için kapatın. Eski sistem girişinde bir şey oluşturmanız veya değiştirmeniz gerekmez."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "0 ile 359 derece arasında özel bir azimut girin veya bir pusula yönü seçin.",
       "no_covers_selected": "Bu pencere için en az bir gölgelik varlığı seçin.",
       "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir.",
-      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: yalnızca açma ve kapatmayı destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
+      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: örneğin yalnızca açma ve kapatmayı ya da yalnızca eğmeyi destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
     },
     "abort": {
       "legacy_system_entry": "Bu, eski SmartShading Sistem girdisidir. Artık kendi ayarları yoktur ve hiçbir bölge ona bağlı kalmadığında otomatik olarak kaldırılır. Manuel geçersiz kılmayı veya bulunma ayarını değiştirmek için bölgenin kendi seçeneklerini açın."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Daha güçlü bir koruma kararı geçerli olmadıkça, bölge boşken gölgeliğin konumu (0 = tamamen kapalı, 100 = tamamen açık). Bu bölgedeki tüm pencerelere uygulanır.",
-          "presence_policy": "Birden fazla bulunma varlığının tek bir sinyalde nasıl birleştirileceğini belirler. Biri evde (varsayılan): seçilen kişilerden biri evde olur olmaz bulunuluyor sayılır. Herkes evde: yalnızca seçilen tüm kişiler evdeyken bulunuluyor sayılır. Ters çevrilmiş: \"biri evde\" anlamını tersine çevirir — yalnızca birinin dışarıda olduğu doğrulanınca bulunuluyor sayılır."
+          "presence_policy": "Birden fazla bulunma varlığının tek bir sinyalde nasıl birleştirileceğini belirler. Biri evde (varsayılan): seçilen kişilerden biri evde olur olmaz bulunuluyor sayılır. Herkes evde: yalnızca seçilen tüm kişiler evdeyken bulunuluyor sayılır. Ters çevrilmiş: \"biri evde\" anlamını tersine çevirir — seçilen kişilerden biri evde olur olmaz bulunulmuyor, seçilen tüm kişiler dışarıdayken bulunuluyor sayılır."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "En erken gece tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
       "morning_clamp_window_invalid": "En erken sabah tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
       "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir.",
-      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: yalnızca açma ve kapatmayı destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
+      "cover_no_position_command": "Seçilen gölgeliklerden en az biri bir konuma getirilemiyor: örneğin yalnızca açma ve kapatmayı ya da yalnızca eğmeyi destekliyor. SmartShading konum denetimi olan gölgelikler gerektirir."
     },
     "abort": {
       "single_instance_allowed": "SmartShading zaten yapılandırılmış.",

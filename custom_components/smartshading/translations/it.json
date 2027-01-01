@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Posizione della tapparella quando la zona è non occupata, salvo che si applichi una decisione di protezione più forte (0 = completamente chiusa, 100 = completamente aperta). Si applica a tutte le finestre di questa zona. Se si svuota il campo, si applica il valore predefinito del 10%.",
-          "presence_policy": "Determina come vengono combinate più entità di presenza in un unico segnale. Qualcuno a casa (predefinito): presente non appena una persona selezionata è a casa. Tutti a casa: presente solo quando tutte le persone selezionate sono a casa. Invertito: inverte il significato di \"qualcuno a casa\" — presente solo quando è confermato che qualcuno è assente.",
+          "presence_policy": "Determina come vengono combinate più entità di presenza in un unico segnale. Qualcuno a casa (predefinito): presente non appena una persona selezionata è a casa. Tutti a casa: presente solo quando tutte le persone selezionate sono a casa. Invertito: inverte il significato di \"qualcuno a casa\" — assente non appena una persona selezionata è a casa, presente quando tutte le persone selezionate sono fuori casa.",
           "absence_delay_use_system_default": "Mostrato solo finché questa zona ha ancora impostazioni non convertite di una versione precedente. Se attivato, la zona continua a prendere il ritardo assenza dalla vecchia voce di sistema. Disattivalo per definire il valore proprio di questa zona nella schermata successiva. Non occorre creare o modificare nulla nella vecchia voce di sistema."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Inserisci un azimut personalizzato tra 0 e 359 gradi, oppure scegli una direzione della bussola.",
       "no_covers_selected": "Seleziona almeno un'entità tapparella per questa finestra.",
       "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta.",
-      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: supporta solo apertura e chiusura. SmartShading richiede tapparelle con controllo della posizione."
+      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: ad esempio, supporta solo apertura e chiusura oppure solo l'inclinazione. SmartShading richiede tapparelle con controllo della posizione."
     },
     "abort": {
       "legacy_system_entry": "Questa è la vecchia voce Sistema di SmartShading. Non ha più impostazioni proprie e viene rimossa automaticamente non appena nessuna zona dipende da essa. Per modificare l'override manuale o la presenza, apri le opzioni della zona stessa."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Posizione della tapparella quando la zona è non occupata, salvo che si applichi una decisione di protezione più forte (0 = completamente chiusa, 100 = completamente aperta). Si applica a tutte le finestre di questa zona.",
-          "presence_policy": "Determina come vengono combinate più entità di presenza in un unico segnale. Qualcuno a casa (predefinito): presente non appena una persona selezionata è a casa. Tutti a casa: presente solo quando tutte le persone selezionate sono a casa. Invertito: inverte il significato di \"qualcuno a casa\" — presente solo quando è confermato che qualcuno è assente."
+          "presence_policy": "Determina come vengono combinate più entità di presenza in un unico segnale. Qualcuno a casa (predefinito): presente non appena una persona selezionata è a casa. Tutti a casa: presente solo quando tutte le persone selezionate sono a casa. Invertito: inverte il significato di \"qualcuno a casa\" — assente non appena una persona selezionata è a casa, presente quando tutte le persone selezionate sono fuori casa."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "L'attivazione notturna più presto non deve essere successiva a quella più tardi.",
       "morning_clamp_window_invalid": "L'attivazione mattutina più presto non deve essere successiva a quella più tardi.",
       "cover_already_assigned": "Almeno una copertura selezionata è già assegnata a un'altra finestra SmartShading. Una copertura può essere assegnata una sola volta.",
-      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: supporta solo apertura e chiusura. SmartShading richiede tapparelle con controllo della posizione."
+      "cover_no_position_command": "Almeno una tapparella selezionata non può essere portata in una posizione: ad esempio, supporta solo apertura e chiusura oppure solo l'inclinazione. SmartShading richiede tapparelle con controllo della posizione."
     },
     "abort": {
       "single_instance_allowed": "SmartShading è già configurato.",

@@ -112,7 +112,7 @@ _REGISTRY: dict[str, ReasonCode] = {r.code: r for r in (
        SEV_INFO),
     _r("presence_uncertain", CAT_NO_DISPATCH, "presence configured but undeterminable",
        "No cover command: presence is configured but currently undeterminable "
-       "(all presence entities unknown/unavailable, e.g. just after a restart), "
+       "(presence entities unknown/unavailable, e.g. just after a restart), "
        "so the daytime fallback holds instead of opening fully until presence is "
        "known.", SEV_INFO),
     # --- health (P11) ---

@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Poloha stínění, když je zóna neobsazená, pokud neplatí silnější ochranné rozhodnutí (0 = zcela zavřeno, 100 = zcela otevřeno). Platí pro všechna okna v této zóně. Pokud pole vymažete, platí výchozí hodnota 10 %.",
-          "presence_policy": "Určuje, jak se více entit přítomnosti kombinuje do jednoho signálu. Někdo doma (výchozí): přítomnost, jakmile je doma jedna vybraná osoba. Všichni doma: přítomnost pouze, když jsou doma všechny vybrané osoby. Invertováno: obrací význam „nněkdo doma“ — přítomnost až po potvrzení, že je někdo pryč.",
+          "presence_policy": "Určuje, jak se více entit přítomnosti kombinuje do jednoho signálu. Někdo doma (výchozí): přítomnost, jakmile je doma jedna vybraná osoba. Všichni doma: přítomnost pouze, když jsou doma všechny vybrané osoby. Invertováno: obrací význam „někdo doma“ — nepřítomnost, jakmile je doma jedna vybraná osoba, přítomnost, když jsou všechny vybrané osoby pryč.",
           "absence_delay_use_system_default": "Zobrazuje se jen tehdy, když tato zóna má stále nepřevedená nastavení ze starší verze. Když je zapnuto, zóna dál přebírá zpoždění nepřítomnosti ze starého systémového záznamu. Vypněte jej a na další obrazovce nastavte vlastní hodnotu této zóny. Ve starém systémovém záznamu není třeba nic vytvářet ani měnit."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Zadejte vlastní azimut mezi 0 a 359 stupni, nebo vyberte směr kompasu.",
       "no_covers_selected": "Vyberte alespoň jednu entitu stínění pro toto okno.",
       "cover_already_assigned": "Alespoň jedno vybrané zakrytí je již přiřazeno jinému oknu SmartShading. Zakrytí lze přiřadit pouze jednou.",
-      "cover_no_position_command": "Alespoň jedno vybrané stínění nelze nastavit do polohy: podporuje jen otevření a zavření. SmartShading potřebuje stínění s ovládáním polohy."
+      "cover_no_position_command": "Alespoň jedno vybrané stínění nelze nastavit do polohy: například podporuje jen otevření a zavření nebo jen naklápění. SmartShading potřebuje stínění s ovládáním polohy."
     },
     "abort": {
       "legacy_system_entry": "Toto je stará systémová položka SmartShading. Už nemá vlastní nastavení a bude automaticky odstraněna, jakmile na ní nebude záviset žádná zóna. Chcete-li změnit ruční přepsání nebo přítomnost, otevřete možnosti samotné zóny."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Poloha stínění, když je zóna neobsazená, pokud neplatí silnější ochranné rozhodnutí (0 = zcela zavřeno, 100 = zcela otevřeno). Platí pro všechna okna v této zóně.",
-          "presence_policy": "Určuje, jak se více entit přítomnosti kombinuje do jednoho signálu. Někdo doma (výchozí): přítomnost, jakmile je doma jedna vybraná osoba. Všichni doma: přítomnost pouze, když jsou doma všechny vybrané osoby. Invertováno: obrací význam „nněkdo doma“ — přítomnost až po potvrzení, že je někdo pryč."
+          "presence_policy": "Určuje, jak se více entit přítomnosti kombinuje do jednoho signálu. Někdo doma (výchozí): přítomnost, jakmile je doma jedna vybraná osoba. Všichni doma: přítomnost pouze, když jsou doma všechny vybrané osoby. Invertováno: obrací význam „někdo doma“ — nepřítomnost, jakmile je doma jedna vybraná osoba, přítomnost, když jsou všechny vybrané osoby pryč."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Nejdřívější noční spuštění nesmí být pozdější než nejpozdější.",
       "morning_clamp_window_invalid": "Nejdřívější ranní spuštění nesmí být pozdější než nejpozdější.",
       "cover_already_assigned": "Alespoň jedno vybrané zakrytí je již přiřazeno jinému oknu SmartShading. Zakrytí lze přiřadit pouze jednou.",
-      "cover_no_position_command": "Alespoň jedno vybrané stínění nelze nastavit do polohy: podporuje jen otevření a zavření. SmartShading potřebuje stínění s ovládáním polohy."
+      "cover_no_position_command": "Alespoň jedno vybrané stínění nelze nastavit do polohy: například podporuje jen otevření a zavření nebo jen naklápění. SmartShading potřebuje stínění s ovládáním polohy."
     },
     "abort": {
       "single_instance_allowed": "SmartShading je již nakonfigurován.",

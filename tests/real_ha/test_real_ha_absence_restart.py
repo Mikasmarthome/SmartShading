@@ -280,3 +280,31 @@ async def test_how_an_absence_that_waits_for_a_dead_tracker_ends(zones, left):
         await _events(h)
         await _warm_up(h)
     assert sorted(c[1] for c in _openings(h, sent)) == ["cover.a1", "cover.a2", "cover.b1"]
+
+
+@pytest.mark.parametrize("afterwards", ["home", "not_home"])
+async def test_everyone_home_keeps_the_absence_across_a_restart_with_a_dead_tracker(zones, afterwards):
+    """One person is at home, the other one was away and cannot be read after the restart."""
+    from custom_components.smartshading.models.presence import PresencePolicy
+
+    h = await _boot(zones)
+    for entry in h.entries.values():
+        h.hass.states.async_set("person.second", "home")
+        h.hass.config_entries.async_update_entry(entry, data={
+            **entry.data, "presence_entity_ids": [PERSON, "person.second"],
+            "presence_policy": "all_home"})
+    await _restart(h)
+    assert h.coord("ea")._presence_policy is PresencePolicy.ALL_HOME
+    await _warm_up(h)
+    await _away_and_closed(h)
+    sent = len(h.clock.calls())
+    h.hass.states.async_set(PERSON, "unavailable")
+    await _restart(h)
+    await _warm_up(h, 6)
+    assert h.clock.calls()[sent:] == [], "nobody knows yet whether that person is back"
+
+    h.hass.states.async_set(PERSON, afterwards)
+    await _events(h)
+    await _warm_up(h, 4)
+    opened = sorted(c[1] for c in _openings(h, sent))
+    assert opened == (["cover.a1", "cover.a2", "cover.b1"] if afterwards == "home" else [])

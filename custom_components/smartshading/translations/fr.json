@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Position du volet lorsque la zone est inoccupée, sauf si une décision de protection plus forte s'applique (0 = entièrement fermé, 100 = entièrement ouvert). S'applique à toutes les fenêtres de cette zone. Si vous videz le champ, la valeur par défaut de 10 % s'applique.",
-          "presence_policy": "Détermine comment plusieurs entités de présence sont combinées en un seul signal. Quelqu'un à la maison (par défaut) : présent dès qu'une personne sélectionnée est à la maison. Tout le monde à la maison : présent uniquement si toutes les personnes sélectionnées sont à la maison. Inversé : inverse la signification de « quelqu'un à la maison » — présent seulement une fois qu'une personne est confirmée absente.",
+          "presence_policy": "Détermine comment plusieurs entités de présence sont combinées en un seul signal. Quelqu'un à la maison (par défaut) : présent dès qu'une personne sélectionnée est à la maison. Tout le monde à la maison : présent uniquement si toutes les personnes sélectionnées sont à la maison. Inversé : inverse la signification de « quelqu'un à la maison » — absent dès qu'une personne sélectionnée est à la maison, présent lorsque toutes les personnes sélectionnées sont absentes.",
           "absence_delay_use_system_default": "Affiché uniquement tant que cette zone conserve des réglages non convertis d'une version antérieure. Lorsque activé, la zone continue de reprendre son délai d'absence de l'ancienne entrée système. Désactivez-le pour définir la valeur propre à cette zone à l'écran suivant. Rien n'est à créer ou à modifier dans l'ancienne entrée système."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Saisissez un azimut personnalisé entre 0 et 359 degrés, ou choisissez une direction de boussole.",
       "no_covers_selected": "Sélectionnez au moins une entité de volet pour cette fenêtre.",
       "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois.",
-      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : il ne prend en charge que l'ouverture et la fermeture. SmartShading a besoin de volets avec commande de position."
+      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : par exemple, il ne prend en charge que l'ouverture et la fermeture, ou que l'inclinaison. SmartShading a besoin de volets avec commande de position."
     },
     "abort": {
       "legacy_system_entry": "Ceci est l'ancienne entrée Système de SmartShading. Elle n'a plus de réglages propres et est supprimée automatiquement dès qu'aucune zone n'en dépend. Pour modifier la dérogation manuelle ou la présence, ouvrez les options de la zone elle-même."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Position du volet lorsque la zone est inoccupée, sauf si une décision de protection plus forte s'applique (0 = entièrement fermé, 100 = entièrement ouvert). S'applique à toutes les fenêtres de cette zone.",
-          "presence_policy": "Détermine comment plusieurs entités de présence sont combinées en un seul signal. Quelqu'un à la maison (par défaut) : présent dès qu'une personne sélectionnée est à la maison. Tout le monde à la maison : présent uniquement si toutes les personnes sélectionnées sont à la maison. Inversé : inverse la signification de « quelqu'un à la maison » — présent seulement une fois qu'une personne est confirmée absente."
+          "presence_policy": "Détermine comment plusieurs entités de présence sont combinées en un seul signal. Quelqu'un à la maison (par défaut) : présent dès qu'une personne sélectionnée est à la maison. Tout le monde à la maison : présent uniquement si toutes les personnes sélectionnées sont à la maison. Inversé : inverse la signification de « quelqu'un à la maison » — absent dès qu'une personne sélectionnée est à la maison, présent lorsque toutes les personnes sélectionnées sont absentes."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Le déclencheur nocturne au plus tôt ne doit pas être postérieur au déclencheur au plus tard.",
       "morning_clamp_window_invalid": "Le déclencheur matinal au plus tôt ne doit pas être postérieur au déclencheur au plus tard.",
       "cover_already_assigned": "Au moins un volet sélectionné est déjà affecté à une autre fenêtre SmartShading. Un volet ne peut être affecté qu'une seule fois.",
-      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : il ne prend en charge que l'ouverture et la fermeture. SmartShading a besoin de volets avec commande de position."
+      "cover_no_position_command": "Au moins un volet sélectionné ne peut pas être amené à une position : par exemple, il ne prend en charge que l'ouverture et la fermeture, ou que l'inclinaison. SmartShading a besoin de volets avec commande de position."
     },
     "abort": {
       "single_instance_allowed": "SmartShading est déjà configuré.",

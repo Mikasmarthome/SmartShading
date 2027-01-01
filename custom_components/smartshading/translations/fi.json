@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Varjostimen sijainti, kun vyöhyke on tyhjä, ellei vahvempi suojauspäätös ole voimassa (0 = täysin suljettu, 100 = täysin avoin). Koskee kaikkia tämän vyöhykkeen ikkunoita. Jos tyhjennät kentän, käytetään oletusarvoa 10 %.",
-          "presence_policy": "Määrittää, miten useat läsnäoloentiteetit yhdistetään yhdeksi signaaliksi. Joku kotona (oletus): läsnä heti kun yksi valituista henkilöistä on kotona. Kaikki kotona: läsnä vain, kun kaikki valitut henkilöt ovat kotona. Käänteinen: kääntää merkityksen \"joku kotona\" — läsnä vasta, kun jonkun on vahvistettu olevan poissa.",
+          "presence_policy": "Määrittää, miten useat läsnäoloentiteetit yhdistetään yhdeksi signaaliksi. Joku kotona (oletus): läsnä heti kun yksi valituista henkilöistä on kotona. Kaikki kotona: läsnä vain, kun kaikki valitut henkilöt ovat kotona. Käänteinen: kääntää merkityksen \"joku kotona\" — poissa heti kun yksi valituista henkilöistä on kotona, läsnä kun kaikki valitut henkilöt ovat poissa.",
           "absence_delay_use_system_default": "Näytetään vain, kun tällä vyöhykkeellä on yhä muuntamattomia vanhemman version asetuksia. Kun käytössä, vyöhyke ottaa poissaolon viiveen edelleen vanhasta järjestelmämerkinnästä. Poista käytöstä, niin voit määrittää vyöhykkeen oman arvon seuraavalla näytöllä. Vanhaan järjestelmämerkintään ei tarvitse luoda tai muuttaa mitään."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Anna mukautettu atsimuutti väliltä 0–359 astetta tai valitse kompassisuunta.",
       "no_covers_selected": "Valitse vähintään yksi varjostinentiteetti tälle ikkunalle.",
       "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran.",
-      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee vain avaamista ja sulkemista. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
+      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee esimerkiksi vain avaamista ja sulkemista tai vain kallistusta. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
     },
     "abort": {
       "legacy_system_entry": "Tämä on SmartShadingin vanha järjestelmämerkintä. Sillä ei ole enää omia asetuksia, ja se poistetaan automaattisesti heti, kun mikään vyöhyke ei enää riipu siitä. Muuta manuaalista ohitusta tai läsnäoloa avaamalla itse vyöhykkeen asetukset."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Varjostimen sijainti, kun vyöhyke on tyhjä, ellei vahvempi suojauspäätös ole voimassa (0 = täysin suljettu, 100 = täysin avoin). Koskee kaikkia tämän vyöhykkeen ikkunoita.",
-          "presence_policy": "Määrittää, miten useat läsnäoloentiteetit yhdistetään yhdeksi signaaliksi. Joku kotona (oletus): läsnä heti kun yksi valituista henkilöistä on kotona. Kaikki kotona: läsnä vain, kun kaikki valitut henkilöt ovat kotona. Käänteinen: kääntää merkityksen \"joku kotona\" — läsnä vasta, kun jonkun on vahvistettu olevan poissa."
+          "presence_policy": "Määrittää, miten useat läsnäoloentiteetit yhdistetään yhdeksi signaaliksi. Joku kotona (oletus): läsnä heti kun yksi valituista henkilöistä on kotona. Kaikki kotona: läsnä vain, kun kaikki valitut henkilöt ovat kotona. Käänteinen: kääntää merkityksen \"joku kotona\" — poissa heti kun yksi valituista henkilöistä on kotona, läsnä kun kaikki valitut henkilöt ovat poissa."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Aikaisin yölaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
       "morning_clamp_window_invalid": "Aikaisin aamulaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
       "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran.",
-      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee vain avaamista ja sulkemista. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
+      "cover_no_position_command": "Vähintään yhtä valittua varjostinta ei voi siirtää sijaintiin: se tukee esimerkiksi vain avaamista ja sulkemista tai vain kallistusta. SmartShading tarvitsee varjostimia, joissa on sijainnin ohjaus."
     },
     "abort": {
       "single_instance_allowed": "SmartShading on jo määritetty.",

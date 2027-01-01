@@ -102,7 +102,7 @@ from .engines.lifecycle_engine import (
 )
 from .engines.lifecycle_guard import lifecycle_should_break_override, should_allow_lifecycle_release
 from .engines.heat_hysteresis import resolve_heat_needed
-from .engines.presence_engine import evaluate_presence_policy
+from .engines.presence_engine import classify_presence_state, evaluate_presence_policy
 from .models.presence import PresencePolicy, PresenceReading
 from .models.learning import OverrideRecord, StateTransitionRecord, WindowCycleSnapshot
 from .engines.override_detector import OverrideDetector
@@ -1817,6 +1817,10 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # by _read_presence()'s return value and the debouncer's own state.
         self._cycle_presence_reading: PresenceReading | None = None
         self._cycle_absence_active: bool | None = None
+        # Per presence entity the last readable answer since the start: "home" or
+        # "away" ("indeterminate": an absence was confirmed without one).  Runtime
+        # only; see _away_person_unreadable().
+        self._last_known_presence: dict[str, str] = {}
         # True while an absence that was in force has not been settled by a
         # definitive presence reading.  Armed by a restore that brought back at
         # least one window in ABSENCE_CLOSED, and by every cycle in which the
@@ -2730,6 +2734,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # Deduplicate: skip if state value is identical (e.g. duplicate events).
             if new_state.state == old_state.state:
                 return
+            # Noted here and not only once per evaluation: a tracker may report
+            # "home" and drop out before the next one.
+            self._note_presence_state(event.data.get("entity_id"), new_state.state)
             # Increment before scheduling so any intents currently waiting
             # for the dispatch lock see the updated generation and self-cancel.
             self._dispatch_generation += 1
@@ -4768,6 +4775,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             return True
 
         raw_states = [self._read_raw_presence_state(eid) for eid in self._presence_entity_ids]
+        for entity_id, raw_state in zip(self._presence_entity_ids, raw_states):
+            self._note_presence_state(entity_id, raw_state)
         reading = evaluate_presence_policy(raw_states, self._presence_policy)
         self._cycle_presence_reading = reading
         return reading is not PresenceReading.ABSENT
@@ -4777,6 +4786,33 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         entity is missing. Never raises."""
         state = self.hass.states.get(entity_id)
         return state.state if state is not None else None
+
+    def _note_presence_state(self, entity_id: str | None, raw_state: str | None) -> None:
+        """Remember the last readable answer of one presence entity."""
+        answer = classify_presence_state(raw_state)
+        if entity_id is not None and answer != "indeterminate":
+            self._last_known_presence[entity_id] = answer
+
+    def _away_person_unreadable(self) -> bool:
+        """ALL_HOME: True while an absence waits for a person who was away and cannot be read.
+
+        Somebody else who is home does not end the absence then, just as it would not
+        if that person could still be read as away.  A person who was last home does
+        not count.  Right after a restart nobody knows who was away, so a person who
+        has not been readable since counts as well, until an absence is confirmed
+        without an answer from that person."""
+        if (
+            self._presence_policy is not PresencePolicy.ALL_HOME
+            or self._cycle_presence_reading is not PresenceReading.INDETERMINATE
+            or not self._absence_resume_pending
+        ):
+            return False
+        for entity_id in self._presence_entity_ids:
+            if classify_presence_state(self._read_raw_presence_state(entity_id)) != "indeterminate":
+                continue
+            if self._last_known_presence.get(entity_id, "away") == "away":
+                return True
+        return False
 
     def _presence_uncertain(self) -> bool:
         """True when presence cannot be resolved clearly enough to actively open.
@@ -5667,7 +5703,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # An absence confirmed at runtime also stays active while the trackers
         # are down and nobody is known to be home; only then is it still tracked
         # by the debouncer (after a restart it is not, see above).
-        presence_uncertain = self._presence_uncertain()
+        presence_uncertain = self._presence_uncertain() or self._away_person_unreadable()
         absence_kept_without_reading = (
             self._cycle_presence_reading is PresenceReading.INDETERMINATE
             and presence_uncertain
@@ -5699,8 +5735,13 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         # Diagnostics-only (v1.2.0-beta.1, T5) — see diagnostics_builder.py
         # presence_summary. Never read by any decision logic.
         self._cycle_absence_active = absence_active
+        if absence_active:
+            # Confirmed without an answer from these persons: see _away_person_unreadable().
+            for entity_id in self._presence_entity_ids:
+                self._last_known_presence.setdefault(entity_id, "indeterminate")
         # presence_uncertain (read above): presence is configured but nobody is
-        # known to be home and a tracker is down, e.g. just after a restart.  The
+        # known to be home and a tracker is down, e.g. just after a restart, or an
+        # "Everyone home" absence waits for the person who was away.  The
         # daytime fallback must hold instead of opening fully (absence might be active).
 
         window_results: dict[str, WindowObservation] = {}

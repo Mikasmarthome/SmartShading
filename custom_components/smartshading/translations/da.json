@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Afskærmningens position, mens zonen er ubenyttet, medmindre en stærkere beskyttelsesbeslutning gælder (0 = helt lukket, 100 = helt åben). Gælder for alle vinduer i denne zone. Hvis feltet ryddes, gælder standardværdien 10 %.",
-          "presence_policy": "Styrer, hvordan flere tilstedeværelsesenheder kombineres til ét signal. Nogen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: kun til stede når alle valgte personer er hjemme. Inverteret: vender betydningen af \"nogen hjemme\" om — til stede først, når nogen er bekræftet væk.",
+          "presence_policy": "Styrer, hvordan flere tilstedeværelsesenheder kombineres til ét signal. Nogen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: kun til stede når alle valgte personer er hjemme. Inverteret: vender betydningen af \"nogen hjemme\" om — væk så snart én valgt person er hjemme, til stede når alle valgte personer er væk.",
           "absence_delay_use_system_default": "Vises kun, så længe denne zone stadig har indstillinger fra en ældre version, der ikke er konverteret. Når aktiveret, henter zonen fortsat sin fraværsforsinkelse fra den gamle systemindgang. Slå det fra for at angive zonens egen værdi på næste skærm. Der skal ikke oprettes eller ændres noget i den gamle systemindgang."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Angiv en tilpasset azimut mellem 0 og 359 grader, eller vælg en kompasretning.",
       "no_covers_selected": "Vælg mindst én afskærmningsentitet for dette vindue.",
       "cover_already_assigned": "Mindst ét valgt dæksel er allerede tildelt et andet SmartShading-vindue. Et dæksel kan kun tildeles én gang.",
-      "cover_no_position_command": "Mindst én valgt afskærmning kan ikke køres til en position: den understøtter kun åbn og luk. SmartShading kræver afskærmninger med positionsstyring."
+      "cover_no_position_command": "Mindst én valgt afskærmning kan ikke køres til en position: den understøtter for eksempel kun åbn og luk eller kun vipning. SmartShading kræver afskærmninger med positionsstyring."
     },
     "abort": {
       "legacy_system_entry": "Dette er den gamle SmartShading-systempost. Den har ikke længere egne indstillinger og fjernes automatisk, så snart ingen zone afhænger af den. Åbn selve zonens indstillinger for at ændre manuel tilsidesættelse eller tilstedeværelse."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Afskærmningens position, mens zonen er ubenyttet, medmindre en stærkere beskyttelsesbeslutning gælder (0 = helt lukket, 100 = helt åben). Gælder for alle vinduer i denne zone.",
-          "presence_policy": "Styrer, hvordan flere tilstedeværelsesenheder kombineres til ét signal. Nogen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: kun til stede når alle valgte personer er hjemme. Inverteret: vender betydningen af \"nogen hjemme\" om — til stede først, når nogen er bekræftet væk."
+          "presence_policy": "Styrer, hvordan flere tilstedeværelsesenheder kombineres til ét signal. Nogen hjemme (standard): til stede så snart én valgt person er hjemme. Alle hjemme: kun til stede når alle valgte personer er hjemme. Inverteret: vender betydningen af \"nogen hjemme\" om — væk så snart én valgt person er hjemme, til stede når alle valgte personer er væk."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Tidligste natudløser må ikke være senere end seneste.",
       "morning_clamp_window_invalid": "Tidligste morgenudløser må ikke være senere end seneste.",
       "cover_already_assigned": "Mindst ét valgt dæksel er allerede tildelt et andet SmartShading-vindue. Et dæksel kan kun tildeles én gang.",
-      "cover_no_position_command": "Mindst én valgt afskærmning kan ikke køres til en position: den understøtter kun åbn og luk. SmartShading kræver afskærmninger med positionsstyring."
+      "cover_no_position_command": "Mindst én valgt afskærmning kan ikke køres til en position: den understøtter for eksempel kun åbn og luk eller kun vipning. SmartShading kræver afskærmninger med positionsstyring."
     },
     "abort": {
       "single_instance_allowed": "SmartShading er allerede konfigureret.",

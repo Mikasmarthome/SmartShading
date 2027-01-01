@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Positie van de zonwering terwijl de zone onbezet is, tenzij een sterkere beschermingsbeslissing geldt (0 = volledig dicht, 100 = volledig open). Geldt voor alle vensters in deze zone. Als u het veld leegmaakt, geldt de standaardwaarde van 10%.",
-          "presence_policy": "Bepaalt hoe meerdere aanwezigheidsentiteiten tot één signaal worden gecombineerd. Iemand thuis (standaard): aanwezig zodra een geselecteerde persoon thuis is. Iedereen thuis: alleen aanwezig als alle geselecteerde personen thuis zijn. Omgekeerd: keert de betekenis van \"iemand thuis\" om — pas aanwezig zodra iemand bevestigd afwezig is.",
+          "presence_policy": "Bepaalt hoe meerdere aanwezigheidsentiteiten tot één signaal worden gecombineerd. Iemand thuis (standaard): aanwezig zodra een geselecteerde persoon thuis is. Iedereen thuis: alleen aanwezig als alle geselecteerde personen thuis zijn. Omgekeerd: keert de betekenis van \"iemand thuis\" om — afwezig zodra een geselecteerde persoon thuis is, aanwezig als alle geselecteerde personen weg zijn.",
           "absence_delay_use_system_default": "Alleen zichtbaar zolang deze zone nog niet-omgezette instellingen uit een oudere versie heeft. Indien ingeschakeld, neemt de zone de afwezigheidsvertraging nog steeds over uit de oude systeeminvoer. Schakel dit uit om op het volgende scherm een eigen waarde voor deze zone in te stellen. In de oude systeeminvoer hoeft niets te worden aangemaakt of gewijzigd."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Voer een aangepaste azimut tussen 0 en 359 graden in, of kies een kompasrichting.",
       "no_covers_selected": "Selecteer ten minste één zonweringsentiteit voor dit venster.",
       "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen.",
-      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt alleen openen en sluiten. SmartShading heeft zonweringen met positiebesturing nodig."
+      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt bijvoorbeeld alleen openen en sluiten of alleen kantelen. SmartShading heeft zonweringen met positiebesturing nodig."
     },
     "abort": {
       "legacy_system_entry": "Dit is het oude SmartShading-Systeemitem. Het heeft geen eigen instellingen meer en wordt automatisch verwijderd zodra geen enkele zone ervan afhangt. Open de opties van de zone zelf om de handmatige overschrijving of de aanwezigheid te wijzigen."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Positie van de zonwering terwijl de zone onbezet is, tenzij een sterkere beschermingsbeslissing geldt (0 = volledig dicht, 100 = volledig open). Geldt voor alle vensters in deze zone.",
-          "presence_policy": "Bepaalt hoe meerdere aanwezigheidsentiteiten tot één signaal worden gecombineerd. Iemand thuis (standaard): aanwezig zodra een geselecteerde persoon thuis is. Iedereen thuis: alleen aanwezig als alle geselecteerde personen thuis zijn. Omgekeerd: keert de betekenis van \"iemand thuis\" om — pas aanwezig zodra iemand bevestigd afwezig is."
+          "presence_policy": "Bepaalt hoe meerdere aanwezigheidsentiteiten tot één signaal worden gecombineerd. Iemand thuis (standaard): aanwezig zodra een geselecteerde persoon thuis is. Iedereen thuis: alleen aanwezig als alle geselecteerde personen thuis zijn. Omgekeerd: keert de betekenis van \"iemand thuis\" om — afwezig zodra een geselecteerde persoon thuis is, aanwezig als alle geselecteerde personen weg zijn."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "De vroegste nachttrigger mag niet later zijn dan de laatste.",
       "morning_clamp_window_invalid": "De vroegste ochtendtrigger mag niet later zijn dan de laatste.",
       "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen.",
-      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt alleen openen en sluiten. SmartShading heeft zonweringen met positiebesturing nodig."
+      "cover_no_position_command": "Minstens één geselecteerde zonwering kan niet naar een positie worden gestuurd: deze ondersteunt bijvoorbeeld alleen openen en sluiten of alleen kantelen. SmartShading heeft zonweringen met positiebesturing nodig."
     },
     "abort": {
       "single_instance_allowed": "SmartShading is al geconfigureerd.",

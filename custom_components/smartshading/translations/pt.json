@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Posição do estore enquanto a zona está desocupada, exceto se for aplicada uma decisão de proteção mais forte (0 = totalmente fechado, 100 = totalmente aberto). Aplica-se a todas as janelas desta zona. Se limpar o campo, aplica-se o valor predefinido de 10%.",
-          "presence_policy": "Controla como várias entidades de presença são combinadas num único sinal. Alguém em casa (padrão): presente assim que uma pessoa selecionada está em casa. Todos em casa: presente apenas quando todas as pessoas selecionadas estão em casa. Invertido: inverte o significado de \"alguém em casa\" — presente apenas quando se confirma que alguém está ausente.",
+          "presence_policy": "Controla como várias entidades de presença são combinadas num único sinal. Alguém em casa (padrão): presente assim que uma pessoa selecionada está em casa. Todos em casa: presente apenas quando todas as pessoas selecionadas estão em casa. Invertido: inverte o significado de \"alguém em casa\" — ausente assim que uma pessoa selecionada está em casa, presente quando todas as pessoas selecionadas estão fora.",
           "absence_delay_use_system_default": "Só é apresentado enquanto esta zona ainda tiver definições não convertidas de uma versão anterior. Quando ativado, a zona continua a obter o atraso de ausência da antiga entrada do sistema. Desative para configurar o valor próprio desta zona no ecrã seguinte. Não é necessário criar nem alterar nada na antiga entrada do sistema."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Introduza um azimute personalizado entre 0 e 359 graus, ou escolha uma direção da bússola.",
       "no_covers_selected": "Selecione pelo menos uma entidade de estore para esta janela.",
       "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez.",
-      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: só suporta abrir e fechar. O SmartShading precisa de estores com controlo de posição."
+      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: por exemplo, só suporta abrir e fechar, ou só inclinar. O SmartShading precisa de estores com controlo de posição."
     },
     "abort": {
       "legacy_system_entry": "Esta é a antiga entrada do Sistema do SmartShading. Já não tem definições próprias e é removida automaticamente assim que nenhuma zona dependa dela. Para alterar a substituição manual ou a presença, abra as opções da própria zona."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Posição do estore enquanto a zona está desocupada, exceto se for aplicada uma decisão de proteção mais forte (0 = totalmente fechado, 100 = totalmente aberto). Aplica-se a todas as janelas desta zona.",
-          "presence_policy": "Controla como várias entidades de presença são combinadas num único sinal. Alguém em casa (padrão): presente assim que uma pessoa selecionada está em casa. Todos em casa: presente apenas quando todas as pessoas selecionadas estão em casa. Invertido: inverte o significado de \"alguém em casa\" — presente apenas quando se confirma que alguém está ausente."
+          "presence_policy": "Controla como várias entidades de presença são combinadas num único sinal. Alguém em casa (padrão): presente assim que uma pessoa selecionada está em casa. Todos em casa: presente apenas quando todas as pessoas selecionadas estão em casa. Invertido: inverte o significado de \"alguém em casa\" — ausente assim que uma pessoa selecionada está em casa, presente quando todas as pessoas selecionadas estão fora."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "O gatilho noturno mais cedo não pode ser posterior ao mais tarde.",
       "morning_clamp_window_invalid": "O gatilho matinal mais cedo não pode ser posterior ao mais tarde.",
       "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez.",
-      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: só suporta abrir e fechar. O SmartShading precisa de estores com controlo de posição."
+      "cover_no_position_command": "Pelo menos um estore selecionado não pode ser movido para uma posição: por exemplo, só suporta abrir e fechar, ou só inclinar. O SmartShading precisa de estores com controlo de posição."
     },
     "abort": {
       "single_instance_allowed": "O SmartShading já está configurado.",

@@ -7,6 +7,7 @@ shared dispatch and pacing, simulated covers and virtual time (see conftest.py).
 """
 from __future__ import annotations
 
+import dataclasses
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -520,3 +521,114 @@ async def test_coming_home_after_an_absence_move_that_failed_late_calls_the_cove
     assert await _leave_shortly(h) == [("cover.a1", ABSENCE_HA)]
     assert "cover.a1" in h.coord("ea")._failed_commands
     assert await _return(h) == [("cover.a1", 100)]
+
+
+# --- "Everyone home": the tracker of the person who is away drops out --------------------------
+
+async def _everyone_home(zones, **kwargs):
+    from custom_components.smartshading.models.presence import PresencePolicy
+
+    h = await _boot_group(zones, covers=("cover.a1",), persons=(PERSON, SECOND), **kwargs)
+    h.coord("ea")._presence_policy = PresencePolicy.ALL_HOME
+    return h
+
+
+async def _half_an_hour(h):
+    for _ in range(6):
+        if h.hass.states.get("sensor.solar_test") is not None:
+            h.hass.states.async_set("sensor.solar_test", "40", force_update=True)
+        await h.pass_time(300)
+        await h.drive(h.refresh())
+
+
+@pytest.mark.parametrize("state", ["unknown", "unavailable"])
+@pytest.mark.parametrize("sensor", [True, False])           # fallback open / shading wanted
+async def test_everyone_home_keeps_the_absence_when_the_away_tracker_drops_out(zones, state, sensor):
+    h = await _everyone_home(zones, sensor=sensor)
+    await _half_an_hour(h)
+    await _set_persons(h, "home", "not_home")
+    assert _sent(h)[-1] == ("cover.a1", ABSENCE_HA)
+    done = len(h.clock.calls())
+    await _set_persons(h, "home", state)
+    for _ in range(3):
+        await _half_an_hour(h)
+        assert _sent(h, done) == []
+        assert h.coord("ea")._cycle_absence_active is True
+    await _set_persons(h, "home", "not_home")
+    assert _sent(h, done) == [], "still away: nothing to do"
+
+    await _set_persons(h, "home", "home")
+    assert _sent(h, done) == [("cover.a1", 100 if sensor else SHADE_HA)], "the return ends it at once"
+
+
+async def test_everyone_home_waits_for_the_person_who_is_still_away(zones):
+    """Both were away; one comes back while the tracker of the other one is down."""
+    h = await _everyone_home(zones)
+    await _set_persons(h, "not_home", "not_home")
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]
+    await _set_persons(h, "not_home", "unavailable")
+    await _set_persons(h, "home", "unavailable")
+    await _half_an_hour(h)
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]
+    await _set_persons(h, "home", "home")
+    assert _sent(h)[1:] == [("cover.a1", 100)]
+
+
+async def test_everyone_home_sees_a_return_just_before_the_tracker_drops_out(zones):
+    """Both changes fall into the same pause between two evaluations."""
+    h = await _everyone_home(zones)
+    await _set_persons(h, "home", "not_home")
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]
+    h.hass.states.async_set(SECOND, "home")
+    h.hass.states.async_set(SECOND, "unavailable")
+    await _half_an_hour(h)
+    assert h.coord("ea")._cycle_absence_active is False
+    assert _sent(h)[1:] == [("cover.a1", 100)]
+
+
+async def test_everyone_home_starts_no_absence_from_a_tracker_that_drops_out(zones):
+    h = await _everyone_home(zones)
+    await _set_persons(h, "home", "unavailable")
+    await _half_an_hour(h)
+    assert _sent(h) == [] and h.coord("ea")._cycle_absence_active is False
+
+
+async def test_everyone_home_does_not_confirm_an_absence_after_its_tracker_dropped_out(zones):
+    """Away for less than the delay: the absence is not confirmed, and unknown is not away."""
+    h = await _everyone_home(zones)
+    h.coord("ea")._absence_delay_min = 30
+    await _set_persons(h, "home", "not_home")
+    await _set_persons(h, "home", "unavailable")
+    for _ in range(2):
+        await _half_an_hour(h)
+    assert _sent(h) == [] and h.coord("ea")._cycle_absence_active is False
+
+
+async def test_everyone_home_kept_absence_does_not_open_the_cover_further(zones):
+    """As out of the night position in the morning: neither to the absence position nor fully."""
+    h = await _everyone_home(zones)
+    await _set_persons(h, "home", "not_home")
+    await _set_persons(h, "home", "unavailable")
+    zones_of = h.coord("ea").zones                  # the absence position is now more open
+    for zone_id, zone in list(zones_of.items()):
+        zones_of[zone_id] = dataclasses.replace(zone, absence_position=60)
+    done = len(h.clock.calls())
+    for _ in range(3):
+        await _half_an_hour(h)
+        assert _sent(h, done) == []
+        assert h.coord("ea").data.execution_diagnostics["wa"].tier_decided_by == "PresenceUncertain:hold"
+    await _set_persons(h, "home", "not_home")
+    assert _sent(h, done) == [("cover.a1", 60)], "read as away again: the move is allowed"
+
+
+async def test_everyone_home_a_tracker_that_never_answered_does_not_hold_up_a_return(zones):
+    """Nobody was ever known to be away there, so the return of the other one counts."""
+    h = await _everyone_home(zones)
+    h.coord("ea")._last_known_presence.clear()
+    h.hass.states.async_set(SECOND, "unavailable")
+    h.coord("ea")._last_known_presence.clear()
+    await _set_persons(h, "not_home", "unavailable")
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]
+    await _set_persons(h, "home", "unavailable")
+    await _half_an_hour(h)
+    assert _sent(h)[1:] == [("cover.a1", 100)]

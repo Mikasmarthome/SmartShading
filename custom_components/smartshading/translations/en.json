@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Cover position while the zone is unoccupied, unless a stronger protection decision applies (0 = fully closed, 100 = fully open). Applies to all windows in this zone. If you clear the field, the default of 10% applies.",
-          "presence_policy": "Controls how multiple presence entities are combined into one signal. Anyone home (default): present as soon as one selected person is home. Everyone home: present only when all selected people are home. Inverted: reverses the meaning of \"anyone home\" — present only once someone is confirmed away.",
+          "presence_policy": "Controls how multiple presence entities are combined into one signal. Anyone home (default): present as soon as one selected person is home. Everyone home: present only when all selected people are home. Inverted: reverses the meaning of \"anyone home\" — absent as soon as one selected person is home, present when all selected people are away.",
           "absence_delay_use_system_default": "Only shown while this zone still has settings from an older version that have not been converted. When enabled, the zone keeps taking its absence delay from the old System entry. Switch it off to set this zone's own value on the next screen. Nothing has to be created or changed in the old System entry."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Enter a custom azimuth between 0 and 359 degrees, or pick a compass direction.",
       "no_covers_selected": "Select at least one cover entity for this window.",
       "cover_already_assigned": "One or more selected covers are already assigned to another SmartShading window. A cover can be assigned only once.",
-      "cover_no_position_command": "At least one selected cover cannot be moved to a position: it only supports open and close. SmartShading needs covers with position control."
+      "cover_no_position_command": "At least one selected cover cannot be moved to a position: for example, it only supports open and close, or only tilting. SmartShading needs covers with position control."
     },
     "abort": {
       "legacy_system_entry": "This is the old SmartShading System entry. It no longer has settings of its own and is removed automatically as soon as no zone depends on it. To change Manual Override or Presence settings, open the options of the zone itself."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Cover position while the zone is unoccupied, unless a stronger protection decision applies (0 = fully closed, 100 = fully open). Applies to all windows in this zone.",
-          "presence_policy": "Controls how multiple presence entities are combined into one signal. Anyone home (default): present as soon as one selected person is home. Everyone home: present only when all selected people are home. Inverted: reverses the meaning of \"anyone home\" — present only once someone is confirmed away."
+          "presence_policy": "Controls how multiple presence entities are combined into one signal. Anyone home (default): present as soon as one selected person is home. Everyone home: present only when all selected people are home. Inverted: reverses the meaning of \"anyone home\" — absent as soon as one selected person is home, present when all selected people are away."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Night earliest trigger must not be later than night latest trigger.",
       "morning_clamp_window_invalid": "Morning earliest trigger must not be later than morning latest trigger.",
       "cover_already_assigned": "One or more selected covers are already assigned to another SmartShading window. A cover can be assigned only once.",
-      "cover_no_position_command": "At least one selected cover cannot be moved to a position: it only supports open and close. SmartShading needs covers with position control."
+      "cover_no_position_command": "At least one selected cover cannot be moved to a position: for example, it only supports open and close, or only tilting. SmartShading needs covers with position control."
     },
     "abort": {
       "single_instance_allowed": "SmartShading is already configured.",

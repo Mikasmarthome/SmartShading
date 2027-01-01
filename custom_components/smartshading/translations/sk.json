@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Poloha tienenia, keď je zóna neobsadená, pokiaľ neplatí silnejšie ochranné rozhodnutie (0 = úplne zatvorené, 100 = úplne otvorené). Platí pre všetky okná v tejto zóne. Ak pole vymažete, platí predvolená hodnota 10 %.",
-          "presence_policy": "Určuje, ako sa viacero entít prítomnosti kombinuje do jedného signálu. Niekto doma (predvolené): prítomnosť, hneď ako je doma jedna vybraná osoba. Všetci doma: prítomnosť iba vtedy, keď sú doma všetky vybrané osoby. Invertované: obracia význam „niekto doma“ — prítomnosť až po potvrdení, že niekto je preč.",
+          "presence_policy": "Určuje, ako sa viacero entít prítomnosti kombinuje do jedného signálu. Niekto doma (predvolené): prítomnosť, hneď ako je doma jedna vybraná osoba. Všetci doma: prítomnosť iba vtedy, keď sú doma všetky vybrané osoby. Invertované: obracia význam „niekto doma“ — neprítomnosť, hneď ako je doma jedna vybraná osoba, prítomnosť, keď sú všetky vybrané osoby preč.",
           "absence_delay_use_system_default": "Zobrazuje sa len vtedy, keď táto zóna má stále neprevedené nastavenia zo staršej verzie. Keď je zapnuté, zóna naďalej preberá oneskorenie neprítomnosti zo starého systémového záznamu. Vypnite ho a na ďalšej obrazovke nastavte vlastnú hodnotu tejto zóny. V starom systémovom zázname netreba nič vytvárať ani meniť."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Zadajte vlastný azimut medzi 0 a 359 stupňami, alebo vyberte smer kompasu.",
       "no_covers_selected": "Vyberte aspoň jednu entitu tienenia pre toto okno.",
       "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz.",
-      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: podporuje iba otvorenie a zatvorenie. SmartShading potrebuje tienenie s ovládaním polohy."
+      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: napríklad podporuje iba otvorenie a zatvorenie alebo iba naklápanie. SmartShading potrebuje tienenie s ovládaním polohy."
     },
     "abort": {
       "legacy_system_entry": "Toto je stará systémová položka SmartShading. Už nemá vlastné nastavenia a automaticky sa odstráni, len čo na nej nebude závisieť žiadna zóna. Ak chcete zmeniť ručné prepísanie alebo prítomnosť, otvorte možnosti samotnej zóny."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Poloha tienenia, keď je zóna neobsadená, pokiaľ neplatí silnejšie ochranné rozhodnutie (0 = úplne zatvorené, 100 = úplne otvorené). Platí pre všetky okná v tejto zóne.",
-          "presence_policy": "Určuje, ako sa viacero entít prítomnosti kombinuje do jedného signálu. Niekto doma (predvolené): prítomnosť, hneď ako je doma jedna vybraná osoba. Všetci doma: prítomnosť iba vtedy, keď sú doma všetky vybrané osoby. Invertované: obracia význam „niekto doma“ — prítomnosť až po potvrdení, že niekto je preč."
+          "presence_policy": "Určuje, ako sa viacero entít prítomnosti kombinuje do jedného signálu. Niekto doma (predvolené): prítomnosť, hneď ako je doma jedna vybraná osoba. Všetci doma: prítomnosť iba vtedy, keď sú doma všetky vybrané osoby. Invertované: obracia význam „niekto doma“ — neprítomnosť, hneď ako je doma jedna vybraná osoba, prítomnosť, keď sú všetky vybrané osoby preč."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Najskoršie nočné spustenie nesmie byť neskôr než najneskôršie.",
       "morning_clamp_window_invalid": "Najskoršie ranné spustenie nesmie byť neskôr než najneskôršie.",
       "cover_already_assigned": "Aspoň jedno vybrané zakrytie je už priradené inému oknu SmartShading. Zakrytie možno priradiť iba raz.",
-      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: podporuje iba otvorenie a zatvorenie. SmartShading potrebuje tienenie s ovládaním polohy."
+      "cover_no_position_command": "Aspoň jedno vybrané tienenie nemožno nastaviť do polohy: napríklad podporuje iba otvorenie a zatvorenie alebo iba naklápanie. SmartShading potrebuje tienenie s ovládaním polohy."
     },
     "abort": {
       "single_instance_allowed": "SmartShading je už nakonfigurovaný.",

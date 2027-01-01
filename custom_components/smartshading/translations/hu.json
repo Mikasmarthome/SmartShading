@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Az árnyékoló pozíciója, amíg a zóna üres, hacsak nem érvényes erősebb védelmi döntés (0 = teljesen zárva, 100 = teljesen nyitva). A zóna összes ablakára vonatkozik. Ha törli a mező tartalmát, az alapértelmezett 10% érvényes.",
-          "presence_policy": "Meghatározza, hogyan kombinálódik több jelenlét-entitás egyetlen jelzéssé. Valaki otthon (alapértelmezett): jelenlét, amint egy kiválasztott személy otthon van. Mindenki otthon: jelenlét csak akkor, ha minden kiválasztott személy otthon van. Fordított: megfordítja a „valaki otthon“ jelentését — jelenlét csak akkor, ha megerősítést nyer, hogy valaki távol van.",
+          "presence_policy": "Meghatározza, hogyan kombinálódik több jelenlét-entitás egyetlen jelzéssé. Valaki otthon (alapértelmezett): jelenlét, amint egy kiválasztott személy otthon van. Mindenki otthon: jelenlét csak akkor, ha minden kiválasztott személy otthon van. Fordított: megfordítja a „valaki otthon“ jelentését — távollét, amint egy kiválasztott személy otthon van, jelenlét, ha minden kiválasztott személy távol van.",
           "absence_delay_use_system_default": "Csak addig jelenik meg, amíg ennek a zónának egy régebbi verzióból származó, át nem alakított beállításai vannak. Ha be van kapcsolva, a zóna a távolléti késleltetést továbbra is a régi rendszerbejegyzésből veszi. Kapcsolja ki, hogy a következő képernyőn a zóna saját értékét adja meg. A régi rendszerbejegyzésben semmit sem kell létrehozni vagy módosítani."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Adjon meg egy egyéni azimutot 0 és 359 fok között, vagy válasszon iránytű-irányt.",
       "no_covers_selected": "Válasszon legalább egy árnyékoló entitást ehhez az ablakhoz.",
       "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá.",
-      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: csak a nyitást és a zárást támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
+      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: például csak a nyitást és a zárást vagy csak a döntést támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
     },
     "abort": {
       "legacy_system_entry": "Ez a régi SmartShading Rendszer-bejegyzés. Már nincsenek saját beállításai, és automatikusan törlődik, amint egyetlen zóna sem függ tőle. A kézi felülbírálás vagy a jelenlét módosításához nyissa meg magának a zónának a beállításait."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Az árnyékoló pozíciója, amíg a zóna üres, hacsak nem érvényes erősebb védelmi döntés (0 = teljesen zárva, 100 = teljesen nyitva). A zóna összes ablakára vonatkozik.",
-          "presence_policy": "Meghatározza, hogyan kombinálódik több jelenlét-entitás egyetlen jelzéssé. Valaki otthon (alapértelmezett): jelenlét, amint egy kiválasztott személy otthon van. Mindenki otthon: jelenlét csak akkor, ha minden kiválasztott személy otthon van. Fordított: megfordítja a „valaki otthon“ jelentését — jelenlét csak akkor, ha megerősítést nyer, hogy valaki távol van."
+          "presence_policy": "Meghatározza, hogyan kombinálódik több jelenlét-entitás egyetlen jelzéssé. Valaki otthon (alapértelmezett): jelenlét, amint egy kiválasztott személy otthon van. Mindenki otthon: jelenlét csak akkor, ha minden kiválasztott személy otthon van. Fordított: megfordítja a „valaki otthon“ jelentését — távollét, amint egy kiválasztott személy otthon van, jelenlét, ha minden kiválasztott személy távol van."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "A legkorábbi éjszakai kiváltás nem lehet későbbi a legkésőbbinél.",
       "morning_clamp_window_invalid": "A legkorábbi reggeli kiváltás nem lehet későbbi a legkésőbbinél.",
       "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá.",
-      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: csak a nyitást és a zárást támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
+      "cover_no_position_command": "Legalább egy kiválasztott árnyékoló nem állítható pozícióba: például csak a nyitást és a zárást vagy csak a döntést támogatja. A SmartShading pozícióvezérléssel rendelkező árnyékolókat igényel."
     },
     "abort": {
       "single_instance_allowed": "A SmartShading már konfigurálva van.",

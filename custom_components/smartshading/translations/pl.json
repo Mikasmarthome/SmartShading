@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Pozycja osłony, gdy strefa jest niezajęta, chyba że obowiązuje silniejsza decyzja ochronna (0 = całkowicie zamknięta, 100 = całkowicie otwarta). Dotyczy wszystkich okien w tej strefie. Po wyczyszczeniu pola obowiązuje wartość domyślna 10%.",
-          "presence_policy": "Określa, jak wiele encji obecności jest łączonych w jeden sygnał. Ktoś w domu (domyślnie): obecność, gdy tylko jedna wybrana osoba jest w domu. Wszyscy w domu: obecność tylko, gdy wszystkie wybrane osoby są w domu. Odwrócone: odwraca znaczenie \"ktoś w domu\" — obecność dopiero, gdy potwierdzono, że ktoś jest nieobecny.",
+          "presence_policy": "Określa, jak wiele encji obecności jest łączonych w jeden sygnał. Ktoś w domu (domyślnie): obecność, gdy tylko jedna wybrana osoba jest w domu. Wszyscy w domu: obecność tylko, gdy wszystkie wybrane osoby są w domu. Odwrócone: odwraca znaczenie \"ktoś w domu\" — nieobecność, gdy tylko jedna wybrana osoba jest w domu, obecność, gdy wszystkie wybrane osoby są poza domem.",
           "absence_delay_use_system_default": "Widoczne tylko wtedy, gdy ta strefa ma jeszcze nieprzekonwertowane ustawienia ze starszej wersji. Gdy włączone, strefa nadal pobiera opóźnienie nieobecności ze starego wpisu systemowego. Wyłącz, aby na następnym ekranie ustawić własną wartość tej strefy. W starym wpisie systemowym nie trzeba niczego tworzyć ani zmieniać."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Wprowadź niestandardowy azymut od 0 do 359 stopni lub wybierz kierunek kompasu.",
       "no_covers_selected": "Wybierz co najmniej jedną encję osłony dla tego okna.",
       "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz.",
-      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: obsługuje tylko otwieranie i zamykanie. SmartShading wymaga osłon ze sterowaniem pozycją."
+      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: na przykład obsługuje tylko otwieranie i zamykanie albo tylko pochylanie. SmartShading wymaga osłon ze sterowaniem pozycją."
     },
     "abort": {
       "legacy_system_entry": "To jest stary wpis Systemu SmartShading. Nie ma już własnych ustawień i zostanie automatycznie usunięty, gdy tylko żadna strefa nie będzie od niego zależeć. Aby zmienić ręczne zastąpienie lub obecność, otwórz opcje samej strefy."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Pozycja osłony, gdy strefa jest niezajęta, chyba że obowiązuje silniejsza decyzja ochronna (0 = całkowicie zamknięta, 100 = całkowicie otwarta). Dotyczy wszystkich okien w tej strefie.",
-          "presence_policy": "Określa, jak wiele encji obecności jest łączonych w jeden sygnał. Ktoś w domu (domyślnie): obecność, gdy tylko jedna wybrana osoba jest w domu. Wszyscy w domu: obecność tylko, gdy wszystkie wybrane osoby są w domu. Odwrócone: odwraca znaczenie \"ktoś w domu\" — obecność dopiero, gdy potwierdzono, że ktoś jest nieobecny."
+          "presence_policy": "Określa, jak wiele encji obecności jest łączonych w jeden sygnał. Ktoś w domu (domyślnie): obecność, gdy tylko jedna wybrana osoba jest w domu. Wszyscy w domu: obecność tylko, gdy wszystkie wybrane osoby są w domu. Odwrócone: odwraca znaczenie \"ktoś w domu\" — nieobecność, gdy tylko jedna wybrana osoba jest w domu, obecność, gdy wszystkie wybrane osoby są poza domem."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Najwcześniejszy wyzwalacz nocny nie może być późniejszy niż najpóźniejszy.",
       "morning_clamp_window_invalid": "Najwcześniejszy wyzwalacz poranny nie może być późniejszy niż najpóźniejszy.",
       "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz.",
-      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: obsługuje tylko otwieranie i zamykanie. SmartShading wymaga osłon ze sterowaniem pozycją."
+      "cover_no_position_command": "Co najmniej jednej wybranej osłony nie można ustawić w pozycji: na przykład obsługuje tylko otwieranie i zamykanie albo tylko pochylanie. SmartShading wymaga osłon ze sterowaniem pozycją."
     },
     "abort": {
       "single_instance_allowed": "SmartShading jest już skonfigurowany.",

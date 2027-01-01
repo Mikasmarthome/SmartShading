@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with fifty-two fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with fifty-four fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -165,11 +165,18 @@ features, settings or entities, and safety thresholds are unchanged.
 - **A person whose tracker fails no longer counts as away.** If one person was away and the
   tracker of the other one became unknown or unavailable, SmartShading took the house for
   empty and moved the covers to the absence position. With "Anyone home" an absence now
-  starts only when everybody is known to be away; "Inverted" follows the same rule. An
+  starts only when everybody is known to be away. With "Inverted" the zone counts as
+  present only when everybody is known to be away, and as absent when somebody is home. An
   absence that is already confirmed continues while trackers are down, and shading no
   longer moves the covers out of the absence position during that time. It ends as before
   when somebody is known to be home. **A tracker that is down permanently now prevents an
   absence:** remove such a person from the presence settings of the zone.
+- **"Everyone home": a failing tracker no longer ends a confirmed absence.** If one person
+  was home, the other one away and the tracker of the person who was away became unknown or
+  unavailable, the covers left the absence position. They now stay until that person is
+  known to be home. After a restart during such an outage they are not opened for the day
+  either. If the person who cannot be read was last known to be home, the return of the
+  others still ends the absence.
 - **The temperature of a weather entity in °F is converted.** Without an outdoor temperature
   sensor, 68 °F was read as 68 °C and started heat protection. Room temperature sensors in
   °F are now converted for Learning as well. Dedicated sensors were already converted for
@@ -220,6 +227,8 @@ features, settings or entities, and safety thresholds are unchanged.
 - **Remaining English texts are translated.** The titles of the window settings, the texts for
   window contacts and night ventilation and the state "Rain safe" were still in English in
   22 languages.
+- **The help text for "Inverted" is correct.** It said that one person who is away is enough
+  to count as present. In fact everybody has to be away; the behavior is unchanged.
 - **The README matches the behavior.** It described a coordination of several windows and a
   configurable travel time that do not exist. It now also covers the repeated protective
   commands, missing cloud data, sun events, active months and how to end an absence that is

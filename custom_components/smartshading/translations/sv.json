@@ -150,7 +150,7 @@
         },
         "data_description": {
           "absence_position": "Solskyddets position när zonen är obebodd, om inte ett starkare skyddsbeslut gäller (0 = helt stängt, 100 = helt öppet). Gäller alla fönster i den här zonen. Om fältet töms gäller standardvärdet 10 %.",
-          "presence_policy": "Styr hur flera närvaroentiteter kombineras till en signal. Någon hemma (standard): närvarande så snart en vald person är hemma. Alla hemma: närvarande endast när alla valda personer är hemma. Inverterad: vänder på betydelsen av \"någon hemma\" — närvarande först när någon bekräftats vara borta.",
+          "presence_policy": "Styr hur flera närvaroentiteter kombineras till en signal. Någon hemma (standard): närvarande så snart en vald person är hemma. Alla hemma: närvarande endast när alla valda personer är hemma. Inverterad: vänder på betydelsen av \"någon hemma\" — borta så snart en vald person är hemma, närvarande när alla valda personer är borta.",
           "absence_delay_use_system_default": "Visas bara så länge denna zon fortfarande har okonverterade inställningar från en äldre version. När aktiverat hämtar zonen fortfarande frånvarofördröjningen från den gamla systemposten. Stäng av för att ange zonens eget värde på nästa skärm. Inget behöver skapas eller ändras i den gamla systemposten."
         }
       },
@@ -446,7 +446,7 @@
       "invalid_custom_azimuth": "Ange en anpassad azimut mellan 0 och 359 grader, eller välj en kompassriktning.",
       "no_covers_selected": "Välj minst en solskyddsentitet för det här fönstret.",
       "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång.",
-      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder bara öppna och stäng. SmartShading behöver solskydd med positionsstyrning."
+      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder till exempel bara öppna och stäng eller bara lutning. SmartShading behöver solskydd med positionsstyrning."
     },
     "abort": {
       "legacy_system_entry": "Detta är den gamla SmartShading-systemposten. Den har inte längre egna inställningar och tas bort automatiskt så snart ingen zon är beroende av den. Öppna själva zonens alternativ för att ändra manuell åsidosättning eller närvaro."
@@ -580,7 +580,7 @@
         },
         "data_description": {
           "absence_position": "Solskyddets position när zonen är obebodd, om inte ett starkare skyddsbeslut gäller (0 = helt stängt, 100 = helt öppet). Gäller alla fönster i den här zonen.",
-          "presence_policy": "Styr hur flera närvaroentiteter kombineras till en signal. Någon hemma (standard): närvarande så snart en vald person är hemma. Alla hemma: närvarande endast när alla valda personer är hemma. Inverterad: vänder på betydelsen av \"någon hemma\" — närvarande först när någon bekräftats vara borta."
+          "presence_policy": "Styr hur flera närvaroentiteter kombineras till en signal. Någon hemma (standard): närvarande så snart en vald person är hemma. Alla hemma: närvarande endast när alla valda personer är hemma. Inverterad: vänder på betydelsen av \"någon hemma\" — borta så snart en vald person är hemma, närvarande när alla valda personer är borta."
         }
       },
       "window": {
@@ -642,7 +642,7 @@
       "night_clamp_window_invalid": "Tidigaste nattutlösaren får inte vara senare än senaste.",
       "morning_clamp_window_invalid": "Tidigaste morgonutlösaren får inte vara senare än senaste.",
       "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång.",
-      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder bara öppna och stäng. SmartShading behöver solskydd med positionsstyrning."
+      "cover_no_position_command": "Minst ett valt solskydd kan inte köras till en position: det stöder till exempel bara öppna och stäng eller bara lutning. SmartShading behöver solskydd med positionsstyrning."
     },
     "abort": {
       "single_instance_allowed": "SmartShading är redan konfigurerat.",

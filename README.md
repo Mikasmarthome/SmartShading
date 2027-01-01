@@ -275,14 +275,16 @@ without it, SmartShading assumes someone is present.
 A person whose state cannot be determined (unknown or unavailable) does not count as away. With "Anyone home"
 an absence starts only when everybody is known to be away, so a tracker that is down permanently prevents it:
 remove such a person from the zone's presence settings. An absence that is already confirmed continues while
-trackers are down.
+trackers are down. With "Everyone home" this also applies while somebody else is home: if the tracker of the
+person who is away drops out, the absence ends only when that person is known to be home, or when the person is
+removed from the presence settings.
 
 A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
 opening on its own; confirmed absence still applies. Once an absence has been confirmed, though, the morning
 opening waits for the next definite presence state: an absence is not ended by trackers that drop out. This
 also holds across a restart or reload, including one during the night. Only a definite "home" ends the wait
-(a definite "away" continues the absence); no timeout does. The general daytime opening still waits until
-presence is known.
+(with "Everyone home": of every person who was away), a definite "away" continues the absence; no timeout ends
+it. The general daytime opening still waits until presence is known.
 
 **Ending an absence that is stuck on a failed tracker:** waiting, a restart or a reload does not end it. Repair
 the tracker so that the person is reported as home again, or remove this person under Options → Presence
@@ -465,7 +467,7 @@ adjust most runtime settings through the integration's options (three-dot menu �
 | Night and morning trigger settings | Options → Schedule settings |
 | Sun events, earliest/latest times, active months | Options → Advanced → Advanced schedule |
 | Presence entities and absence delay | Options → Presence settings |
-| Comfort goals and temperature thresholds | Options → Comfort settings |
+| Heat protection, glare protection and solar gain on or off; indoor temperature sensors | Options → Comfort settings |
 | Shade-position defaults | Options → Shading behavior |
 | Learning Mode per zone | Zone switch entity |
 | Active Control per zone | Zone switch entity |
@@ -574,8 +576,8 @@ a restart, a brief startup grace period and minimum action intervals apply.
 - Active Control is off for the zone (recommendation-only mode: SmartShading computes a target but never
   dispatches it).
 - The cover entity is unavailable.
-- The cover cannot be set to a position (`cover_no_position_command`): it only supports open and close, see
-  [Supported shading devices](#supported-shading-devices). Repairs names such covers.
+- The cover cannot be set to a position (`cover_no_position_command`): for example, it only supports open and
+  close, or only tilting, see [Supported shading devices](#supported-shading-devices). Repairs names such covers.
 - The Command Filter is holding the command back — the target may be within the configured position
   tolerance of the current position, or the minimum action interval since the last command hasn't elapsed
   yet.

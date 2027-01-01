@@ -1,4 +1,4 @@
-"""Capability Detector (ARCHITECTURE.md §6.1). Derives a CoverCapability
+"""Capability Detector. Derives a CoverCapability
 from a real Home Assistant cover entity.
 
 This is deliberately the ONE place in the cover-related code that imports
@@ -17,7 +17,7 @@ from homeassistant.helpers import entity_registry as er
 
 from .cover_control.cover_capabilities import CoverCapability, classify_cover_profile
 
-# ARCHITECTURE.md §6.1 "Zuverlässigkeits-Heuristik": integration domains
+# Reliability heuristic: integration domains
 # known to lack reliable position feedback even when they report
 # SET_POSITION support. Deliberately small and conservative - false
 # negatives here (treating an actually-reliable cover as unreliable) are
@@ -28,7 +28,7 @@ UNRELIABLE_INTEGRATIONS: frozenset[str] = frozenset({"somfy_rts"})
 
 
 class CapabilityDetector:
-    """ARCHITECTURE.md §6.1. detect() is read-only: it never sends a
+    """detect() is read-only: it never sends a
     command, never subscribes to anything - just inspects the current
     state and the entity registry once.
     """
@@ -99,7 +99,7 @@ class CapabilityDetector:
         integration_domain: str | None,
         supports_position: bool,
     ) -> bool:
-        """ARCHITECTURE.md §6.1 "Zuverlässigkeits-Heuristik"."""
+        """Heuristic: can the reported position of this cover be relied on?"""
         if assumed_state:
             return False
         if integration_domain in UNRELIABLE_INTEGRATIONS:

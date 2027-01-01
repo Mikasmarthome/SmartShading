@@ -1,4 +1,4 @@
-"""Per-window configuration. See ARCHITECTURE.md §3.0 / §3.1.
+"""Per-window configuration.
 
 SmartShading evaluates concrete windows, not facades - this is the central
 configuration unit the Decision Engine and State Machine operate on.
@@ -36,7 +36,7 @@ class WindowConfig:
     Fields are grouped into:
     - Identity & geometry: always window-specific, never inherited.
     - Execution context: points at the CoverGroup that physically drives
-      this window (ARCHITECTURE.md §3.0).
+      this window.
     - Behavior (inherited, overridable): the window-level layer of the
       Global -> Zone -> Window inheritance chain. These are None unless
       this specific window deviates from its zone/global default - read

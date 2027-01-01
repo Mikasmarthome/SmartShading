@@ -1,4 +1,4 @@
-"""Night/Day Lifecycle Engine. See ARCHITECTURE.md §5.6.
+"""Night/Day Lifecycle Engine.
 
 No Home Assistant dependency - takes the current time and sun elevation
 as plain inputs (already read by the coordinator every cycle for
@@ -746,12 +746,11 @@ def check_night_interval_active(
 
 
 class LifecycleEngine:
-    """ARCHITECTURE.md §5.6. Pure, single-call evaluation - no internal
+    """Pure, single-call evaluation - no internal
     clock, no background timers. The caller (Coordinator) is responsible
     for passing the previous LifecycleState so MORNING can be reported as
-    the one-cycle transition event it is documented to be (ARCHITECTURE.md
-    §4.1: "kein echter Zustand, aber Tracking"), rather than a state with
-    duration.
+    the one-cycle transition event it is meant to be (tracking
+    only), rather than a state with duration.
 
     The engine exposes active_profile() so the coordinator can read the
     current night_position / morning_position without re-deriving the schedule.
@@ -941,7 +940,7 @@ class LifecycleEngine:
 
 
 def _evaluate_trigger(trigger: NightTrigger | MorningTrigger, elevation_met: bool, time_met: bool) -> bool:
-    """ARCHITECTURE.md §5.6 trigger semantics:
+    """Trigger semantics:
     DISABLED -> never fires, SUN_ELEVATION -> elevation only,
     FIXED_TIME -> time only, BOTH -> either condition (OR).
 

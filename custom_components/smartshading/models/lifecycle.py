@@ -1,5 +1,4 @@
-"""Night/Day Lifecycle data model. See ARCHITECTURE.md §3.4 (NightDayLifecycleConfig)
-and §5.6 (Night/Day Lifecycle Engine). Pure dataclasses/enums - no Home
+"""Night/Day Lifecycle data model. Pure dataclasses/enums - no Home
 Assistant dependency, consistent with the rest of models/.
 """
 from __future__ import annotations
@@ -23,7 +22,7 @@ class LifecycleScheduleMode(Enum):
 
 
 class NightTrigger(Enum):
-    """ARCHITECTURE.md §3.4.
+    """What starts the night.
 
     Unchanged since before v1.2.0-beta.1 — still exactly these 4 values.
     See NightDayLifecycleConfig.night_sun_event for how a SUN_EVENT resolves
@@ -38,7 +37,7 @@ class NightTrigger(Enum):
 
 
 class MorningTrigger(Enum):
-    """ARCHITECTURE.md §3.4. Unchanged since before v1.2.0-beta.1 — see NightTrigger."""
+    """What starts the morning. Unchanged since before v1.2.0-beta.1 — see NightTrigger."""
 
     DISABLED = "disabled"
     SUN_ELEVATION = "sun_elevation"
@@ -65,11 +64,11 @@ class SunEvent(Enum):
 
 
 class LifecycleState(Enum):
-    """ARCHITECTURE.md §5.6.
+    """The phases of the night/day lifecycle.
 
     NIGHT and DAY/MORNING are fully implemented by LifecycleEngine
     (engines/lifecycle_engine.py). EVENING ("Übergang zu NIGHT") has no
-    documented trigger condition in §5.6 and is therefore not produced by
+    documented trigger condition and is therefore not produced by
     the engine yet - see the implementation's final report for why this is
     a deliberate placeholder, not an oversight.
     """

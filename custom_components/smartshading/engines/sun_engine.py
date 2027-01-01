@@ -1,5 +1,5 @@
 """Pure sun-position geometry relative to a window. No learning factors, no
-weather corrections - geometry only. See ARCHITECTURE.md §5.1.
+weather corrections - geometry only.
 """
 from __future__ import annotations
 
@@ -31,13 +31,11 @@ class SunPosition:
 
 @dataclass(frozen=True)
 class SunGeometry:
-    """Output of SunEngine.calculate() - ARCHITECTURE.md §5.1.
+    """Output of SunEngine.calculate().
 
     sun_azimuth/sun_elevation are the raw inputs echoed through, needed
-    because WindowExposure (§3.6) requires them alongside the
-    geometry-derived fields; ARCHITECTURE.md only defines them on
-    WindowExposure, not explicitly on SunGeometry's documented output -
-    this is a minor additive clarification, not a deviation.
+    because WindowExposure requires them alongside the
+    geometry-derived fields.
     """
 
     sun_azimuth: float
@@ -57,7 +55,7 @@ def normalize_angle_diff(angle: float) -> float:
 
 
 class SunEngine:
-    """Reine Geometrie (ARCHITECTURE.md §5.1) - no learning, no weather."""
+    """Pure geometry - no learning, no weather."""
 
     def calculate(
         self,
@@ -96,9 +94,9 @@ class SunEngine:
                 math.cos(math.radians(azimuth_delta)) * math.sin(math.radians(sun_position.elevation)),
             )
 
-        # NOTE (implementation concern): the overhang correction described
-        # in §5.1 ("blocked_elevation = atan(overhang_depth_m / window_height_m)")
-        # needs a window height, which WindowConfig (§3.1) does not model.
+        # NOTE (implementation concern): the overhang correction
+        # ("blocked_elevation = atan(overhang_depth_m / window_height_m)")
+        # needs a window height, which WindowConfig does not model.
         # overhang_depth_m is accepted here for interface stability but is
         # not yet factored into elevation_clipped - see final report.
         _ = overhang_depth_m  # intentionally unused until window height exists

@@ -1,14 +1,14 @@
-"""Unified capability model for heterogeneous cover hardware. See
-ARCHITECTURE.md §3.2, extended with explicit open/close/stop flags so that
+"""Unified capability model for heterogeneous cover hardware,
+with explicit open/close/stop flags so that
 open-close-only hardware (Somfy RTS, simple relay covers) is a first-class
 scenario rather than an edge case inferred from a single boolean.
 
-Naming note: field names follow ARCHITECTURE.md §3.2 exactly
+Naming note: field names follow the original design
 (`assumed_state`, `invert_position`) rather than the slightly different
 wording used when this phase was requested (`assumed_position`,
 `inverted_position`), to stay consistent with the already-approved
 architecture. `supports_stop`/`supports_open`/`supports_close` are new
-fields not yet in §3.2 - a deliberate, documented extension for the Somfy
+fields beyond it - a deliberate, documented extension for the Somfy
 RTS first-class requirement (see final report).
 """
 from __future__ import annotations
@@ -100,7 +100,7 @@ def classify_cover_profile(
 
 @dataclass
 class CoverCapability:
-    """ARCHITECTURE.md §3.2, extended with explicit action flags."""
+    """What one cover can do, with explicit action flags."""
 
     entity_id: str
 

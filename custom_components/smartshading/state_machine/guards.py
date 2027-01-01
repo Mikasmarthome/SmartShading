@@ -1,5 +1,5 @@
 """Stability guards: minimum state duration, minimum action interval,
-hysteresis, and position lock. See ARCHITECTURE.md §4.3, with the
+hysteresis, and position lock, with the
 minimum_state_duration vs. minimum_action_interval clarification added
 during the second audit round.
 """
@@ -10,8 +10,7 @@ from datetime import datetime, timedelta
 
 from .states import SAFETY_SHADING_STATES, ShadingState
 
-# States during which the shading position is locked (ARCHITECTURE.md §4.3,
-# "Position Lock - Kernregel").
+# States during which the shading position is locked.
 _POSITION_LOCKED_STATES: frozenset[ShadingState] = frozenset(
     {ShadingState.LIGHT_SHADE, ShadingState.NORMAL_SHADE, ShadingState.STRONG_SHADE}
 )
@@ -19,8 +18,7 @@ _POSITION_LOCKED_STATES: frozenset[ShadingState] = frozenset(
 
 @dataclass(frozen=True)
 class HysteresisConfig:
-    """Entry/exit thresholds for a shade state (ARCHITECTURE.md §4.3,
-    "Hysterese-Beispiele"). Exit is always less aggressive than entry."""
+    """Entry/exit thresholds for a shade state. Exit is always less aggressive than entry."""
 
     entry_threshold_wm2: float
     exit_threshold_wm2: float
@@ -28,7 +26,7 @@ class HysteresisConfig:
 
 @dataclass
 class StateGuardConfig:
-    """Mirrors ARCHITECTURE.md §4.3 StateGuardConfig exactly."""
+    """Settings of the StateGuard."""
 
     minimum_state_duration: dict[ShadingState, timedelta] = field(default_factory=dict)
     minimum_action_interval: timedelta = timedelta(minutes=3)
@@ -40,14 +38,13 @@ class StateGuardConfig:
 class StateGuard:
     """Per-window stability guard.
 
-    Two independent, separately tracked mechanisms (ARCHITECTURE.md §4.3
-    clarification):
+    Two independent, separately tracked mechanisms:
 
     - is_locked(): protects *state transitions* (minimum_state_duration).
       Only ever consulted for de-escalations - state_machine.transitions
       .bypasses_guard() decides when that is the case (escalations,
       lifecycle-direct exits, MANUAL_OVERRIDE/STORM_SAFE/WIND_SAFE exits
-      all skip this check entirely, per the §5.7 P0-1 fix).
+      all skip this check entirely).
     - can_send_action(): protects *cover commands* (minimum_action_interval).
       STORM_SAFE, WIND_SAFE and RAIN_SAFE (Tier-1 Safety) always bypass this.
     """
@@ -77,8 +74,7 @@ class StateGuard:
         baseline exactly.
 
         Callers must only invoke this for transitions where
-        state_machine.transitions.bypasses_guard() returned False - see
-        ARCHITECTURE.md §5.7 step 9.
+        state_machine.transitions.bypasses_guard() returned False.
         """
         min_duration = self._config.minimum_state_duration.get(current_state)
         if min_duration is None and extra_hold == timedelta(0):
@@ -94,8 +90,8 @@ class StateGuard:
     def can_send_action(self, window_id: str, proposed_state: ShadingState, now: datetime) -> bool:
         """True if a cover command may be sent now.
 
-        STORM_SAFE, WIND_SAFE and RAIN_SAFE (Tier-1 Safety, ARCHITECTURE.md
-        §4.3) always bypass minimum_action_interval - immediate cover
+        STORM_SAFE, WIND_SAFE and RAIN_SAFE (Tier-1 Safety)
+        always bypass minimum_action_interval - immediate cover
         retraction must never be throttled by a prior command's cooldown.
         """
         if proposed_state in SAFETY_SHADING_STATES:
@@ -107,7 +103,7 @@ class StateGuard:
 
     def is_position_locked(self, current_state: ShadingState) -> bool:
         """True if the cover position is locked during the current shading
-        phase (ARCHITECTURE.md §4.3, "Position Lock - Kernregel")."""
+        phase."""
         if not self._config.position_lock_during_shading:
             return False
         return current_state in _POSITION_LOCKED_STATES

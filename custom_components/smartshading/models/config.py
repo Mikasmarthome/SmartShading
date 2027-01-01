@@ -1,4 +1,4 @@
-"""Global defaults and the cross-level config resolver. See ARCHITECTURE.md §3.1."""
+"""Global defaults and the cross-level config resolver."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 @dataclass
 class GlobalDefaults:
     """Mandatory fallback values - the lowest level of the
-    Global -> Zone -> Window inheritance chain (ARCHITECTURE.md §3.1).
+    Global -> Zone -> Window inheritance chain.
 
     Every field here always has a concrete value. ZoneConfig and the
     override portion of WindowConfig carry the same field names as
@@ -29,7 +29,7 @@ class GlobalDefaults:
     tolerance_end: float = 60.0
     night_shading_enabled: bool = True
     absence_shading_enabled: bool = True
-    absence_position: int = 30  # ARCHITECTURE.md §3.1 P0-2: mostly closed, not fully closed
+    absence_position: int = 30  # mostly closed, not fully closed
     learning_enabled: bool = True
     comfort_profile_id: str = "default"
     lifecycle_config_id: str = "default"
@@ -47,9 +47,8 @@ class ShadePositionDefaults:
     """Simple starting values for cover target position per shading
     intensity (architecture review, 2026-06-16 - starting values).
 
-    Deliberately NOT the full PositionCalculator (ARCHITECTURE.md §5.7,
-    step 11) - that engine computes a target position continuously from
-    exposure/comfort and does not exist yet. These three values are a
+    Deliberately NOT the full PositionCalculator - that engine computes a
+    target position continuously from exposure/comfort and does not exist yet. These three values are a
     placeholder lookup a future simple PositionCalculator can start from,
     and what the Config Flow's "Grundverhalten" step collects for now.
     """
@@ -61,7 +60,7 @@ class ShadePositionDefaults:
 
 class ConfigResolver:
     """Resolves a single field through Window override > Zone default >
-    Global default (ARCHITECTURE.md §3.1).
+    Global default.
 
     Engines must always read resolved values through this resolver (or a
     future pre-resolved view such as ResolvedWindowConfig) - never read

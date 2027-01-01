@@ -1,5 +1,4 @@
 """Effective per-window exposure: geometry x weather x learning x season.
-See ARCHITECTURE.md §5.2.
 """
 from __future__ import annotations
 
@@ -63,7 +62,7 @@ def compute_low_angle_direct_glare_wm2(
 
 @dataclass(frozen=True)
 class WindowExposure:
-    """ARCHITECTURE.md §3.6."""
+    """Effective sun exposure of one window at one point in time."""
 
     window_id: str
     timestamp: datetime
@@ -95,12 +94,12 @@ class WindowExposure:
 
 class ExposureEngine:
     """Combines sun geometry with weather, learning and seasonal correction
-    into an effective per-window exposure (ARCHITECTURE.md §5.2).
+    into an effective per-window exposure.
 
     learned_solar_impact_factor and seasonal_factor are accepted as plain
     floats (default 1.0 = "no adjustment yet") rather than a full
     LearningRecord/Season type - the Learning Engine is explicitly out of
-    scope for this phase (see ARCHITECTURE.md §16.3 future placeholder).
+    scope for this phase.
     This matches the documented fallback behavior ("1.0 wenn kein Lernen")
     without anticipating the Learning Engine's eventual data model.
     """

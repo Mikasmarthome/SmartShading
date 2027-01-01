@@ -1,5 +1,4 @@
-"""Shared base entity for all SmartShading per-window entities
-(ARCHITECTURE.md §2 `entities/base.py`).
+"""Shared base entity for all SmartShading per-window entities.
 
 All window entities are assigned to their zone's device rather than creating
 a separate per-window device.  This produces a zone-centric UI where one

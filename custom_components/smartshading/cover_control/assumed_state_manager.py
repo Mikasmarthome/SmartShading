@@ -1,15 +1,14 @@
 """Assumed-state management for covers without reliable position feedback
-(Somfy RTS, ESP Somfy, other RF systems). Implements ARCHITECTURE.md §6.2
-exactly: AssumedPositionState, confidence/uncertainty model, restart-during-
+(Somfy RTS, ESP Somfy, other RF systems):
+AssumedPositionState, confidence/uncertainty model, restart-during-
 travel handling, drift suspicion, and reference-travel (endstop)
 calibration.
 
 No Home Assistant dependencies. As of T16, this module is fully wired into
 the coordinator:
   - is_position_trustworthy() gates CommandFilter's position-tolerance
-    check (widened when confidence is low, ARCHITECTURE.md §6.2's "Anwendung
-    in der Decision Engine") — coordinator.py, before every CommandFilter
-    call.
+    check (widened when confidence is low) — coordinator.py, before every
+    CommandFilter call.
   - initialize_from_restore()/export_for_restore() are used by
     engines/learning_persistence.py's save/restore path, so confidence/
     uncertainty/drift-suspicion state survives a HA restart or config-entry
@@ -37,7 +36,7 @@ DEFAULT_MAX_SILENCE_DURATION = timedelta(days=7)
 DEFAULT_CONFIDENCE_HALF_LIFE = timedelta(days=30)
 DEFAULT_RESTART_PENALTY_FACTOR = 0.5
 DEFAULT_UNCERTAINTY_INCREMENT_PCT = 2.0
-DEFAULT_LOW_CONFIDENCE_THRESHOLD = 0.5  # ARCHITECTURE.md §6.2 "Anwendung in der Decision Engine"
+DEFAULT_LOW_CONFIDENCE_THRESHOLD = 0.5  # below this, see is_position_trustworthy()
 
 # Confidence Level bands (2026-06-16, Capability Detector round) - display
 # labels over the continuous confidence value. Does not change the
@@ -67,7 +66,7 @@ _MAX_UNCERTAINTY_PCT = 100.0
 
 @dataclass
 class AssumedPositionState:
-    """ARCHITECTURE.md §6.2 - exact field set."""
+    """The assumed position of one cover and how far it can be trusted."""
 
     cover_id: str
     assumed_position: int
@@ -141,7 +140,7 @@ class AssumedStateManager:
 
         For covers WITHOUT reliable feedback (Somfy RTS etc.), this models
         one more "travel without external confirmation":
-        position_uncertainty_pct grows with each one (§6.2), up to 100 %.
+        position_uncertainty_pct grows with each one, up to 100 %.
         """
         record = self._records.get(cover_id)
 
@@ -208,8 +207,8 @@ class AssumedStateManager:
         observed once is not a calibration event.
 
         Reserve update() for once SmartShading itself sends a command
-        (later phase) - that is the only case ARCHITECTURE.md §6.2 intends
-        position_uncertainty_pct to grow for.
+        (later phase) - that is the only case
+        position_uncertainty_pct is meant to grow for.
         """
         if has_reliable_position_feedback:
             existing = self._records.get(cover_id)
@@ -287,15 +286,15 @@ class AssumedStateManager:
         return state.is_drift_suspected if state is not None else False
 
     def is_position_trustworthy(self, cover_id: str, now: datetime) -> bool:
-        """ARCHITECTURE.md §6.2 "Anwendung in der Decision Engine": below
-        this, the Decision Engine should widen position_tolerance instead
+        """False below DEFAULT_LOW_CONFIDENCE_THRESHOLD:
+        then the Decision Engine should widen position_tolerance instead
         of issuing more frequent corrective commands."""
         state = self.get_state(cover_id, now)
         if state is None:
             return False
         return state.confidence >= DEFAULT_LOW_CONFIDENCE_THRESHOLD
 
-    # -- Internal confidence/drift model (§6.2) --
+    # -- Internal confidence/drift model --
 
     def _compute_confidence(self, record: AssumedPositionState, now: datetime) -> float:
         time_decay_factor = self._time_decay_factor(record.last_known_good_at, now)
@@ -324,7 +323,7 @@ class AssumedStateManager:
 
     def _compute_drift_suspected(self, record: AssumedPositionState, now: datetime) -> bool:
         if record.interrupted_travel:
-            return True  # "Drift sicher" per §6.2
+            return True  # drift is certain
         reference = record.last_commanded_at or record.last_known_good_at
         silence_s = (now - reference).total_seconds()
         if silence_s > self._config.max_silence_duration.total_seconds():

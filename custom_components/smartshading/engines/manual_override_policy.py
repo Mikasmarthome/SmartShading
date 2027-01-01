@@ -21,7 +21,7 @@ Does not call OverrideDetector — the caller (TierOrchestrator) passes the
 already-resolved `active_override` and the already-computed Tier 3/4/5
 winning candidate.
 
-Policy matrix (ARCHITECTURE.md-equivalent, T7):
+Policy matrix (T7):
     No active override        → candidate unchanged.
     SAFETY candidate          → always allowed (defensive; SAFETY candidates
                                  never actually reach this function in

@@ -149,7 +149,7 @@ _GUARANTEED_EVENT_TYPES = frozenset({
 # each is a genuine one-shot occurrence, not a repeated "still holding" state.
 _NEVER_AGGREGATE_EVENT_TYPES = frozenset({"dispatch_sent", "dispatch_failed"})
 
-# T21 Phase D severity model (see ARCHITECTURE / T21 Phase D report): a small,
+# T21 Phase D severity model: a small,
 # explicit event_type -> severity mapping instead of a single is_critical bool.
 # "critical" is reserved for genuine safety-relevant/system-wide failures that
 # do not exist among today's decision-trace-derived event types (none of the

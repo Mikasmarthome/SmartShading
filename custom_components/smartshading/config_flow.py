@@ -1,4 +1,4 @@
-"""Config Flow and Options Flow for SmartShading (ARCHITECTURE.md §7).
+"""Config Flow and Options Flow for SmartShading.
 
 Architecture: one config entry per zone.  Each "Eintrag hinzufügen" click
 creates a new SmartShading entry for one zone.  Multiple entries are allowed
@@ -461,7 +461,7 @@ def _elevation_to_preset(elevation: float, presets: dict[str, float]) -> str:
 def _resolve_azimuth(user_input: dict[str, Any]) -> float | None:
     """Resolve the chosen compass direction (or custom value) to a plain
     azimuth float. Returns None if a custom azimuth was required but not
-    supplied/invalid - WindowConfig.azimuth (§3.1) is always a float
+    supplied/invalid - WindowConfig.azimuth is always a float
     internally, regardless of which UI path was used to get there.
     """
     direction = user_input[CONF_COMPASS_DIRECTION]
@@ -869,7 +869,7 @@ class _ScheduleWizard:
 
 
 class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=DOMAIN):
-    """ARCHITECTURE.md §7 Config Flow, simplified scope."""
+    """Config Flow, simplified scope."""
 
     VERSION = 1
     # 2: zone settings are stored explicitly (PA-2b); entries below are migrated by
@@ -1208,7 +1208,7 @@ class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=
         )
         return self.async_show_form(step_id="window", data_schema=schema, errors=errors)
 
-    # -- Step 7: assign covers via a new CoverGroup (Window -> CoverGroup, §3.0) --
+    # -- Step 7: assign covers via a new CoverGroup (Window -> CoverGroup) --
 
     async def async_step_cover_group(
         self, user_input: dict[str, Any] | None = None

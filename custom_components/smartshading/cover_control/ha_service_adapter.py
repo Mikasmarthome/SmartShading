@@ -78,7 +78,7 @@ Each gate is evaluated in order; the first matching gate produces the result.
 SENT_AT_UTC ON EXCEPTION
 -------------------------
 When async_call() raises, sent_at_utc is set to now_utc — the call was started,
-which begins the global 1.0 s dispatch interval regardless of outcome.
+which begins the global 2.0 s dispatch interval regardless of outcome.
 For MOVE_TO_POSITION_AND_TILT where position succeeded but tilt raised:
 status=SENT, sent_at_utc reflects the position dispatch time and tilt_error
 names the failed tilt.  Only NOT_ATTEMPTED and BLOCKED leave sent_at_utc as None

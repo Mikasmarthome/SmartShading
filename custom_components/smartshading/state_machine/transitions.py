@@ -1,9 +1,8 @@
 """Transition rules: escalation, de-escalation, and guard-bypass logic.
 
-Implements the corrected Decision Engine guard rule from ARCHITECTURE.md
-§5.7 (P0-1 audit fix) together with the explicit "direct, ungated"
-transitions from §4.4 and the MANUAL_OVERRIDE / STORM_SAFE exit carve-outs
-from §4.5 / §4.6 / §4.3.
+Implements the corrected Decision Engine guard rule together
+with the explicit "direct, ungated" transitions and the MANUAL_OVERRIDE /
+STORM_SAFE exit carve-outs.
 
 This module only decides *whether a guard should even be consulted* for a
 given (current, proposed) pair. It does not itself decide *what* the
@@ -14,7 +13,7 @@ from __future__ import annotations
 
 from .states import SAFETY_SHADING_STATES, ShadingState, priority
 
-# ARCHITECTURE.md §4.4 "Direkt (ohne Deeskalation)": lifecycle- or
+# Direct transitions: lifecycle- or
 # presence-driven exits that bypass the normal hysteresis/guard check even
 # though they are priority-decreasing (de-escalations by rank).
 LIFECYCLE_DIRECT_TRANSITIONS: frozenset[tuple[ShadingState, ShadingState]] = frozenset(
@@ -26,7 +25,7 @@ LIFECYCLE_DIRECT_TRANSITIONS: frozenset[tuple[ShadingState, ShadingState]] = fro
 
 
 def is_escalation(current: ShadingState, proposed: ShadingState) -> bool:
-    """True if proposed has strictly higher priority than current (§5.7, rule 3)."""
+    """True if proposed has strictly higher priority than current."""
     return priority(proposed) < priority(current)
 
 
@@ -36,17 +35,17 @@ def bypasses_guard(current: ShadingState, proposed: ShadingState) -> bool:
 
     Covers, in order:
     1. No-op (proposed == current) - trivially nothing to gate.
-    2. Escalation (§5.7 rule 3) - always allowed, this is what makes
-       STORM_SAFE and MANUAL_OVERRIDE detection un-blockable (§5.7 rules
-       5-6), since both sit at the top of the priority order (§4.1).
-    3. Lifecycle-driven direct exits (§4.4): NIGHT_CLOSED -> OPEN and
+    2. Escalation - always allowed, this is what makes
+       STORM_SAFE and MANUAL_OVERRIDE detection un-blockable, since
+       both sit at the top of the priority order.
+    3. Lifecycle-driven direct exits: NIGHT_CLOSED -> OPEN and
        ABSENCE_CLOSED -> OPEN are driven by the Lifecycle/presence signal
        itself, not by hysteresis, and must not be re-delayed by
        minimum_state_duration.
-    4. Ending MANUAL_OVERRIDE (§4.5 clarification): a timeout or explicit
+    4. Ending MANUAL_OVERRIDE: a timeout or explicit
        user reset must not be re-delayed by minimum_state_duration - that
        would silently re-extend an override that has already ended.
-    5. Leaving a Tier-1 Safety state — STORM_SAFE (§4.6), WIND_SAFE or
+    5. Leaving a Tier-1 Safety state — STORM_SAFE, WIND_SAFE or
        RAIN_SAFE: the respective clear-hysteresis (RAIN_SAFE: dry cooldown)
        already gates *when* the evaluator proposes leaving the safety state;
        once proposed, the return to the previous state must not be

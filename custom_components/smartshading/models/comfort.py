@@ -1,6 +1,6 @@
-"""Comfort data model for SmartShading (ARCHITECTURE.md §3.3 and §5.5).
+"""Comfort data model for SmartShading.
 
-ComfortProfile holds the full per-zone comfort configuration as documented.
+ComfortProfile holds the full per-zone comfort configuration.
 ComfortConfig is the flatter, compact representation that the Config Flow
 collects and config_entry_data.py serialises - no zone-level inheritance or
 goal-list overhead for this version.
@@ -9,7 +9,7 @@ ComfortAssessment is the output of one ComfortEngine.assess() call.
 All are pure dataclasses - no Home Assistant imports, no logic here.
 
 Scope: HEAT_PROTECTION, GLARE_PROTECTION, SOLAR_GAIN.
-PRIVACY and DAYLIGHT are registered as ComfortGoalType values per §3.3 but
+PRIVACY and DAYLIGHT are registered as ComfortGoalType values but
 are not evaluated by the Comfort Engine in this version.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from enum import Enum
 
 
 class ComfortGoalType(Enum):
-    """ARCHITECTURE.md §3.3 - all documented comfort goal types."""
+    """All comfort goal types."""
 
     HEAT_PROTECTION = "heat_protection"
     GLARE = "glare"
@@ -30,7 +30,7 @@ class ComfortGoalType(Enum):
 
 @dataclass
 class ComfortGoal:
-    """ARCHITECTURE.md §3.3 - one enabled/disabled comfort goal with priority."""
+    """One enabled/disabled comfort goal with priority."""
 
     type: ComfortGoalType
     enabled: bool
@@ -39,7 +39,7 @@ class ComfortGoal:
 
 @dataclass
 class ComfortProfile:
-    """ARCHITECTURE.md §3.3 - per-zone comfort configuration (full model).
+    """Per-zone comfort configuration (full model).
 
     Used by the full Comfort Engine path (a later extension). In this version the
     Coordinator reads ComfortConfig directly instead of ComfortProfile.
@@ -49,7 +49,7 @@ class ComfortProfile:
     name: str = "Default"
     goals: list[ComfortGoal] = field(default_factory=list)
 
-    # Indoor temperature (optional per §3.3 and architecture decision)
+    # Indoor temperature (optional)
     indoor_temp_entity_id: str | None = None
     target_indoor_temp_c: float | None = None
     max_indoor_temp_c: float | None = None
@@ -91,11 +91,11 @@ class ComfortConfig:
 
 @dataclass(frozen=True)
 class ComfortAssessment:
-    """ARCHITECTURE.md §5.5 - result of one ComfortEngine.assess() call.
+    """Result of one ComfortEngine.assess() call.
 
     Fields: the three active comfort goals plus the temperature readings
     used to reach the decision. privacy_needed and daylight_comfortable are
-    documented in §5.5 but are not implemented in this version.
+    not implemented in this version.
     """
 
     heat_protection_needed: bool

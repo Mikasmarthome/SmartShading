@@ -10,7 +10,7 @@ this module), and it was invisible in the support export.
 After T16:
   - CommandFilter.evaluate(position_confidence_low=True) widens the
     position-tolerance check instead of issuing corrective commands against
-    an assumed position we are not confident about (ARCHITECTURE.md §6.2).
+    an assumed position we are not confident about.
   - learning_persistence.py serializes/deserializes AssumedStateManager
     records exactly like current_states/active_overrides; the coordinator
     restores them via initialize_from_restore() before the first dispatch

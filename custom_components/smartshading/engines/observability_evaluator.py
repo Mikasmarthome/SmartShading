@@ -1,7 +1,7 @@
 """Observation helpers for the SmartShading coordinator.
 
 Contains:
-  HYSTERESIS_THRESHOLDS — W/m² entry/exit thresholds (ARCHITECTURE.md §4.3).
+  HYSTERESIS_THRESHOLDS — W/m² entry/exit thresholds.
   build_reason()        — human/machine-readable reason for the active state.
   build_next_action()   — display-only action preview for sensor attributes.
   CoverPositionObservation — cover position data snapshot.
@@ -24,7 +24,7 @@ from .learning_store import LearningStore
 
 _LOGGER = logging.getLogger(__name__)
 
-# ARCHITECTURE.md §4.3 "Hysterese-Beispiele" - entry/exit thresholds in W/m².
+# Entry/exit thresholds in W/m².
 HYSTERESIS_THRESHOLDS: dict[ShadingState, HysteresisConfig] = {
     ShadingState.LIGHT_SHADE: HysteresisConfig(entry_threshold_wm2=150.0, exit_threshold_wm2=100.0),
     ShadingState.NORMAL_SHADE: HysteresisConfig(entry_threshold_wm2=300.0, exit_threshold_wm2=220.0),
@@ -36,7 +36,7 @@ def build_reason(
     state: ShadingState,
     comfort: ComfortAssessment | None = None,
 ) -> tuple[str, str]:
-    """Human-readable + machine-readable reason (ARCHITECTURE.md §3.5).
+    """Human-readable + machine-readable reason.
 
     When a ComfortAssessment is supplied the reason reflects the active
     comfort goal that raised or held the state (Comfort Engine phase,
@@ -74,7 +74,7 @@ def build_next_action(
     target_position_ha: int | None = None,
 ) -> str:
     """Display-only preview of what a future PositionCalculator
-    (ARCHITECTURE.md §5.7 step 11) would do - no command is ever sent in
+    would do - no command is ever sent in
     this phase.
 
     v1.1.2 field fix: ShadingState.NIGHT_VENT and ShadingState.RAIN_SAFE were
@@ -125,7 +125,7 @@ class CoverPositionObservation:
     """What the cover_position sensor displays (Capability Detector round,
     2026-06-16). Read-only observation - never produced by sending a
     command, only by reading Home Assistant state and the
-    AssumedStateManager (ARCHITECTURE.md §6.2).
+    AssumedStateManager.
     """
 
     actual_position: int | None           # HA convention: 0=closed, 100=open

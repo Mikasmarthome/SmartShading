@@ -1,4 +1,4 @@
-"""Zone configuration - the comfort context. See ARCHITECTURE.md §3.0 / §3.1."""
+"""Zone configuration - the comfort context."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -10,7 +10,7 @@ from .zone_execution_config import ZoneExecutionConfig
 class ZoneConfig:
     """A zone groups one or more windows that share comfort context
     (indoor temperature, presence, comfort profile) - e.g. a room with a
-    south and a west window (ARCHITECTURE.md §3.0).
+    south and a west window.
 
     All fields besides id/name are optional: None means "inherit from
     GlobalDefaults" (see ConfigResolver in models/config.py). A window may

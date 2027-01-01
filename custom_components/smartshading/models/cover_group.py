@@ -1,5 +1,5 @@
 """Execution context: one or more covers driven together for a single
-window. See ARCHITECTURE.md §3.1, "CoverGroup - Ausführungskontext".
+window.
 """
 from __future__ import annotations
 
@@ -166,7 +166,7 @@ def default_hardware_settings(hardware_type: CoverHardwareType) -> dict:
 class CoverGroup:
     """1:1 to exactly one window (window_id). Knows nothing about comfort
     or exposure - it only executes what the Decision Engine computed for
-    "its" window (ARCHITECTURE.md §3.0/§3.1).
+    "its" window.
     """
 
     id: str

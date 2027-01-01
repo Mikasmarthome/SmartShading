@@ -1,4 +1,4 @@
-"""SmartShading sensors (ARCHITECTURE.md §8.1, simplified observability
+"""SmartShading sensors (simplified observability
 scope, 2026-06-16).
 
 Applies a sensor-UX design lesson: one main "state" sensor with

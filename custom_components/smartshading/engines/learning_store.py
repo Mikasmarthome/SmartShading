@@ -13,7 +13,7 @@ Architecture invariants:
   - Query results are newest-first throughout (most recent data is most
     relevant for display and for the Learning Engine).
 
-Default capacities (documented in ARCHITECTURE.md §Learning):
+Default capacities:
   transitions : 500 per window  (~500 state changes; normal usage << this)
   overrides   : 200 per window  (manual interventions; high churn is a signal)
   snapshots   : 2000 per window (~20 days at a 15-minute snapshot interval)

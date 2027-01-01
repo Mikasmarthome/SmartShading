@@ -1,4 +1,4 @@
-"""Comfort Engine (ARCHITECTURE.md §5.5).
+"""Comfort Engine.
 
 Stateless data provider for comfort-goal assessment. Used by the
 Coordinator to populate WindowObservation.comfort_assessment (sensor
@@ -19,7 +19,7 @@ from ..models.state import ReasonCode
 
 
 class ComfortEngine:
-    """ARCHITECTURE.md §5.5 - stateless, single-call comfort assessment.
+    """Stateless, single-call comfort assessment.
 
     assess() never raises: all inputs except `config` may be None or
     unavailable. The same "never crash on absent data" principle used

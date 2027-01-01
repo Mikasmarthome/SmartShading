@@ -3,7 +3,7 @@ repeatably to a real window contact open/close, with no dependency on the
 normal coordinator cycle, minimum_action_interval, catch_up_done, or any
 BehaviorMode:hold.
 
-Root cause (confirmed by code inspection, ARCHITECTURE.md §5.7):
+Root cause (confirmed by code inspection):
   state_machine.transitions.bypasses_guard() exempts NIGHT_VENT -> NIGHT_CLOSED
   from StateGuard.is_locked() only because it is already an *escalation* by
   rank (NIGHT_VENT priority 25 -> NIGHT_CLOSED priority 20). The reverse

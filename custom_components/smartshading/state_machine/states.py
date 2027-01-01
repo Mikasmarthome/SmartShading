@@ -1,9 +1,8 @@
-"""Shading state enum and priority model. See ARCHITECTURE.md §4.1.
+"""Shading state enum and priority model.
 
-Only the nine current states are defined here. MORNING_OPEN is documented in
-ARCHITECTURE.md §4.1 as a tracking-only label for a lifecycle transition,
-not a real ShadingState, and is therefore intentionally not a member of
-this enum.
+Only the eleven current states are defined here. MORNING_OPEN is a
+tracking-only label for a lifecycle transition, not a real ShadingState, and
+is therefore intentionally not a member of this enum.
 
 Priority uses a gap-based scheme (ranks 1–9 for Tier-1 Safety, then
 multiples of 10) so that future Tier-1 states can be inserted without
@@ -21,7 +20,7 @@ from enum import Enum
 
 
 class ShadingState(Enum):
-    """The eleven approved shading states (ARCHITECTURE.md §4.1).
+    """The eleven approved shading states.
 
     Tier 1 Safety cluster (ranks 1–9):
       STORM_SAFE — always active; structural storm damage affects all exterior covers.
@@ -45,7 +44,7 @@ class ShadingState(Enum):
     OPEN            = "open"
 
 
-# Priority rank per ARCHITECTURE.md §4.1 — 1 is the highest priority.
+# Priority rank — 1 is the highest priority.
 # Lower number always wins: a state with a lower rank may always escalate
 # over a state with a higher rank (see state_machine.transitions).
 #

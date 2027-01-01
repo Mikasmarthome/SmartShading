@@ -57,7 +57,7 @@ from .position_semantics import (
     to_ha_position,
 )
 
-# T16: ARCHITECTURE.md §6.2 "Anwendung in der Decision Engine" — when a
+# T16: when a
 # cover's assumed position is no longer trustworthy (AssumedStateManager
 # confidence below its threshold), the tolerance check should widen instead
 # of issuing more frequent corrective commands against a position we are not
@@ -306,7 +306,7 @@ class CommandFilter:
             path. Does not bypass is_safety.
         position_confidence_low:
             True when AssumedStateManager.is_position_trustworthy() is False
-            for this cover (T16, ARCHITECTURE.md §6.2). Widens the
+            for this cover (T16). Widens the
             position-tolerance check instead of issuing a corrective command
             against a position we are no longer confident about — a cover
             without reliable feedback whose assumed position has decayed in
@@ -399,7 +399,7 @@ class CommandFilter:
         # T16: when position_confidence_low is True, the tolerance widens
         # (LOW_CONFIDENCE_TOLERANCE_MULTIPLIER) instead of trusting an
         # uncertain assumed position enough to keep issuing corrective
-        # commands — see ARCHITECTURE.md §6.2.
+        # commands.
         # ------------------------------------------------------------------
         _effective_tolerance = execution_capability.position_tolerance
         if position_confidence_low:

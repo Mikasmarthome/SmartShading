@@ -1,10 +1,8 @@
-"""Data records describing a window's current shading state. See
-ARCHITECTURE.md §3.5.
+"""Data records describing a window's current shading state.
 
 The ShadingState enum itself (with priorities) lives in
-state_machine/states.py, per the original module split in ARCHITECTURE.md
-§2.  This module only holds data *about* a state instance, not the state
-space itself.
+state_machine/states.py.  This module only holds data *about* a state
+instance, not the state space itself.
 """
 from __future__ import annotations
 
@@ -12,8 +10,9 @@ from enum import Enum
 
 
 class ReasonCode(Enum):
-    """Machine-readable reason for the current ShadeState (ARCHITECTURE.md
-    §3.5). Kept minimal for the current states; extended as later phases
+    """Machine-readable reason for the current ShadeState.
+
+    Kept minimal for the current states; extended as later phases
     (Forecast/Comfort/Learning Engine) add new reasons.
     """
 

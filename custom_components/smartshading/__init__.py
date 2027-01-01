@@ -1,5 +1,5 @@
 """SmartShading - local Home Assistant integration for intelligent,
-state-based control of shading systems (ARCHITECTURE.md §1).
+state-based control of shading systems.
 
 Entry type architecture (v1.0 System Entry Separation)
 -------------------------------------------------------

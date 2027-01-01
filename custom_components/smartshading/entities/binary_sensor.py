@@ -1,4 +1,4 @@
-"""SmartShading binary sensors (ARCHITECTURE.md §8.2, simplified
+"""SmartShading binary sensors (simplified
 observability scope, 2026-06-16).
 
 Observability cleanup (2026-06-16): renamed from "Sun Active" to "Window

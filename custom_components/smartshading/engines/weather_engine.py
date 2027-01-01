@@ -1,4 +1,4 @@
-"""Weather evaluation helpers. See ARCHITECTURE.md §5.3.
+"""Weather evaluation helpers.
 
 Pure math/logic (radiation estimate, storm classification, HA weather-state
 parsing) — reading a live weather source is done directly in coordinator.py,
@@ -11,7 +11,7 @@ from enum import Enum
 
 
 class WeatherCondition(Enum):
-    """ARCHITECTURE.md §3.7."""
+    """Weather conditions SmartShading distinguishes."""
 
     CLEAR = "clear"
     PARTLY_CLOUDY = "partly_cloudy"
@@ -156,7 +156,7 @@ def classify_wind_band(
 
 
 class WeatherEngine:
-    """Evaluates the configured weather source (ARCHITECTURE.md §5.3)."""
+    """Evaluates the configured weather source."""
 
     @staticmethod
     def calculate_effective_radiation(
@@ -164,8 +164,7 @@ class WeatherEngine:
         cloud_cover_pct: float,
         solar_constant_wm2: float = DEFAULT_SOLAR_CONSTANT_WM2,
     ) -> float:
-        """Fallback radiation estimate when no dedicated sensor exists
-        (ARCHITECTURE.md §5.3, "Solarstrahlung-Berechnung")."""
+        """Fallback radiation estimate when no dedicated sensor exists."""
         if sun_elevation_deg <= 0.0:
             return 0.0
         cloud_factor = max(0.0, min(1.0, cloud_cover_pct / 100.0)) * 0.85
@@ -177,7 +176,7 @@ class WeatherEngine:
         wind_gust_ms: float,
         storm_wind_threshold_ms: float = DEFAULT_STORM_WIND_THRESHOLD_MS,
     ) -> bool:
-        """ARCHITECTURE.md §4.6 STORM_SAFE entry conditions (weather part)."""
+        """STORM_SAFE entry conditions (weather part)."""
         return condition in STORM_CONDITIONS or wind_gust_ms >= storm_wind_threshold_ms
 
     @staticmethod
@@ -202,8 +201,8 @@ class WeatherEngine:
 
         Returns None for `None`, "unknown", "unavailable", empty strings,
         or anything else that cannot be converted - never raises. Used to
-        read optional weather/solar sensors (ARCHITECTURE.md §5.3
-        "Multi-tier sensor fallback") without crashing the update cycle
+        read optional weather/solar sensors
+        (multi-tier sensor fallback) without crashing the update cycle
         when a sensor is misconfigured or temporarily unavailable.
         """
         if raw_value is None:

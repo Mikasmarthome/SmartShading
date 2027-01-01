@@ -48,10 +48,10 @@ DATA_RETIREMENT_LOCK = "system_retirement_lock"        # asyncio.Lock: one retir
 DATA_ZONE_MIGRATION_FAILURES = "zone_migration_failures"  # entry_id -> "persistence" | "unverifiable"
 DATA_COVER_OWNERSHIP = "cover_ownership"   # CoverOwnershipRegistry instance (A4)
 
-# ARCHITECTURE.md §9 Coordinator.
+# Coordinator.
 DEFAULT_UPDATE_INTERVAL = timedelta(minutes=5)
 
-# --- Config Flow (ARCHITECTURE.md §7) ---
+# --- Config Flow ---
 
 CONF_ZONE_NAME = "zone_name"
 CONF_WINDOW_NAME = "window_name"
@@ -260,9 +260,9 @@ DEFAULT_ABSENCE_POSITION = 10
 # Sentinel value for the "I'll enter my own azimuth" compass-direction option.
 CUSTOM_AZIMUTH_OPTION = "custom"
 
-# User-friendly compass directions (ARCHITECTURE.md architecture review,
+# User-friendly compass directions (architecture review,
 # 2026-06-16): internally SmartShading always works with a plain azimuth
-# float (WindowConfig.azimuth, §3.1) - these are only Config Flow UX sugar.
+# float (WindowConfig.azimuth) - these are only Config Flow UX sugar.
 COMPASS_AZIMUTHS: dict[str, float] = {
     "north": 0.0,
     "northeast": 45.0,
@@ -317,8 +317,8 @@ CONF_OVERRIDE_DURATION_MIN = "override_duration_min"
 CONF_OVERRIDE_NIGHT_DURATION_MIN = "override_night_duration_min"
 CONF_OVERRIDE_DETECTION_TOLERANCE = "override_detection_tolerance"
 # T21 Phase C2: a zone may defer its whole Manual Override policy (every
-# field above except detection_tolerance, which stays zone-only — see
-# ARCHITECTURE ownership analysis) to the System entry's global default.
+# field above except detection_tolerance, which stays zone-only)
+# to the System entry's global default.
 CONF_OVERRIDE_USE_SYSTEM_DEFAULT = "override_use_system_default"
 
 DEFAULT_OVERRIDE_DURATION_MIN = 120

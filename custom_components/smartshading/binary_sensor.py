@@ -1,6 +1,5 @@
 """Platform entry point required by Home Assistant's loader. Implementation
-lives in entities/binary_sensor.py, per the entities/ layout in
-ARCHITECTURE.md §2.
+lives in entities/binary_sensor.py.
 """
 from __future__ import annotations
 

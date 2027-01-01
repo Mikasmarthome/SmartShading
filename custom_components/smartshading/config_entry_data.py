@@ -1,5 +1,5 @@
 """Typed shape of what SmartShading persists in a Home Assistant
-ConfigEntry (ARCHITECTURE.md §11: "Konfiguration -> HA Config Entries").
+ConfigEntry.
 
 Pure dataclasses plus dict (de)serialization helpers - no Home Assistant
 imports, so this stays testable the same way as the rest of the core

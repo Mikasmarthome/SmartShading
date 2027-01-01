@@ -1,4 +1,4 @@
-"""DataUpdateCoordinator for SmartShading (ARCHITECTURE.md §9).
+"""DataUpdateCoordinator for SmartShading.
 
 Drives the Tier 1-5 evaluation pipeline per window and per cycle:
   Tier 1 — Safety Guards           (StormEvaluator, WindEvaluator, RainEvaluator)
@@ -462,7 +462,7 @@ _NEUTRAL_ADAPTIVE_PROFILE = AdaptiveProfile(
     adaptation_strength=0.0,
 )
 
-# ARCHITECTURE.md §4.3 minimum_state_duration defaults.
+# minimum_state_duration defaults.
 _DEFAULT_MINIMUM_STATE_DURATION = {
     ShadingState.LIGHT_SHADE: timedelta(minutes=10),
     ShadingState.NORMAL_SHADE: timedelta(minutes=10),
@@ -525,8 +525,7 @@ class _WeatherInputs:
 
 @dataclass
 class SmartShadingData:
-    """Per-cycle result of SmartShadingCoordinator._async_update_data()
-    (ARCHITECTURE.md §9)."""
+    """Per-cycle result of SmartShadingCoordinator._async_update_data()."""
 
     window_results: dict[str, WindowObservation] = field(default_factory=dict)
     adaptive_profiles: dict[str, AdaptiveProfile] = field(default_factory=dict)
@@ -537,10 +536,10 @@ class SmartShadingData:
 
 @dataclass
 class SmartShadingRuntimeData:
-    """Stored on ConfigEntry.runtime_data (ARCHITECTURE.md §10).
+    """Stored on ConfigEntry.runtime_data.
 
     `comfort_profiles` / `lifecycle_configs` / `learning_store` /
-    `state_history` / `explanation_log` from the documented §10 shape are
+    `state_history` / `explanation_log` from the original design are
     intentionally not included yet - they depend on the Comfort Engine,
     Lifecycle Engine and Learning Engine, all out of scope for this phase.
     """
@@ -1512,7 +1511,7 @@ _SHADE_STATES = frozenset({
 
 
 class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
-    """ARCHITECTURE.md §9, observability-only phase - see module docstring."""
+    """One coordinator per zone - see module docstring."""
 
     def __init__(
         self,
@@ -4911,8 +4910,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
         # Simplification: one representative cover per window
         # (the first cover_id in its CoverGroup). Multi-cover divergence
-        # within a SYNCHRONOUS group is an accepted open question
-        # (ARCHITECTURE.md §12), not solved in this round.
+        # within a SYNCHRONOUS group is an accepted open question,
+        # not solved in this round.
         cover_entity_id = cover_group.cover_ids[0]
         capability = self._get_or_detect_capability(cover_entity_id)
         actual_position = self._read_current_position(cover_entity_id)
@@ -5020,7 +5019,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
 
     def _read_value(self, sensor_entity_id: str | None, weather_attribute: str | None) -> float | None:
         """Dedicated sensor > weather-entity attribute > None
-        (ARCHITECTURE.md §5.3 "Multi-tier sensor fallback"). Never raises:
+        (multi-tier sensor fallback). Never raises:
         a missing entity, or one in `unknown`/`unavailable`, is simply
         treated as "no value yet".
         """
@@ -8068,7 +8067,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 )
                 # T16: widen the position-tolerance check instead of trusting
                 # a low-confidence assumed position enough to keep issuing
-                # corrective commands (ARCHITECTURE.md §6.2). No-op for
+                # corrective commands. No-op for
                 # reliable-feedback covers — their confidence is always 1.0.
                 _position_confidence_low = not self.assumed_state_manager.is_position_trustworthy(
                     _exec_entity_id, now

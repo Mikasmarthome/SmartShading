@@ -48,7 +48,10 @@ reading an export:
     padding, irrelevant intensities absent); inputs.solar/threshold -> only
     selected source, raw/effective values, quality, sector result, non-zero
     learned/forecast deltas, fallback/glare reason (no unmodified
-    seasonal_factor==1.0, no null provenance fields); current_snapshot ->
+    seasonal_factor==1.0, no null provenance fields); inputs.wind/
+    comfort_hold/cover_ownership -> only the values of this window that are
+    set (no remaining_min means: not held), never the counters and never
+    anything counted over other zones; current_snapshot ->
     only genuine current-state fields not already owned by
     current_decisions (position, target, availability, contact, lifecycle,
     safety-active, last action + age, recommendation-only) —
@@ -181,41 +184,43 @@ def _classify_severity(event_type: str) -> str:
 
 
 def _aggregate_repeated_events(events_newest_first: list[dict]) -> list[dict]:
-    """T21 Phase D: collapse consecutive events sharing an identical
-    (window_ref, event_type, decided_by, reason, target_ha, shading_state) key
-    into one record carrying first_seen/last_seen/occurrence_count, instead of
-    emitting one nearly-identical record per evaluation cycle.
+    """T21 Phase D: collapse consecutive events of one window sharing an identical
+    (event_type, decided_by, reason, target_ha, shading_state) key into one
+    record carrying first_seen/last_seen/occurrence_count, instead of emitting
+    one nearly-identical record per evaluation cycle.  The windows of a zone
+    are recorded in turn, so each window has its own run.
 
     `events_newest_first` must already be sorted newest-first (the caller's
-    existing order). A run breaks — and aggregation starts fresh — the moment
-    any key field differs, so an actual state change (different reason/
-    decided_by/target/shading_state) is never folded into a prior hold's
-    aggregate; it always produces its own separate event. Events whose
+    existing order); an aggregate stands where its newest event was. A run
+    breaks — and aggregation starts fresh — the moment any key field differs,
+    so an actual state change (different reason/decided_by/target/
+    shading_state) is never folded into a prior hold's aggregate; it always
+    produces its own separate event. Events whose
     event_type is in _NEVER_AGGREGATE_EVENT_TYPES are never collapsed, even
     if adjacent ones happen to share a key.
     """
     def _key(evt: dict):
         return (
-            evt.get("window_ref"), evt.get("event_type"), evt.get("decided_by"),
+            evt.get("event_type"), evt.get("decided_by"),
             evt.get("reason"), evt.get("target_ha"), evt.get("shading_state"),
         )
 
-    out: list[dict] = []
-    i = 0
-    n = len(events_newest_first)
-    while i < n:
-        evt = events_newest_first[i]
-        if evt.get("event_type") in _NEVER_AGGREGATE_EVENT_TYPES:
-            out.append(evt)
-            i += 1
+    runs: list[list[dict]] = []
+    open_runs: dict = {}  # window_ref -> the run its next older event may join
+    for evt in events_newest_first:
+        window = evt.get("window_ref")
+        run = open_runs.get(window)
+        if (run is not None and _key(run[0]) == _key(evt)
+                and evt.get("event_type") not in _NEVER_AGGREGATE_EVENT_TYPES):
+            run.append(evt)
             continue
-        run_key = _key(evt)
-        j = i + 1
-        while j < n and _key(events_newest_first[j]) == run_key:
-            j += 1
-        run = events_newest_first[i:j]
+        open_runs[window] = [evt]
+        runs.append(open_runs[window])
+
+    out: list[dict] = []
+    for run in runs:
         if len(run) == 1:
-            out.append(evt)
+            out.append(run[0])
         else:
             # run is newest-first: run[0] is last_seen, run[-1] is first_seen.
             aggregated = dict(run[0])
@@ -225,7 +230,6 @@ def _aggregate_repeated_events(events_newest_first: list[dict]) -> list[dict]:
             aggregated["last_seen"] = run[0].get("ts")
             aggregated["last_seen_local"] = run[0].get("local_ts")
             out.append(aggregated)
-        i = j
     return out
 
 
@@ -402,6 +406,26 @@ def _compact_threshold_provenance(threshold: dict) -> dict:
     return out
 
 
+# The values of this window only: no counters and, for the cover assignment, not the
+# registry summary, which is counted over all zones.
+_WIND_FIELDS = (
+    "sensor_configured", "protection_effective", "band", "effective_ms",
+    "wind_threshold_ms", "storm_threshold_ms", "wind_hold_active", "storm_hold_active",
+    "hold_kept_for_missing_data",
+)
+_COMFORT_HOLD_FIELDS = (
+    "last_dispatch_age_min", "remaining_min", "last_decided_by", "last_target_ha",
+    "pending_fallback_open_release_count", "fallback_release_allowed",
+)
+_COVER_OWNERSHIP_FIELDS = ("role", "kind", "owner_count")
+
+
+def _recorded(block, fields) -> dict:
+    """The *fields* of *block* that have a value (0 and False are values)."""
+    block = block or {}
+    return {key: block[key] for key in fields if block.get(key) is not None}
+
+
 def _compact_input_entry(entry: dict) -> dict:
     if not isinstance(entry, dict):
         return entry
@@ -421,6 +445,17 @@ def _compact_input_entry(entry: dict) -> dict:
     for key in ("contact", "rain", "heat", "manual_override"):
         if key in entry:
             out[key] = entry[key]
+    wind = entry.get("wind") or {}
+    out["wind"] = _recorded(wind, _WIND_FIELDS)
+    sources = {name: status for name, status in (wind.get("sources") or {}).items()
+               if status != "not_configured"}
+    if sources:
+        out["wind"]["sources"] = sources
+    out["comfort_hold"] = _recorded(entry.get("comfort_hold"), _COMFORT_HOLD_FIELDS)
+    ownership = entry.get("cover_ownership") or {}
+    out["cover_ownership"] = _recorded(ownership, _COVER_OWNERSHIP_FIELDS)
+    if ownership.get("differing_aspects"):
+        out["cover_ownership"]["differing_aspects"] = ownership["differing_aspects"]
     return out
 
 
@@ -672,7 +707,8 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
                     "storm_hold_active": getattr(diag, "storm_hold_active", None),
                     "hold_kept_for_missing_data": getattr(diag, "wind_hold_data_missing", None),
                     "listener": dict(getattr(c, "_wind_listener_stats", {}) or {}),
-                } if diag is not None else {"sensor_configured": False}
+                } if diag is not None else {
+                    "sensor_configured": getattr(c, "_wind_speed_sensor_id", None) is not None}
                 # Heat protection hysteresis (v1.2.0-beta.1, T9): entry/exit
                 # thresholds, current readings, and the resolved hysteresis
                 # state/reason — lets a support case reconstruct exactly why

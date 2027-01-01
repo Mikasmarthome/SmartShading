@@ -354,7 +354,9 @@ zone whose entry you downloaded; for a problem that affects several zones, downl
 of them. The Support section lists the latest decision of every window of the zone
 (`current_window_decisions`):
 
-- **Support** — a focused snapshot intended to help with troubleshooting. Reflects recent activity.
+- **Support** — a focused snapshot intended to help with troubleshooting. Reflects recent activity. For
+  each window it also shows the wind reading with its thresholds and active holds, the hold time after the
+  last movement, and whether several windows use the same cover.
 - **Research** — a more detailed, anonymized technical view of learning and decision relationships,
   intended for you to review before sharing.
 
@@ -385,7 +387,8 @@ The two sections read different sources, which is reflected in the store scope:
 - **Research** uses the **persistent learning history**, so it reflects what has accumulated over time.
 
 No-dispatch outcomes are reported with registered reason codes, including `same_position`,
-`no_target_position`, `recommendation_only`, and `guard_action_interval`, so a "no command this cycle" result
+`no_target_position`, `recommendation_only`, `guard_action_interval`, `manual_override`,
+`comfort_position_hold`, and `fallback_release_pending`, so a "no command this cycle" result
 is always explained rather than appearing as an unknown code.
 
 SmartShading keeps a persistent, bounded learning decision history. Retention is age-based up to 365 days and

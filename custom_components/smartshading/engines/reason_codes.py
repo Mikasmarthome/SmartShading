@@ -115,6 +115,14 @@ _REGISTRY: dict[str, ReasonCode] = {r.code: r for r in (
        "(presence entities unknown/unavailable, e.g. just after a restart), "
        "so the daytime fallback holds instead of opening fully until presence is "
        "known.", SEV_INFO),
+    _r("manual_override", CAT_NO_DISPATCH, "manual override active",
+       "No cover command: a manual override holds the cover.", SEV_INFO),
+    _r("comfort_position_hold", CAT_NO_DISPATCH, "comfort movement hold time",
+       "No cover command: the hold time after the last comfort movement has not elapsed.",
+       SEV_INFO),
+    _r("fallback_release_pending", CAT_NO_DISPATCH, "opening not yet confirmed",
+       "No cover command: the end of shading is not yet confirmed by enough consecutive "
+       "evaluations, so the cover does not open yet.", SEV_INFO),
     # --- health (P11) ---
     _r("forecast_unavailable", CAT_HEALTH, "forecast unavailable",
        "Forecast planning unavailable; current measured control unaffected.", SEV_OPERATIONAL),

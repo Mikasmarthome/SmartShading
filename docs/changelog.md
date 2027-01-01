@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with sixty fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with sixty-three fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -275,6 +275,16 @@ features, settings or entities, and safety thresholds are unchanged.
   what held back an allowed command right before it was sent, for example the hold time.
 - **Diagnostics: references to shortened decisions are marked.** `current_window_decisions`
   could refer to a decision that the download no longer contains.
+- **Diagnostics: wind, hold time and cover assignment are included.** The Support section
+  collected them for every window and then left them out. It now shows the wind reading, its
+  sources, thresholds and active holds, the remaining hold time after the last movement, and
+  whether several windows use the same cover. Names and entity IDs are still not included.
+- **Diagnostics: repeated events are summarized in zones with several windows.** From two
+  windows on, every evaluation added its own line to the timeline of the Support section, and
+  repeated entries pushed older ones out. Each window is now summarized on its own.
+- **Diagnostics: three more reasons for a missing command are explained.** A manual override,
+  the hold time after a comfort movement and an opening that is not yet confirmed appeared as
+  an unregistered reason code.
 - **Diagnostics: the download of a zone contains only that zone.** Every download
   carried the Support and Research data of all zones, so the downloads of an
   installation with several zones repeated the same data. A download now holds the

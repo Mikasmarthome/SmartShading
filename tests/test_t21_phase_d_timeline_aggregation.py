@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from custom_components.smartshading.cover_control import command_filter
 from custom_components.smartshading.engines.support_export import (
     _GUARANTEED_EVENT_TYPES,
     _aggregate_repeated_events,
@@ -232,3 +233,59 @@ class TestEndToEndTimelineWiring:
             "dispatch_sent", "dispatch_failed", "safety", "manual_override",
             "absence", "night_transition",
         })
+
+
+def _zone_recs(windows, cycles):
+    """What a zone records: in every cycle one decision per window, oldest first."""
+    recs = []
+    for i in range(cycles, 0, -1):
+        for w in windows:
+            rec = _hold_ring_rec((_NOW - timedelta(minutes=5 * i)).isoformat())
+            recs.append({**rec, "window_id": w, "decision_id": f"{w}-{i}"})
+    return recs
+
+
+class TestSeveralWindows:
+    @pytest.mark.parametrize("windows", [["w1"], ["w1", "w2"], ["w1", "w2", "w3"]])
+    def test_repeated_holds_are_summarised_for_each_window(self, windows):
+        out = build_support_export_v3(_Coord(ring_records=_zone_recs(windows, 60)), now=_NOW)
+        events = out["support_timeline"]["events"]
+        assert len(events) == len({e["window_ref"] for e in events}) == len(windows)
+        for event in events:
+            assert event["occurrence_count"] == 60
+            assert event["first_seen"] == (_NOW - timedelta(minutes=300)).isoformat()
+            assert event["last_seen"] == (_NOW - timedelta(minutes=5)).isoformat()
+        assert out["support_timeline"]["repeated_events_aggregated"] == 59 * len(windows)
+
+    def test_a_change_in_one_window_splits_only_its_own_entries(self):
+        recs = _zone_recs(["w1", "w2"], 6)
+        recs[6]["no_dispatch"]["primary_reason"] = "guard_action_interval"      # w1, 4th cycle
+        events = build_support_export_v3(_Coord(ring_records=recs), now=_NOW)[
+            "support_timeline"]["events"]
+        by_window = {}
+        for event in events:
+            by_window.setdefault(event["window_ref"], []).append(
+                (event["reason"], event.get("occurrence_count", 1)))
+        assert sorted(by_window.values(), key=len) == [
+            [("behavior_mode_hold", 6)],
+            [("behavior_mode_hold", 2), ("guard_action_interval", 1), ("behavior_mode_hold", 3)]]
+        stamps = [e["ts"] for e in events]
+        assert stamps == sorted(stamps, reverse=True)
+
+
+_BLOCK_REASONS = sorted(value for name, value in vars(command_filter).items()
+                        if name.startswith("BLOCKED_"))
+
+
+class TestReasonsAreExplained:
+    def test_the_list_is_complete(self):
+        assert {"comfort_position_hold", "fallback_release_pending", "manual_override"} \
+            <= set(_BLOCK_REASONS)
+
+    @pytest.mark.parametrize("reason", _BLOCK_REASONS)
+    def test_every_reason_of_the_command_filter_is_described(self, reason):
+        rec = _hold_ring_rec(_NOW.isoformat(), reason=reason)
+        out = build_support_export_v3(_Coord(ring_records=[rec]), now=_NOW)
+        entry = out["reason_codes"][reason]
+        assert entry["registered"] is True and entry["category"] == "no_dispatch"
+        assert entry["description"].startswith("No cover command: ")

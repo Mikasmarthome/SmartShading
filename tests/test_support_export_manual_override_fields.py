@@ -178,3 +178,67 @@ class TestReleaseReasonStillSurfaced:
             manual_override_release_reason="timeout",
         ))
         assert block["release_reason"] == "timeout"
+
+
+# --- wind, hold time and cover assignment ---------------------------------------------------------
+
+def _inputs_block(diag=None, **coordinator) -> dict:
+    coord = _Coord(diag=diag)
+    for name, value in coordinator.items():
+        setattr(coord, name, value)
+    return next(iter(build_support_export_v3(coord, now=_NOW)["inputs"].values()))
+
+
+class TestWindHoldTimeAndCoverAssignment:
+    def test_the_wind_state_is_exported(self) -> None:
+        block = _inputs_block(_diag(
+            wind_protection_effective=True, wind_band="wind", wind_effective_ms=0.0,
+            wind_sources={"sensor": "invalid_unit", "weather_speed": "measured",
+                          "gust_sensor": "not_configured", "weather_gust": "missing"},
+            wind_threshold_ms=10.0, storm_threshold_ms=20.0, wind_hold_active=True,
+            storm_hold_active=False, wind_hold_data_missing=False),
+            _wind_speed_sensor_id="sensor.private_wind")
+        assert block["wind"] == {
+            "sensor_configured": True, "protection_effective": True, "band": "wind",
+            "effective_ms": 0.0,
+            "sources": {"sensor": "invalid_unit", "weather_speed": "measured",
+                        "weather_gust": "missing"},
+            "wind_threshold_ms": 10.0, "storm_threshold_ms": 20.0, "wind_hold_active": True,
+            "storm_hold_active": False, "hold_kept_for_missing_data": False}
+
+    def test_the_hold_time_is_exported_with_its_zero_values(self) -> None:
+        block = _inputs_block(_diag(
+            comfort_hold_last_dispatch_age_min=12.5, comfort_hold_remaining_min=47.5,
+            comfort_hold_last_decided_by="SolarEvaluator", comfort_hold_last_target_ha=0,
+            comfort_hold_pending_fallback_open_release_count=0,
+            comfort_hold_fallback_release_allowed=False))
+        assert block["comfort_hold"] == {
+            "last_dispatch_age_min": 12.5, "remaining_min": 47.5,
+            "last_decided_by": "SolarEvaluator", "last_target_ha": 0,
+            "pending_fallback_open_release_count": 0, "fallback_release_allowed": False}
+
+    def test_the_cover_assignment_is_exported_without_data_of_other_zones(self) -> None:
+        class _Registry:
+            def summary(self):
+                return {"covers_with_multiple_owners": 7}       # counted over all zones
+
+        block = _inputs_block(_diag(
+            cover_ownership_role="quarantined", cover_ownership_kind="conflict",
+            cover_ownership_owner_count=2, cover_ownership_aspects=("hardware", "targets")),
+            _cover_ownership=_Registry())
+        assert block["cover_ownership"] == {
+            "role": "quarantined", "kind": "conflict", "owner_count": 2,
+            "differing_aspects": ["hardware", "targets"]}
+
+    def test_an_ordinary_window_stays_short(self) -> None:
+        block = _inputs_block(_diag(
+            cover_ownership_role="active", cover_ownership_kind="unique",
+            cover_ownership_owner_count=1))
+        assert block["cover_ownership"] == {"role": "active", "kind": "unique", "owner_count": 1}
+        assert block["comfort_hold"] == {}
+        assert block["wind"] == {"sensor_configured": False}
+
+    def test_without_a_cycle_the_configured_sensor_is_still_named(self) -> None:
+        block = _inputs_block(None, _wind_speed_sensor_id="sensor.private_wind")
+        assert block["wind"] == {"sensor_configured": True}
+        assert block["comfort_hold"] == {} and block["cover_ownership"] == {}

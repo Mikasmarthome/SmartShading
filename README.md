@@ -302,6 +302,8 @@ recommendations over time:
 - Adaptation is gated by **confidence** and applied to **shading targets** conservatively and gradually.
 - Learning data uses **bounded retention** and is pruned over time.
 - Learning data is **not** deleted when Learning Mode is disabled.
+- Changing a **shading position** of a zone or window resets what was learned for that position, so the value
+  you enter is used. Learning then starts again from there; everything else is kept.
 
 Learning refines recommendations over time. It does not promise perfect personalization, instant results, or
 a guaranteed comfort outcome.

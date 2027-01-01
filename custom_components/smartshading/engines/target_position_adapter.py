@@ -64,7 +64,8 @@ Storage format (within learning persistence key smartshading_learning_{id})
     "target_adaptations": {
         "<window_id>": {
             "light":  {"weighted_sum_ha": float, "total_weight": float,
-                       "sample_count": int, "last_updated": "<ISO-8601>"},
+                       "sample_count": int, "last_updated": "<ISO-8601>",
+                       "configured_ha": int | None},
             "normal": { ... },
             "strong": { ... }
         }
@@ -139,12 +140,16 @@ class ShadeIntensityAdaptation:
     Positions are stored in HA convention: 0 = closed, 100 = open.
     The learned average is a weighted mean of observed user preference
     positions, not a simple average.
+
+    ``configured_ha`` is the configured position the signals belong to (None in
+    data written before it was stored).
     """
 
     weighted_sum_ha: float = 0.0
     total_weight: float = 0.0
     sample_count: int = 0
     last_updated: datetime | None = None
+    configured_ha: int | None = None
 
     @property
     def has_enough_data(self) -> bool:
@@ -183,6 +188,10 @@ class WindowTargetAdaptation:
         if intensity == "strong":
             return self.strong
         raise ValueError(f"Unknown intensity: {intensity!r}")
+
+    def reset_intensity(self, intensity: str, configured_ha: int) -> None:
+        self.get_intensity(intensity)  # rejects an unknown name
+        setattr(self, intensity, ShadeIntensityAdaptation(configured_ha=configured_ha))
 
 
 # ---------------------------------------------------------------------------
@@ -308,6 +317,32 @@ class TargetPositionAdapter:
         window_adaptation.get_intensity(intensity).record_signal(
             float(user_pos_ha), weight, now
         )
+
+    # ------------------------------------------------------------------
+    # Configured positions
+    # ------------------------------------------------------------------
+
+    def sync_configured_positions(
+        self, window_id: str, configured_ha: dict[str, int]
+    ) -> tuple[str, ...]:
+        """Forget what was learned for a position the user has since changed.
+
+        Returns the intensities that were reset.  Data without a stored
+        configured position is kept and belongs to the current one from now on.
+        """
+        adaptation = self._windows.get(window_id)
+        if adaptation is None:
+            return ()
+        reset: list[str] = []
+        for intensity, position in configured_ha.items():
+            learned = adaptation.get_intensity(intensity)
+            if learned.configured_ha is None:
+                learned.configured_ha = position
+            elif learned.configured_ha != position:
+                if learned.sample_count:
+                    reset.append(intensity)
+                adaptation.reset_intensity(intensity, position)
+        return tuple(reset)
 
     # ------------------------------------------------------------------
     # Effective target computation
@@ -473,6 +508,7 @@ def _serialize_intensity(a: ShadeIntensityAdaptation) -> dict:
         "total_weight": a.total_weight,
         "sample_count": a.sample_count,
         "last_updated": a.last_updated.isoformat() if a.last_updated else None,
+        "configured_ha": a.configured_ha,
     }
 
 
@@ -488,11 +524,13 @@ def _deserialize_intensity(data: Any) -> ShadeIntensityAdaptation:
             if dt.tzinfo is None:
                 dt = dt.replace(tzinfo=timezone.utc)
             last_updated = dt
+        configured_ha = data.get("configured_ha")
         return ShadeIntensityAdaptation(
             weighted_sum_ha=float(data.get("weighted_sum_ha", 0.0)),
             total_weight=float(data.get("total_weight", 0.0)),
             sample_count=int(data.get("sample_count", 0)),
             last_updated=last_updated,
+            configured_ha=int(configured_ha) if configured_ha is not None else None,
         )
     except Exception as exc:
         # F7: one intensity tier's learned state resets to zero-confidence

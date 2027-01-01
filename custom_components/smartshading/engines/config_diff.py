@@ -39,6 +39,16 @@ class ConfigChange:
     window_id: str | None = None
 
 
+def _covers_replaced(prev: dict, current: dict) -> bool:
+    """True when the window moves other covers than before.
+
+    A renamed cover keeps its registry id, a cover registered again keeps its
+    entity id: only when both differ it is another cover.  A snapshot written
+    before the covers were part of it has nothing to compare."""
+    keys = ("cover_ids", "cover_registry_ids")
+    return all(key in prev and key in current and prev[key] != current[key] for key in keys)
+
+
 def diff_config_snapshots(prev: dict | None, current: dict) -> list[ConfigChange]:
     """Return the typed config changes between *prev* and *current* snapshots.
 
@@ -75,7 +85,7 @@ def diff_config_snapshots(prev: dict | None, current: dict) -> list[ConfigChange
             changes.append(ConfigChange(zone, CHANGE_SUN_SECTOR, wid))
         if cw.get("obstruction") != pw.get("obstruction"):
             changes.append(ConfigChange(zone, CHANGE_OBSTRUCTION, wid))
-        if cw.get("cover_group") != pw.get("cover_group"):
+        if cw.get("cover_group") != pw.get("cover_group") or _covers_replaced(pw, cw):
             changes.append(ConfigChange(zone, CHANGE_COVER_REPLACEMENT, wid))
         if cw.get("positions") != pw.get("positions"):
             changes.append(ConfigChange(zone, CHANGE_CONFIGURED_TARGETS, wid))

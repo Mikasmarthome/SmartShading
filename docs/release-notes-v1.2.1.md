@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with fifty-four fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with fifty-six fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -200,6 +200,17 @@ features, settings or entities, and safety thresholds are unchanged.
 - **"Shading result" rates the newest results.** Once more than 30 rated results were
   stored for a window, it kept using the oldest of them. The value can change after the
   update; control is not affected.
+- **A changed shading position is used as entered.** Learning can adopt an adjustment of 5 or
+  10 percentage points to a shading position after several successful trials. If the position
+  was changed afterwards, for the zone or for a window, the cover still moved to the adjusted
+  old one. The adjustment now ends with the change. It also ends when the orientation or the
+  cover of the window is replaced. An adjustment left over from a position changed before the
+  update ends as well.
+- **Changing a shading position resets what was learned from movements by hand for it.** The
+  learned value kept pulling the new position towards the old habit, by up to 40 percentage
+  points. Only the changed position of the affected windows is reset; everything else stays, and
+  saving without a change resets nothing. If a position was already changed before the update,
+  SmartShading cannot tell: change it once more to reset it.
 - **A damaged field no longer discards the stored learning data.** If one stored field had an
   unexpected type, the whole learning history was dropped at the start, together with
   active manual overrides and the restart markers. Now only that field is ignored, with a

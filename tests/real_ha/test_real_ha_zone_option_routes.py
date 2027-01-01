@@ -667,3 +667,281 @@ async def test_a_stored_cover_without_a_position_command_is_kept(hass) -> None:
     await _finish(hass, await _send(hass, result, values(["cover.test_a"])))
     assert entry.data["windows"][0]["name"] == "Renamed"
     assert entry.data["cover_groups"][0]["cover_ids"] == ["cover.test_a"]
+
+
+# --- what learning keeps when the settings change ----------------------------------------------------------
+
+LEVELS = ("light", "normal", "strong")
+NEW_HA = 70
+WINDOW = "window_a"
+
+
+def _learned_experiment(level: str, number: int, configured_ha: int = SHADE_HA):
+    from datetime import datetime, timedelta, timezone
+
+    from custom_components.smartshading.models.bounded_experiment import (
+        EVAL_IMPROVED,
+        BoundedExperiment,
+        ExperimentEvaluation,
+    )
+
+    day = datetime(2026, 8, 1, 12, tzinfo=timezone.utc) + timedelta(days=number)
+    return BoundedExperiment(
+        experiment_id=f"exp-{level}-{configured_ha}-{number}", source_shadow_id="s", window_id=WINDOW,
+        zone_id="z_a", intensity_level=level, context_family="any", created_at=day, updated_at=day,
+        completed_at=day, config_generation=1, status="completed",
+        baseline_parameter_target_ha=configured_ha,
+        experiment_parameter_target_ha=configured_ha - 5,
+        expected_final_candidate_target_ha=configured_ha - 5, cumulative_delta_from_config_ha=5,
+        evaluation=ExperimentEvaluation(
+            experiment_outcome_available=True, decision=EVAL_IMPROVED, confidence=0.9,
+            reliability=0.9))
+
+
+def _adopt(coordinator, configured_ha: int = SHADE_HA) -> None:
+    """An adopted adjustment of -5 for every level, with the experiments it rests on."""
+    from custom_components.smartshading.models.persistent_adoption import PersistentTargetAdoption
+
+    for level in LEVELS:
+        experiments = [_learned_experiment(level, n, configured_ha) for n in range(3)]
+        coordinator._experiment_history.extend(experiments)
+        ids = tuple(e.experiment_id for e in experiments)
+        for e in experiments:
+            coordinator._consumed_ledger.record("position", e.experiment_id, e.created_at)
+        coordinator._adoptions_active[(WINDOW, level)] = PersistentTargetAdoption(
+            adoption_id=f"adoption-{level}", window_id=WINDOW, zone_id="z_a", intensity_level=level,
+            context_family="any", configured_target_ha=configured_ha, adopted_delta_ha=-5,
+            effective_target_ha=configured_ha - 5, source_experiment_ids=ids,
+            consumed_experiment_ids=ids, created_at=experiments[-1].created_at,
+            updated_at=experiments[-1].created_at, activated_at=experiments[-1].created_at,
+            config_generation=coordinator._thermal_config_generation("z_a"), status="monitoring")
+
+
+def _prefer(coordinator, position_ha: int = 20) -> None:
+    """A position learned from movements by hand, for every level."""
+    from datetime import datetime, timezone
+
+    for level in LEVELS:
+        for _ in range(3):
+            coordinator._target_position_adapter.record_override_signal(
+                window_id=WINDOW, overridden_state_str=f"{level}_shade",
+                override_position_internal=100 - position_ha, overridden_position_internal=50,
+                duration_min=180, now=datetime.now(timezone.utc))
+
+
+def _adopted(coordinator) -> set[str]:
+    return {level for _window, level in coordinator._adoptions_active}
+
+
+def _preferred(coordinator) -> set[str]:
+    learned = coordinator._target_position_adapter._windows.get(WINDOW)
+    return {level for level in LEVELS if learned and learned.get_intensity(level).sample_count}
+
+
+@pytest.fixture
+async def learned(zones, monkeypatch):
+    """A running zone "a" with Learning Mode and Active Control on, shading at 50 %."""
+    from custom_components.smartshading import coordinator as cm
+
+    monkeypatch.setattr(
+        cm.SmartShadingCoordinator, "_adoption_context_compatible", lambda *_a, **_k: True)
+    return await zones.boot([("a", {WINDOW: ["cover.test_a"]}, SHADE_HA, None)], learning=("a",))
+
+
+async def _cycle(h):
+    await h.drive(h.refresh())
+    return h.coord("a")
+
+
+async def _shaded_at(h) -> int:
+    """The position the cover is really sent to once the sun shines on the window."""
+    from dataclasses import replace
+
+    coordinator = await _cycle(h)
+    h.sun_up()
+    coordinator._adaptive_profiles[WINDOW] = replace(
+        coordinator._adaptive_profiles.get(WINDOW, _neutral_profile()), confidence_level="high")
+    await _cycle(h)
+    return h.clock.calls()[-1][2]
+
+
+def _neutral_profile():
+    from custom_components.smartshading import coordinator as cm
+
+    return cm._NEUTRAL_ADAPTIVE_PROFILE
+
+
+async def _set_zone_positions(hass, light: int, normal: int, strong: int) -> None:
+    result = await _open(hass, "behavior")
+    await _finish(hass, await _send(hass, result, {
+        "light_shade_position": light, "normal_shade_position": normal,
+        "strong_shade_position": strong}))
+
+
+async def _window_page(hass, page: str) -> dict[str, Any]:
+    result = await _open(hass, "windows", "edit_window")
+    result = await _send(hass, result, {"window_id": WINDOW})
+    return await _send(hass, result, {"next_step_id": page})
+
+
+async def _set_window_positions(hass, **positions: int) -> None:
+    result = await _window_page(hass, "edit_window_shading")
+    await _finish(hass, await _send(hass, result, {
+        "window_behavior_mode": "fully_automatic",
+        **{f"{level}_shade_position": value for level, value in positions.items()}}))
+
+
+async def _set_basics(hass, direction: str = "south", cover: str = "cover.test_a") -> None:
+    result = await _window_page(hass, "edit_window_basics")
+    await _finish(hass, await _send(hass, result, {
+        "window_name": WINDOW, "floor_level": 0, "compass_direction": direction,
+        "cover_entities": [cover], "cover_hardware_type": "awning"}))
+
+
+async def _change_all(hass, page: str) -> None:
+    if page == "zone":
+        await _set_zone_positions(hass, NEW_HA, NEW_HA, NEW_HA)
+    else:
+        await _set_window_positions(hass, light=NEW_HA, normal=NEW_HA, strong=NEW_HA)
+
+
+@pytest.mark.parametrize("page", ["zone", "window"])
+@pytest.mark.parametrize("learn", [_adopt, _prefer])
+async def test_a_changed_position_replaces_what_was_learned_for_it(learned, page, learn) -> None:
+    h = learned
+    learn(await _cycle(h))
+    await _cycle(h)
+    await _change_all(h.hass, page)
+    assert await _shaded_at(h) == NEW_HA
+    coordinator = h.coord("a")
+    assert _adopted(coordinator) == _preferred(coordinator) == set()
+    if learn is _adopt:                                       # the history stays
+        assert {a.status for a in coordinator._adoption_history} == {"invalidated"}
+        assert len(coordinator._adoption_history) == 3
+        assert len(coordinator._experiment_history) == 9
+
+
+@pytest.mark.parametrize(("learn", "position"), [(_adopt, 45), (_prefer, 25)])
+async def test_saving_unchanged_settings_keeps_what_was_learned(learned, learn, position) -> None:
+    h = learned
+    learn(await _cycle(h))
+    await _cycle(h)
+    learned_levels = (_adopted(h.coord("a")), _preferred(h.coord("a")))
+    await _set_zone_positions(h.hass, SHADE_HA, SHADE_HA, SHADE_HA)
+    await _cycle(h)
+    await _set_window_positions(h.hass)                       # every field left empty
+    await _cycle(h)
+    await _set_basics(h.hass)
+    await _cycle(h)
+    # the window now has its own positions, but the same ones
+    await _set_window_positions(h.hass, light=SHADE_HA, normal=SHADE_HA, strong=SHADE_HA)
+    await _cycle(h)
+    await _set_zone_positions(h.hass, 90, 80, 75)             # no longer used by this window
+    assert await _shaded_at(h) == position
+    assert (_adopted(h.coord("a")), _preferred(h.coord("a"))) == learned_levels
+
+
+@pytest.mark.parametrize("page", ["zone", "window"])
+async def test_only_the_changed_level_is_reset(learned, page) -> None:
+    h = learned
+    coordinator = await _cycle(h)
+    _adopt(coordinator)
+    _prefer(coordinator)
+    await _cycle(h)
+    if page == "zone":
+        await _set_zone_positions(h.hass, NEW_HA, SHADE_HA, SHADE_HA)
+    else:
+        await _set_window_positions(h.hass, light=NEW_HA)
+    await _shaded_at(h)
+    assert _adopted(h.coord("a")) == _preferred(h.coord("a")) == {"normal", "strong"}
+
+
+@pytest.mark.parametrize("change", [{"direction": "southwest"}, {"cover": "cover.test_new"}])
+async def test_a_new_orientation_or_cover_ends_the_adopted_adjustment(learned, change) -> None:
+    h = learned
+    _adopt(await _cycle(h))
+    await _cycle(h)
+    h.hass.states.async_set("cover.test_new", "open", {"supported_features": 15, "current_position": 100})
+    await _set_basics(h.hass, **change)
+    await _shaded_at(h)
+    coordinator = h.coord("a")
+    assert _adopted(coordinator) == set()
+    # what was tried before the change does not count towards a new adjustment
+    assert {e.experiment_id for e in coordinator._experiment_history} <= (
+        coordinator._adoption_consumed_ids((WINDOW, "normal")))
+
+
+async def test_a_renamed_cover_keeps_the_adopted_adjustment(learned) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    h = learned
+    registry = er.async_get(h.hass)
+    registered = registry.async_get_or_create("cover", "test", "u1", suggested_object_id="registered")
+    h.hass.states.async_set(
+        registered.entity_id, "open", {"supported_features": 15, "current_position": 100})
+    await _set_basics(h.hass, cover=registered.entity_id)
+    _adopt(await _cycle(h))
+    await _cycle(h)
+    registry.async_update_entity(registered.entity_id, new_entity_id="cover.renamed")
+    h.hass.states.async_set(
+        "cover.renamed", "open", {"supported_features": 15, "current_position": 100})
+    await h.hass.async_block_till_done()
+    assert await h.hass.config_entries.async_reload("a")
+    assert h.entries["a"].data["cover_groups"][0]["cover_ids"] == ["cover.renamed"]
+    await _cycle(h)
+    assert _adopted(h.coord("a")) == set(LEVELS)
+
+
+async def _restart_with_v1_2_0_data(h, hass_storage) -> None:
+    """Store the learned data, take out what v1.2.0 did not write, start again."""
+    assert await h.hass.config_entries.async_unload("a")
+    stored = hass_storage["smartshading_learning_a"]["data"]
+    for window in stored["target_adaptations"].values():
+        for level in window.values():
+            level.pop("configured_ha", None)
+    for window in stored["config_snapshot"]["windows"].values():
+        window.pop("cover_ids", None)
+        window.pop("cover_registry_ids", None)
+    assert await h.hass.config_entries.async_setup("a")
+
+
+async def test_the_update_keeps_what_was_learned_and_later_changes_reset_it(
+        learned, hass_storage) -> None:
+    h = learned
+    coordinator = await _cycle(h)
+    _adopt(coordinator)
+    _prefer(coordinator)
+    await _cycle(h)
+    await _restart_with_v1_2_0_data(h, hass_storage)
+    coordinator = await _cycle(h)
+    assert _adopted(coordinator) == _preferred(coordinator) == set(LEVELS)
+    await _change_all(h.hass, "zone")
+    assert await _shaded_at(h) == NEW_HA
+    assert _adopted(h.coord("a")) == _preferred(h.coord("a")) == set()
+
+
+async def test_the_update_drops_an_adjustment_of_a_position_changed_earlier(
+        learned, hass_storage) -> None:
+    h = learned
+    _adopt(await _cycle(h), configured_ha=30)                 # changed from 30 to 50 in v1.2.0
+    await _restart_with_v1_2_0_data(h, hass_storage)
+    assert await _shaded_at(h) == SHADE_HA
+    assert _adopted(h.coord("a")) == set()
+
+
+@pytest.mark.parametrize(("old_ha", "adopted"), [(SHADE_HA, {"normal"}), (30, set())])
+async def test_only_experiments_at_the_current_position_lead_to_an_adjustment(
+        learned, monkeypatch, old_ha, adopted) -> None:
+    from types import SimpleNamespace
+
+    from custom_components.smartshading import coordinator as cm
+
+    h = learned
+    coordinator = await _cycle(h)
+    monkeypatch.setattr(
+        cm, "evaluate_adoption_eligibility", lambda _inp: SimpleNamespace(eligible=True))
+    coordinator._experiment_history.extend([
+        _learned_experiment("normal", 0, old_ha), _learned_experiment("normal", 1, old_ha),
+        _learned_experiment("normal", 2)])
+    coordinator._maybe_adopt(WINDOW, "normal", "z_a", cm.dt_util.utcnow())
+    assert _adopted(coordinator) == adopted

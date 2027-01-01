@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
@@ -1696,6 +1697,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._research_daily_buckets: dict = {}
         # Step 6: per-window, per-intensity learned target position adapter.
         self._target_position_adapter = TargetPositionAdapter()
+        # Entity id -> registry id of the covers (see _cover_registry_id).
+        self._cover_registry_ids: dict[str, str] = {}
         # Phase 9F4b-3: pending outcome queue.  P2: now persisted (restart-safe)
         # with an interruption gate applied on restore.
         self._pending_outcomes = PendingOutcomeQueue()
@@ -2261,6 +2264,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         }
         windows = {}
         for wid, w in self.windows.items():
+            group = self.cover_groups.get(getattr(w, "cover_group_id", None))
+            cover_ids = sorted(group.cover_ids) if group is not None else []
             windows[wid] = {
                 "zone_id": getattr(w, "zone_id", ""),
                 "azimuth": getattr(w, "azimuth", None),
@@ -2270,6 +2275,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 ],
                 "obstruction": repr(getattr(w, "obstruction_zones", []) or []),
                 "cover_group": getattr(w, "cover_group_id", None),
+                "cover_ids": cover_ids,
+                "cover_registry_ids": sorted(map(self._cover_registry_id, cover_ids)),
                 "positions": [
                     getattr(w, "light_shade_position", None),
                     getattr(w, "normal_shade_position", None),
@@ -2279,6 +2286,20 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 "feedback_capable": getattr(w, "reliable_feedback_capable", None),
             }
         return {"zones": zones, "windows": windows}
+
+    def _cover_registry_id(self, cover_id: str) -> str:
+        """The registry id of a cover, its entity id when it is not registered.
+
+        Kept once found: after a rename the last save still uses the old entity id,
+        which the registry no longer knows."""
+        known = self._cover_registry_ids.get(cover_id)
+        if known is None:
+            registry = er.async_get(self.hass)
+            entry = registry.async_get(cover_id) if registry is not None else None
+            if entry is None:
+                return cover_id
+            known = self._cover_registry_ids[cover_id] = entry.id
+        return known
 
     async def _save_learning_snapshot(self, now: datetime) -> bool:
         """Serialize+persist the COMPLETE snapshot under the save lock.
@@ -6521,6 +6542,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # P2 provenance: snapshot the pre-adaptation (config) WDI so the
             # deterministic baseline can be evaluated from the same input.
             _wdi_preadapt = wdi
+            try:
+                self._reset_learning_for_changed_positions(window_id, now)
+            except Exception:
+                _LOGGER.warning(
+                    "Learning: position comparison failed for %s (non-fatal)", window_id)
             _adapt_trace = None
             _any_pos_adapted = False
             _normal_cfg_ha = None
@@ -11059,6 +11085,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             _terminal_for_key = [
                 e for e in self._experiment_history
                 if e.experiment_key == (window_id, intensity, ctx_family)
+                and self._experiment_at_configured_position(e)
             ]
             stage_dec = evaluate_stage_escalation(
                 terminal_experiments_for_key=_terminal_for_key, now=now)
@@ -11444,6 +11471,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 continue
             if not e.evaluation.experiment_outcome_available or e.completed_at is None:
                 continue
+            if not self._experiment_at_configured_position(e):
+                continue
             out.append(ExperimentEvidence(
                 experiment_id=e.experiment_id, decision_class=e.evaluation.decision,
                 day=e.completed_at.date(), reliability=e.evaluation.reliability,
@@ -11453,6 +11482,62 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 target_step_ha=e.target_step_ha,
             ))
         return out
+
+    def _configured_shade_positions_ha(self, window_id: str) -> dict[str, int]:
+        """The configured shade positions of a window: its own, else the zone's."""
+        window = self.windows[window_id]
+        positions: dict[str, int] = {}
+        for intensity in ("light", "normal", "strong"):
+            name = f"{intensity}_shade_position"
+            own = getattr(window, name)
+            positions[intensity] = (
+                own if own is not None else getattr(self.shade_position_defaults, name))
+        return positions
+
+    def _experiment_at_configured_position(self, experiment) -> bool:
+        """False for an experiment made while another position was configured."""
+        final = experiment.expected_final_candidate_target_ha
+        cumulative = experiment.cumulative_delta_from_config_ha
+        if final is None or cumulative is None or experiment.window_id not in self.windows:
+            return True  # not recorded: nothing to compare
+        configured = self._configured_shade_positions_ha(experiment.window_id)
+        return final + cumulative == configured.get(experiment.intensity_level)
+
+    def _reset_learning_for_changed_positions(self, window_id: str, now: datetime) -> None:
+        """A position the user changed is used as entered: what was learned for the
+        old value ends, per intensity.  Everything else stays, history included."""
+        configured = self._configured_shade_positions_ha(window_id)
+        reset = bool(
+            self._target_position_adapter.sync_configured_positions(window_id, configured))
+        for intensity, position in configured.items():
+            adoption = self._adoptions_active.get((window_id, intensity))
+            if (
+                adoption is not None
+                and adoption.configured_target_ha is not None
+                and adoption.configured_target_ha != position
+            ):
+                self._invalidate_adoption(
+                    adoption.adoption_key, "configured_target_changed", now)
+                reset = True
+        if reset:
+            self._request_important_save()
+
+    def _invalidate_adoption(self, key: tuple, reason: str, now: datetime) -> None:
+        """End an active adoption for good; it stays in the history."""
+        adoption = self._adoptions_active.pop(key, None)
+        if adoption is not None:
+            self._adoption_to_history(replace(
+                adoption, status=ADOPT_STATUS_INVALIDATED, rollback_reason=reason,
+                updated_at=now))
+
+    def _invalidate_window_adoptions(self, window_id: str, reason: str, now: datetime) -> None:
+        """The window's orientation or cover was replaced: its adoptions end, and the
+        experiments made before do not count towards a new one."""
+        for key in [k for k in self._adoptions_active if k[0] == window_id]:
+            self._invalidate_adoption(key, reason, now)
+        for e in self._experiment_history:
+            if e.window_id == window_id:
+                self._consumed_ledger.record(_LEDGER_POSITION, e.experiment_id, e.created_at)
 
     @staticmethod
     def _intensity_manual_pref(eff_ha: dict, cfg_ha: dict, intensity: str) -> bool:
@@ -11969,6 +12054,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             ) and ch.zone_id:
                 self._abort_zone_experiment(
                     ch.zone_id, f"config:{ch.change_type}", now)
+            if ch.change_type in (_CI_CHANGE_ORIENTATION, _CI_CHANGE_COVER) and ch.window_id:
+                self._invalidate_window_adoptions(
+                    ch.window_id, f"config:{ch.change_type}", now)
         if changes:
             self._request_important_save()
         return changes

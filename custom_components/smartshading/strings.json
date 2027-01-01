@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Night earliest trigger must not be later than night latest trigger.",
       "morning_clamp_window_invalid": "Morning earliest trigger must not be later than morning latest trigger.",
       "override_fixed_until_required": "Enter the clock time at which control should return.",
+      "empty_window_name": "Window name is required.",
       "invalid_custom_azimuth": "Enter a custom azimuth between 0 and 359 degrees, or pick a compass direction.",
       "no_covers_selected": "Select at least one cover entity for this window.",
       "cover_already_assigned": "One or more selected covers are already assigned to another SmartShading window. A cover can be assigned only once.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Window name is required.",
       "invalid_custom_azimuth": "Enter a custom azimuth between 0 and 359 degrees, or pick a compass direction.",
       "no_covers_selected": "Select at least one cover entity for this window.",
       "empty_zone_name": "Zone name is required.",

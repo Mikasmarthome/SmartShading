@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Najzgodnejši nočni sprožilec ne sme biti kasnejši od najkasnejšega.",
       "morning_clamp_window_invalid": "Najzgodnejši jutranji sprožilec ne sme biti kasnejši od najkasnejšega.",
       "override_fixed_until_required": "Vnesite uro, ob kateri naj se nadzor vrne.",
+      "empty_window_name": "Ime okna je obvezno.",
       "invalid_custom_azimuth": "Vnesite azimut po meri med 0 in 359 stopinjami ali izberite smer kompasa.",
       "no_covers_selected": "Izberite vsaj eno entiteto senčila za to okno.",
       "cover_already_assigned": "Vsaj eno izbrano senčilo je že dodeljeno drugemu oknu SmartShading. Senčilo je mogoče dodeliti samo enkrat.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Ime okna je obvezno.",
       "invalid_custom_azimuth": "Vnesite azimut po meri med 0 in 359 stopinjami ali izberite smer kompasa.",
       "no_covers_selected": "Izberite vsaj eno entiteto senčila za to okno.",
       "empty_zone_name": "Ime območja je obvezno.",

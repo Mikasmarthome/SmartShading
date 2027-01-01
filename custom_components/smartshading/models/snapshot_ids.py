@@ -1,14 +1,13 @@
 """Deterministic Snapshot ID factory functions — Phase 9F12k-1.
 
 Provides stable, collision-resistant string IDs for ForecastSnapshot and
-RealitySnapshot objects.  IDs are computed purely from the data fields so
-that re-collecting the same forecast or the same reality moment produces
-the same ID — enabling O(1) deduplication in ForecastLearningStore.
+RealitySnapshot objects.  IDs are computed purely from the data fields, so
+ForecastLearningStore finds the entry a new one belongs to in O(1).
 
 Forecast Snapshot ID
 --------------------
-Format:  {source_id}__{variable}__{YYYYMMDDTHHMM}
-Example: "weather.met_no_hourly__cloud_coverage__20250601T1400"
+Format:  {source_id}__{variable}__{YYYYMMDDTHHMM}[__{lead}]
+Example: "weather.met_no_hourly__cloud_coverage__20250601T1400__short"
 
 Components:
   source_id  — entity_id of the configured weather entity (e.g.
@@ -18,6 +17,9 @@ Components:
                 "temperature", "solar_irradiance")
   timestamp  — forecast_target_utc truncated to minute precision,
                 formatted as YYYYMMDDTHHMM (UTC)
+  lead       — HorizonBucket.value ("short", "medium"): how long before the
+                target time the forecast was made.  Left out for "long", so
+                the IDs stored by earlier versions stay valid
 
 Reality Snapshot ID
 -------------------
@@ -45,7 +47,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from .forecast_learning import ForecastVariable
+from .forecast_learning import ForecastVariable, HorizonBucket
 
 _SEPARATOR = "__"
 
@@ -54,12 +56,13 @@ def make_forecast_snapshot_id(
     source_id: str,
     variable: ForecastVariable,
     forecast_target_utc: datetime,
+    horizon_bucket: HorizonBucket = HorizonBucket.LONG,
 ) -> str:
     """Return a deterministic ID for a ForecastSnapshot.
 
     The ID uniquely identifies the combination of weather source, forecast
-    variable, and target time.  Identical inputs always yield the same ID;
-    any difference in source, variable, or target minute yields a different ID.
+    variable, target time and lead time class.  Identical inputs always yield
+    the same ID; any difference yields a different ID.
 
     Parameters
     ----------
@@ -73,6 +76,8 @@ def make_forecast_snapshot_id(
         Must be timezone-aware.  Seconds and sub-seconds are included
         as-is in the timestamp (minute precision is the caller's
         responsibility for target times; reality IDs normalise to minute).
+    horizon_bucket:
+        Lead time class of the forecast.
 
     Raises
     ------
@@ -85,7 +90,10 @@ def make_forecast_snapshot_id(
             f"received naive datetime: {forecast_target_utc!r}"
         )
     ts = forecast_target_utc.strftime("%Y%m%dT%H%M")
-    return f"{source_id}{_SEPARATOR}{variable.value}{_SEPARATOR}{ts}"
+    base = f"{source_id}{_SEPARATOR}{variable.value}{_SEPARATOR}{ts}"
+    if horizon_bucket is HorizonBucket.LONG:
+        return base
+    return f"{base}{_SEPARATOR}{horizon_bucket.value}"
 
 
 def make_reality_snapshot_id(observed_at_utc: datetime) -> str:

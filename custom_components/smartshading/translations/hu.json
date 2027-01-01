@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "A legkorábbi éjszakai kiváltás nem lehet későbbi a legkésőbbinél.",
       "morning_clamp_window_invalid": "A legkorábbi reggeli kiváltás nem lehet későbbi a legkésőbbinél.",
       "override_fixed_until_required": "Adja meg az időpontot, amikor az irányítás visszatér.",
+      "empty_window_name": "Az ablak neve kötelező.",
       "invalid_custom_azimuth": "Adjon meg egy egyéni azimutot 0 és 359 fok között, vagy válasszon iránytű-irányt.",
       "no_covers_selected": "Válasszon legalább egy árnyékoló entitást ehhez az ablakhoz.",
       "cover_already_assigned": "Legalább egy kiválasztott árnyékoló már hozzá van rendelve egy másik SmartShading ablakhoz. Egy árnyékoló csak egyszer rendelhető hozzá.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Az ablak neve kötelező.",
       "invalid_custom_azimuth": "Adjon meg egy egyéni azimutot 0 és 359 fok között, vagy válasszon iránytű-irányt.",
       "no_covers_selected": "Válasszon legalább egy árnyékoló entitást ehhez az ablakhoz.",
       "empty_zone_name": "A zóna neve kötelező.",

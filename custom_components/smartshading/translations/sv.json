@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Tidigaste nattutlösaren får inte vara senare än senaste.",
       "morning_clamp_window_invalid": "Tidigaste morgonutlösaren får inte vara senare än senaste.",
       "override_fixed_until_required": "Ange den tid då styrningen ska lämnas tillbaka.",
+      "empty_window_name": "Fönsternamn krävs.",
       "invalid_custom_azimuth": "Ange en anpassad azimut mellan 0 och 359 grader, eller välj en kompassriktning.",
       "no_covers_selected": "Välj minst en solskyddsentitet för det här fönstret.",
       "cover_already_assigned": "Minst ett valt skydd är redan tilldelat ett annat SmartShading-fönster. Ett skydd kan bara tilldelas en gång.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Fönsternamn krävs.",
       "invalid_custom_azimuth": "Ange en anpassad azimut mellan 0 och 359 grader, eller välj en kompassriktning.",
       "no_covers_selected": "Välj minst en solskyddsentitet för det här fönstret.",
       "empty_zone_name": "Zonnamn krävs.",

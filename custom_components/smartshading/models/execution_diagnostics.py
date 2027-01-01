@@ -2,7 +2,7 @@
 
 Produced each coordinator cycle alongside WindowObservation.
 Captures the full execution-layer state for diagnostics, debugging,
-and future UI/sensor entities.
+and the attributes of the window status sensor.
 
 No Home Assistant dependency. Pure frozen dataclass.
 """
@@ -17,13 +17,9 @@ class WindowExecutionDiagnostics:
     """Execution state snapshot for one window, one coordinator cycle.
 
     Stored in SmartShadingData.execution_diagnostics[window_id].
-    Not yet exposed as HA entities — RuntimeData only in Step 9G5a.
+    Shown as attributes of the window status sensor and in the exports.
     All position fields clearly document their convention so no implicit
     mixing is possible at the reader side.
-
-    In Step 9G5a (dry-run), service_call_sent, service_call_failed,
-    last_command_sent_at, and safety_result_failed are always False/None.
-    They are reserved for Step 9G5b/9G6 when actual dispatch is enabled.
     """
 
     # --- Zone configuration (source of truth for this cycle) ---------------
@@ -94,21 +90,18 @@ class WindowExecutionDiagnostics:
     # --- ExecutionResult (most recent result per window) --------------------
 
     last_command_status: str | None
-    """ExecutionStatus.value for the dry-run result:
-    "blocked" when CommandFilter blocked, "not_attempted" for all others
-    in 9G5a (dispatch not yet enabled). None when no intents were built."""
+    """ExecutionStatus.value of this cycle's result ("sent", "failed", "blocked",
+    "not_attempted").  None when there was no result."""
 
     last_command_sent_at: datetime | None
     """UTC timestamp when the HA service call was dispatched.
-    Always None in Step 9G5a (no dispatch). Reserved for 9G5b/9G6."""
+    None when no call was dispatched this cycle."""
 
     service_call_sent: bool
-    """True when a cover.set_cover_position call was dispatched.
-    Always False in Step 9G5a."""
+    """True when a cover.set_cover_position call was dispatched."""
 
     service_call_failed: bool
-    """True when dispatch raised an exception.
-    Always False in Step 9G5a."""
+    """True when dispatch raised an exception."""
 
     execution_error: str | None
     """Exception text when service_call_failed=True.
@@ -215,8 +208,7 @@ class WindowExecutionDiagnostics:
 
     target_tilt_ha: int | None = None
     """Target tilt position in HA tilt convention [0, 100].
-    None when no tilt target was computed this cycle (position-only covers or
-    before Step 9G10f-e implements tilt calculation)."""
+    None when no tilt target was computed this cycle (e.g. position-only covers)."""
 
     current_tilt_ha: int | None = None
     """Current tilt position as reported by the cover entity [0, 100] HA convention.

@@ -59,8 +59,8 @@ class WindowDecisionInput:
     Evaluators read effective_behavior and the sensor/state fields below —
     they must not access window_config or zone_config for behavior parameters.
 
-    active_override is reserved for Phase 2 (ManualOverride detection) and is
-    always None in this version.  It is intentionally placed here, not on individual
+    active_override is the window's running manual override, or None when there
+    is none.  It is intentionally placed here, not on individual
     evaluator inputs, so that the orchestrator — not individual Tier evaluators —
     controls override logic (INV-18).
     """

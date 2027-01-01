@@ -26,7 +26,7 @@ Error-handling contract
 -----------------------
 None of the three functions ever propagates an exception.  An outer
 try/except Exception wraps each function body; inner error boundaries
-isolate the matching step.  The Coordinator (not yet wired) is never
+isolate the matching step.  The Coordinator is never
 interrupted.
 
 HA-dependency boundary

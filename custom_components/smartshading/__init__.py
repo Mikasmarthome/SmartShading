@@ -57,6 +57,7 @@ from .cover_ownership_runtime import (
     async_teardown_cover_rename_listener,
 )
 from .coordinator import SmartShadingCoordinator, SmartShadingRuntimeData
+from .entities.base import async_remove_entities_of_removed_windows
 from .engines.forecast_orchestrator import async_run_startup_matching
 from .engines.forecast_persistence import (
     STORAGE_KEY as FORECAST_STORAGE_KEY,
@@ -677,6 +678,8 @@ async def _async_setup_zone_entry(
         target_position_adapter=coordinator.target_position_adapter,
     )
 
+    async_remove_entities_of_removed_windows(
+        hass, entry.entry_id, set(windows), set(zones))
     await hass.config_entries.async_forward_entry_setups(entry, ZONE_PLATFORMS)
     # A zone that just became independent (a blocker fixed without a restart) may make
     # the legacy System entry retirable; a no-op when it is gone or still needed.

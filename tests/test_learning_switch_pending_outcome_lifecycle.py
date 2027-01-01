@@ -1376,3 +1376,57 @@ class TestConstructorZoneControlsRestore:
             "learning_enabled fallback at construction time"
         )
         assert exec2.active_control_enabled is False
+
+
+# ---------------------------------------------------------------------------
+# Days of monitoring: an outcome that says nothing, or a good one, must not use
+# up the day for the outcomes that follow.
+# ---------------------------------------------------------------------------
+
+class TestMonitoringDays:
+    _DAY = datetime(2026, 8, 1, 8, 0, tzinfo=timezone.utc)
+
+    def _monitor(self, *classes, state=None, day=_DAY):
+        from custom_components.smartshading.engines.adoption_engine import update_monitoring
+        from custom_components.smartshading.models.persistent_adoption import AdoptionMonitoringState
+
+        state = state or AdoptionMonitoringState()
+        for n, outcome_class in enumerate(classes):
+            at = day + timedelta(hours=n)
+            state = update_monitoring(state, outcome_class=outcome_class,
+                                      open_more_rejection=False, day=at.date(), now=at)
+        return state
+
+    def test_a_day_that_starts_without_a_usable_outcome_still_counts(self):
+        for useless in ("unavailable", "confounded", "inconclusive"):
+            state = self._monitor(useless, "improved", "no_degradation")
+            assert state.outcome_count == 2 and state.distinct_days == 1, useless
+
+    def test_a_degradation_after_a_good_outcome_counts_its_day_once(self):
+        state = self._monitor("improved", "degraded", "degraded")
+        assert state.degraded_count == 2 and state.degraded_distinct_days == 1
+        assert state.distinct_days == 1
+        state = self._monitor("degraded", state=state, day=self._DAY + timedelta(days=1))
+        assert state.degraded_distinct_days == 2 and state.distinct_days == 2
+
+    def test_useless_outcomes_alone_count_no_day(self):
+        state = self._monitor("unavailable", "confounded")
+        assert state.distinct_days == state.degraded_distinct_days == state.outcome_count == 0
+
+    def test_the_counted_days_survive_a_restart(self):
+        from custom_components.smartshading.models.persistent_adoption import AdoptionMonitoringState
+
+        state = AdoptionMonitoringState.from_dict(self._monitor("improved", "degraded").to_dict())
+        state = self._monitor("improved", "degraded", state=state, day=self._DAY + timedelta(hours=4))
+        assert state.distinct_days == state.degraded_distinct_days == 1
+
+    def test_data_of_an_earlier_version_does_not_count_the_same_day_twice(self):
+        from custom_components.smartshading.models.persistent_adoption import AdoptionMonitoringState
+
+        old = AdoptionMonitoringState.from_dict({
+            "outcome_count": 2, "distinct_days": 1, "degraded_count": 1, "degraded_distinct_days": 1,
+            "last_outcome_at": self._DAY.isoformat()})
+        state = self._monitor("improved", "degraded", state=old, day=self._DAY + timedelta(hours=4))
+        assert state.distinct_days == state.degraded_distinct_days == 1
+        state = self._monitor("degraded", state=old, day=self._DAY + timedelta(days=1))
+        assert state.distinct_days == state.degraded_distinct_days == 2

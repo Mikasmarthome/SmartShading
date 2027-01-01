@@ -262,8 +262,8 @@ def _recommendation_attributes(
         "pre_anti_heat_buildup_target_position_ha": diag.pre_anti_heat_buildup_target_position_ha,
         # Tilt execution context (Step 9G10f-d).
         # Shows the planned tilt target, current tilt feedback, and whether
-        # a tilt service call was sent.  All None / False until Step 9G10f-e
-        # provides sun-angle-based tilt targets for VENETIAN_BLIND covers.
+        # a tilt service call was sent.  Only VENETIAN_BLIND covers get a
+        # tilt target, calculated from the sun elevation.
         "target_tilt_ha": diag.target_tilt_ha,
         "current_tilt_ha": diag.current_tilt_ha,
         "has_tilt_feedback": diag.has_tilt_feedback,

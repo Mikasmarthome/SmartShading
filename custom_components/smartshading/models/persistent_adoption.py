@@ -148,6 +148,9 @@ class AdoptionMonitoringState:
     preference_rejection_count: int = 0
     last_outcome_at: datetime | None = None
     monitoring_started_at: datetime | None = None
+    # The last outcomes that counted for distinct_days / degraded_distinct_days.
+    last_valid_at: datetime | None = None
+    last_degraded_at: datetime | None = None
 
     def to_dict(self) -> dict:
         return {
@@ -160,12 +163,17 @@ class AdoptionMonitoringState:
             "preference_rejection_count": self.preference_rejection_count,
             "last_outcome_at": _iso(self.last_outcome_at),
             "monitoring_started_at": _iso(self.monitoring_started_at),
+            "last_valid_at": _iso(self.last_valid_at),
+            "last_degraded_at": _iso(self.last_degraded_at),
         }
 
     @classmethod
     def from_dict(cls, d: dict | None) -> "AdoptionMonitoringState":
         if not isinstance(d, dict):
             return cls()
+        # Data of earlier versions has only the last outcome of any kind.  Taking it
+        # for both never counts a day twice.
+        last = d.get("last_outcome_at")
         return cls(
             outcome_count=int(d.get("outcome_count", 0)),
             distinct_days=int(d.get("distinct_days", 0)),
@@ -177,6 +185,10 @@ class AdoptionMonitoringState:
             preference_rejection_count=int(d.get("preference_rejection_count", 0)),
             last_outcome_at=_parse(d.get("last_outcome_at")),
             monitoring_started_at=_parse(d.get("monitoring_started_at")),
+            last_valid_at=_parse(
+                d.get("last_valid_at", last if d.get("outcome_count") else None)),
+            last_degraded_at=_parse(
+                d.get("last_degraded_at", last if d.get("degraded_count") else None)),
         )
 
 

@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "L'activador nocturn més aviat no pot ser posterior al més tard.",
       "morning_clamp_window_invalid": "L'activador matinal més aviat no pot ser posterior al més tard.",
       "override_fixed_until_required": "Introduïu l'hora a la qual s'ha de retornar el control.",
+      "empty_window_name": "El nom de la finestra és obligatori.",
       "invalid_custom_azimuth": "Introdueix un azimut personalitzat entre 0 i 359 graus, o tria una direcció de la brúixola.",
       "no_covers_selected": "Selecciona almenys una entitat de persiana per a aquesta finestra.",
       "cover_already_assigned": "Almenys una coberta seleccionada ja està assignada a una altra finestra de SmartShading. Una coberta només es pot assignar una vegada.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "El nom de la finestra és obligatori.",
       "invalid_custom_azimuth": "Introdueix un azimut personalitzat entre 0 i 359 graus, o tria una direcció de la brúixola.",
       "no_covers_selected": "Selecciona almenys una entitat de persiana per a aquesta finestra.",
       "empty_zone_name": "El nom de la zona és obligatori.",

@@ -82,12 +82,12 @@ def compute_provider_fingerprint(
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 # Hard count caps applied after age-based pruning.
-# At the default 90-day retention window and 5-min coordinator interval:
-#   ForecastSnapshot: ~1/h → max ~2 160 per zone per 90 days
+#   ForecastSnapshot: 1 per target hour, variable and lead time class; with cloud
+#                     coverage and temperature 144 per day → about 17 days
 #   RealitySnapshot:  ~2/h → max ~4 320 per zone per 90 days
 #   ForecastRecord:   1 per matched snapshot → same order as forecast snapshots
-# Caps are set 15-20 % above expected maximum to absorb edge cases (missed
-# cycles, catch-up bursts) without ever allowing unbounded growth.
+# The forecast trust needs 10 distinct days per lead time class, so the forecast
+# caps must not get smaller.  They also bound the file, which is written hourly.
 FORECAST_MAX_FORECAST_SNAPSHOTS: int = 2500
 FORECAST_MAX_REALITY_SNAPSHOTS: int = 5000
 FORECAST_MAX_FORECAST_RECORDS: int = 2500

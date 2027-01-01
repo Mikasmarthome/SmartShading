@@ -31,8 +31,10 @@ Restore invariants
 Deduplication
 -------------
   All three add_*() methods key by the object's deterministic ID.
-  Adding a duplicate returns False without modifying the store.
-  First stored wins; later identical IDs are ignored.
+  RealitySnapshot, ForecastRecord: first stored wins; a later identical ID
+  returns False without modifying the store.
+  ForecastSnapshot: the newest forecast wins, unless it was made after its
+  target time.  A ForecastRecord that already exists is not changed by this.
 
 Pruning
 -------
@@ -198,16 +200,20 @@ class ForecastLearningStore:
         )
 
     # ------------------------------------------------------------------
-    # Add APIs — return True if added, False if duplicate (first wins)
+    # Add APIs — return True if the store was modified
     # ------------------------------------------------------------------
 
     def add_forecast_snapshot(self, snap: ForecastSnapshot) -> bool:
         """Add *snap* to the store.
 
-        Returns False when a snapshot with the same forecast_snapshot_id
-        already exists; the existing entry is not modified.
+        A newer forecast replaces the stored one with the same
+        forecast_snapshot_id.  Returns False, and changes nothing, when *snap* is
+        not newer or was made after its target time: that is no longer a forecast.
         """
-        if snap.forecast_snapshot_id in self.forecast_snapshots:
+        stored = self.forecast_snapshots.get(snap.forecast_snapshot_id)
+        if stored is not None and not (
+            stored.forecast_created_utc < snap.forecast_created_utc <= snap.forecast_target_utc
+        ):
             return False
         self.forecast_snapshots[snap.forecast_snapshot_id] = snap
         return True

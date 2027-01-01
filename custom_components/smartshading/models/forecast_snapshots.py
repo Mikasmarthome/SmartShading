@@ -14,9 +14,9 @@ Architecture invariants:
   - Missing sensor data (None fields) must never prevent normal shading.
   - All datetime fields are UTC and timezone-aware.  Naive datetimes are
     forbidden — callers must always pass tz-aware objects.
-  - forecast_snapshot_id and reality_snapshot_id are deterministic hashes
-    so that duplicate collection runs produce identical IDs and can be
-    detected by the persistence layer without storing duplicates.
+  - forecast_snapshot_id and reality_snapshot_id are deterministic
+    (see snapshot_ids.py), so the persistence layer can tell which stored
+    entry a new one belongs to.
 """
 from __future__ import annotations
 
@@ -34,17 +34,17 @@ from .forecast_learning import ForecastVariable
 class ForecastSnapshot:
     """A single forecast value for one variable at a specific target time.
 
-    Created by the HA Forecast Collector (future step) once per hour per
+    Created by the Forecast Collector once per hour per
     variable.  Each snapshot is keyed by a deterministic ID so that the
-    persistence layer can detect and reject duplicates without querying
-    the full record.
+    persistence layer finds the entry a newer forecast replaces without
+    querying the full record.
 
     Field semantics
     ---------------
-    forecast_snapshot_id   deterministic identifier; hash of
-                           (source_id, variable, forecast_created_utc,
-                            forecast_target_utc).  Used as primary key
-                           and for deduplication.
+    forecast_snapshot_id   deterministic identifier made of source_id, variable,
+                           forecast_target_utc and the lead time class.
+                           Used as primary key: a newer forecast with
+                           the same ID replaces the stored one.
     source_id              weather-provider entity ID as seen in HA,
                            e.g. "weather.openweathermap_home".  Preserved
                            so that future per-source trust computation
@@ -76,7 +76,7 @@ class ForecastSnapshot:
 class RealitySnapshot:
     """Observed sensor values for all tracked weather variables at one moment.
 
-    Created by the HA Reality Collector (future step) every 30 minutes on
+    Created by the Reality Collector every 30 minutes on
     clock-aligned boundaries (:00 and :30).  A single RealitySnapshot covers
     all available variables so that the Forecast Matcher can extract the
     relevant value per ForecastSnapshot without a separate query.
@@ -89,7 +89,7 @@ class RealitySnapshot:
 
     Field semantics
     ---------------
-    reality_snapshot_id   deterministic identifier; hash of observed_at_utc.
+    reality_snapshot_id   deterministic identifier made of observed_at_utc.
                           One RealitySnapshot per 30-minute collection slot.
     observed_at_utc       when the sensor readings were recorded;
                           UTC, tz-aware; clock-aligned to :00 or :30

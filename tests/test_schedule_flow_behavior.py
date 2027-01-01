@@ -973,6 +973,14 @@ class TestAdvancedSchedule:
         assert _saves(flow) == 0
         assert _defaults_of(result)["night_not_before"] == "23:00:00"
 
+    @pytest.mark.parametrize("months", [["6", "7"], []])
+    def test_a_refused_page_keeps_the_entered_months(self, months):
+        flow = _options_flow(_STORED_RICH)
+        result = asyncio.run(flow.async_step_lifecycle_advanced(user_input={
+            "night_not_before": "23:00:00", "night_not_after": "20:00:00", "active_months": months}))
+        assert result["errors"] == {"base": "night_clamp_window_invalid"}
+        assert _defaults_of(result)["active_months"] == months
+
     def test_a_later_wizard_run_still_clears_what_no_longer_applies(self):
         flow = _options_flow(_STORED_RICH)
         asyncio.run(flow.async_step_lifecycle_advanced(user_input={"night_sun_event": "dusk"}))

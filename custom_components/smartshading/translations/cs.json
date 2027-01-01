@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Nejdřívější noční spuštění nesmí být pozdější než nejpozdější.",
       "morning_clamp_window_invalid": "Nejdřívější ranní spuštění nesmí být pozdější než nejpozdější.",
       "override_fixed_until_required": "Zadejte čas, kdy se má řízení vrátit.",
+      "empty_window_name": "Název okna je povinný.",
       "invalid_custom_azimuth": "Zadejte vlastní azimut mezi 0 a 359 stupni, nebo vyberte směr kompasu.",
       "no_covers_selected": "Vyberte alespoň jednu entitu stínění pro toto okno.",
       "cover_already_assigned": "Alespoň jedno vybrané zakrytí je již přiřazeno jinému oknu SmartShading. Zakrytí lze přiřadit pouze jednou.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Název okna je povinný.",
       "invalid_custom_azimuth": "Zadejte vlastní azimut mezi 0 a 359 stupni, nebo vyberte směr kompasu.",
       "no_covers_selected": "Vyberte alespoň jednu entitu stínění pro toto okno.",
       "empty_zone_name": "Název zóny je povinný.",

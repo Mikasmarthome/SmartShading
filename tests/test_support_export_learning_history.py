@@ -197,3 +197,24 @@ class TestAdaptationTraceSection:
         assert section["adaptation_strength"] == 0.4
         assert section["parameters"]["heat_outdoor_threshold_c"]["old"] == 28.0
         assert section["parameters"]["heat_outdoor_threshold_c"]["new"] == 27.0
+
+
+class TestExperimentDelta:
+    def test_it_is_the_difference_to_the_position_before_the_experiment(self) -> None:
+        from types import SimpleNamespace
+
+        from custom_components.smartshading.engines.learning_trace_builder import (
+            build_position_learning_trace,
+        )
+
+        def delta(baseline):
+            coord = _Coord()
+            coord._experiments_active = {"z1": SimpleNamespace(
+                window_id="w1", intensity_level="normal", baseline_parameter_target_ha=baseline,
+                experiment_parameter_target_ha=45)}
+            trace = build_position_learning_trace(coord, "w1")["intensities"]
+            assert trace["light"]["experiment_delta_ha"] is None
+            return trace["normal"]["experiment_delta_ha"]
+
+        assert delta(50) == -5
+        assert delta(None) is None

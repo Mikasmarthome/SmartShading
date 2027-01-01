@@ -344,6 +344,10 @@ class TargetPositionAdapter:
                 adaptation.reset_intensity(intensity, position)
         return tuple(reset)
 
+    def keep_only_windows(self, window_ids: set[str]) -> None:
+        """Forget what was learned for windows that no longer exist."""
+        self._windows = {w: a for w, a in self._windows.items() if w in window_ids}
+
     # ------------------------------------------------------------------
     # Effective target computation
     # ------------------------------------------------------------------

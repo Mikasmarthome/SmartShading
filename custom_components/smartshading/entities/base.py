@@ -11,11 +11,39 @@ Single-window zones keep the clean short names from translations.
 """
 from __future__ import annotations
 
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from ..const import DOMAIN
 from ..coordinator import SmartShadingCoordinator, WindowObservation
+
+# The entity_key of every entity a window has.
+WINDOW_ENTITY_KEYS = (
+    "state", "exposure", "cover_position", "recommendation",
+    "window_in_solar_sector", "override_active",
+)
+
+
+def async_remove_entities_of_removed_windows(
+    hass: HomeAssistant, entry_id: str, window_ids: set[str], zone_ids: set[str]
+) -> None:
+    """Remove the registered entities of windows this entry no longer has.
+
+    Home Assistant keeps them as unavailable otherwise.  Only SmartShading's own
+    window entities of this entry are considered, never those of the zone."""
+    registry = er.async_get(hass)
+    prefix = f"{entry_id}_"
+    for row in er.async_entries_for_config_entry(registry, entry_id):
+        if row.platform != DOMAIN or not row.unique_id.startswith(prefix):
+            continue
+        for key in WINDOW_ENTITY_KEYS:
+            if row.unique_id.endswith(f"_{key}"):
+                owner = row.unique_id[len(prefix):-len(key) - 1]
+                if owner and owner not in window_ids and owner not in zone_ids:
+                    registry.async_remove(row.entity_id)
+                break
 
 
 class SmartShadingWindowEntity(CoordinatorEntity[SmartShadingCoordinator]):

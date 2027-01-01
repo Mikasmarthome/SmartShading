@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "En erken gece tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
       "morning_clamp_window_invalid": "En erken sabah tetikleyicisi, en geç tetikleyiciden sonra olamaz.",
       "override_fixed_until_required": "Kontrolün geri verileceği saati girin.",
+      "empty_window_name": "Pencere adı gereklidir.",
       "invalid_custom_azimuth": "0 ile 359 derece arasında özel bir azimut girin veya bir pusula yönü seçin.",
       "no_covers_selected": "Bu pencere için en az bir gölgelik varlığı seçin.",
       "cover_already_assigned": "Seçilen kapaklardan en az biri zaten başka bir SmartShading penceresine atanmış. Bir kapak yalnızca bir kez atanabilir.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Pencere adı gereklidir.",
       "invalid_custom_azimuth": "0 ile 359 derece arasında özel bir azimut girin veya bir pusula yönü seçin.",
       "no_covers_selected": "Bu pencere için en az bir gölgelik varlığı seçin.",
       "empty_zone_name": "Bölge adı gereklidir.",

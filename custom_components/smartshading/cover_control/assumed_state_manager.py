@@ -99,7 +99,7 @@ class AssumedStateManager:
         self._config = config or AssumedStateManagerConfig()
         self._records: dict[str, AssumedPositionState] = {}
 
-    # -- RestoreEntity-style persistence (storage I/O lives in a later phase) --
+    # -- RestoreEntity-style persistence (storage I/O lives elsewhere) --
 
     def initialize_from_restore(self, restored: AssumedPositionState) -> None:
         """Hydrate from a previously persisted AssumedPositionState (HA

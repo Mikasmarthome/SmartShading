@@ -6,8 +6,8 @@ to actual execution.  No Home Assistant dependency.  No service calls.
 This module answers a single question per evaluation cycle:
     "Should we send a cover command, and if not, why not?"
 
-It does NOT send any commands.  The actual HA service call lives in a later
-phase (Step 9G2).
+It does NOT send any commands.  The actual HA service call is made by
+the HAServiceAdapter.
 
 DESIGN INVARIANTS
 -----------------
@@ -159,13 +159,13 @@ class ExecutionCapability:
         penalty gate), rather than each site picking its own number.
 
     tilt_tolerance
-        Same concept for tilt (Phase 2).  Always applied but effectively
-        unused in this version since target_tilt is always None.  Default 3.
+        Same concept for tilt.  Currently not applied: a tilt target is passed
+        on without a tolerance check.  Default 3.
     """
 
     safe_position_internal: int = 0   # internal: 0=retracted/open, 100=closed
     position_tolerance: int = DEFAULT_POSITION_TOLERANCE_INTERNAL
-    tilt_tolerance: int = 3            # internal tilt units (Phase 2)
+    tilt_tolerance: int = 3            # tilt units; currently not applied
 
 
 # ---------------------------------------------------------------------------
@@ -177,7 +177,7 @@ class CommandFilterResult:
     """Outcome of one CommandFilter.evaluate() call.
 
     This is a value object — immutable, complete, suitable for diagnostic
-    logging and for passing to the future HAServiceAdapter (Step 9G2).
+    logging and for passing to the execution plan.
 
     allowed
         True when the command may proceed to HA service dispatch.
@@ -236,7 +236,7 @@ class CommandFilter:
         )
 
         if result.allowed:
-            # proceed to HAServiceAdapter (Step 9G2)
+            # proceed to the dispatch layer
             ...
         else:
             log.debug("Command blocked: %s", result.blocked_reason)

@@ -343,7 +343,9 @@ def _position_experiment_delta(coord, window_id: str, intensity: str):
     for _zid, exp in exp_map.items():
         if (getattr(exp, "window_id", None) == window_id
                 and getattr(exp, "intensity_level", None) == intensity):
-            return _num(getattr(exp, "experiment_parameter_target_ha", None))
+            target = getattr(exp, "experiment_parameter_target_ha", None)
+            baseline = getattr(exp, "baseline_parameter_target_ha", None)
+            return None if target is None or baseline is None else _num(target - baseline)
     return None
 
 

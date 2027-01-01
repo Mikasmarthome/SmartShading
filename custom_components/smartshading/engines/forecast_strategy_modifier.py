@@ -121,11 +121,14 @@ def _pick_nearest_snapshot(
     variable: ForecastVariable,
     now: datetime,
 ) -> float | None:
-    """Return the forecast_value of the snapshot closest to *now* for *variable*."""
+    """Return the forecast_value for the time closest to *now* for *variable*.
+
+    Of several forecasts for the same time the newest one is used."""
     candidates = [s for s in snapshots if s.variable is variable]
     if not candidates:
         return None
-    best = min(candidates, key=lambda s: abs((s.forecast_target_utc - now).total_seconds()))
+    best = min(candidates, key=lambda s: (
+        abs((s.forecast_target_utc - now).total_seconds()), now - s.forecast_created_utc))
     return best.forecast_value
 
 

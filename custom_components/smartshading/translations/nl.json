@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "De vroegste nachttrigger mag niet later zijn dan de laatste.",
       "morning_clamp_window_invalid": "De vroegste ochtendtrigger mag niet later zijn dan de laatste.",
       "override_fixed_until_required": "Voer het tijdstip in waarop de sturing moet worden teruggegeven.",
+      "empty_window_name": "Vensternaam is vereist.",
       "invalid_custom_azimuth": "Voer een aangepaste azimut tussen 0 en 359 graden in, of kies een kompasrichting.",
       "no_covers_selected": "Selecteer ten minste één zonweringsentiteit voor dit venster.",
       "cover_already_assigned": "Minstens één geselecteerde afdekking is al aan een ander SmartShading-raam toegewezen. Een afdekking kan maar één keer worden toegewezen.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Vensternaam is vereist.",
       "invalid_custom_azimuth": "Voer een aangepaste azimut tussen 0 en 359 graden in, of kies een kompasrichting.",
       "no_covers_selected": "Selecteer ten minste één zonweringsentiteit voor dit venster.",
       "empty_zone_name": "Zonenaam is vereist.",

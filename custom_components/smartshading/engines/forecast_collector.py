@@ -27,6 +27,12 @@ Caller responsibilities
                       Matcher, not here.  Out-of-range values are passed
                       through unchanged.
 
+Lead time
+---------
+The snapshot ID contains the lead time class (classify_horizon), so the store
+keeps one forecast per target time for each class: the short one for the
+threshold adjustment, all of them for judging how reliable the source is.
+
 UTC enforcement
 ---------------
 Both forecast_created_utc and each entry's target_utc must be UTC-aware.
@@ -60,6 +66,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime
 
+from .forecast_trust_engine import classify_horizon
 from ..models.forecast_learning import ForecastVariable
 from ..models.forecast_snapshots import ForecastSnapshot
 from ..models.snapshot_ids import make_forecast_snapshot_id
@@ -157,12 +164,15 @@ def build_forecast_snapshots(
                 f"received naive datetime: {entry.target_utc!r}"
             )
 
+        bucket = classify_horizon(
+            int((entry.target_utc - forecast_created_utc).total_seconds() / 60))
         for variable, attr in _VARIABLE_ACCESSORS:
             value: float | None = getattr(entry, attr)
             if value is None:
                 continue
 
-            snapshot_id = make_forecast_snapshot_id(source_id, variable, entry.target_utc)
+            snapshot_id = make_forecast_snapshot_id(
+                source_id, variable, entry.target_utc, bucket)
             snapshots.append(
                 ForecastSnapshot(
                     forecast_snapshot_id=snapshot_id,

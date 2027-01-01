@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Aikaisin yölaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
       "morning_clamp_window_invalid": "Aikaisin aamulaukaisu ei saa olla myöhäisempi kuin myöhäisin.",
       "override_fixed_until_required": "Anna kellonaika, jolloin ohjaus palautetaan.",
+      "empty_window_name": "Ikkunan nimi vaaditaan.",
       "invalid_custom_azimuth": "Anna mukautettu atsimuutti väliltä 0–359 astetta tai valitse kompassisuunta.",
       "no_covers_selected": "Valitse vähintään yksi varjostinentiteetti tälle ikkunalle.",
       "cover_already_assigned": "Vähintään yksi valittu peite on jo liitetty toiseen SmartShading-ikkunaan. Peite voidaan liittää vain kerran.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Ikkunan nimi vaaditaan.",
       "invalid_custom_azimuth": "Anna mukautettu atsimuutti väliltä 0–359 astetta tai valitse kompassisuunta.",
       "no_covers_selected": "Valitse vähintään yksi varjostinentiteetti tälle ikkunalle.",
       "empty_zone_name": "Vyöhykkeen nimi vaaditaan.",

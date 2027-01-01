@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Declanșatorul de noapte cel mai devreme nu trebuie să fie mai târziu decât cel mai târziu.",
       "morning_clamp_window_invalid": "Declanșatorul de dimineață cel mai devreme nu trebuie să fie mai târziu decât cel mai târziu.",
       "override_fixed_until_required": "Introduceți ora la care trebuie returnat controlul.",
+      "empty_window_name": "Numele ferestrei este obligatoriu.",
       "invalid_custom_azimuth": "Introduceți un azimut personalizat între 0 și 359 de grade sau alegeți o direcție a busolei.",
       "no_covers_selected": "Selectați cel puțin o entitate de umbrar pentru această fereastră.",
       "cover_already_assigned": "Cel puțin o acoperire selectată este deja atribuită altei ferestre SmartShading. O acoperire poate fi atribuită o singură dată.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Numele ferestrei este obligatoriu.",
       "invalid_custom_azimuth": "Introduceți un azimut personalizat între 0 și 359 de grade sau alegeți o direcție a busolei.",
       "no_covers_selected": "Selectați cel puțin o entitate de umbrar pentru această fereastră.",
       "empty_zone_name": "Numele zonei este obligatoriu.",

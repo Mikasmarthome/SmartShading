@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "O gatilho noturno mais cedo não pode ser posterior ao mais tarde.",
       "morning_clamp_window_invalid": "O gatilho matinal mais cedo não pode ser posterior ao mais tarde.",
       "override_fixed_until_required": "Introduza a hora a que o controlo deve ser devolvido.",
+      "empty_window_name": "O nome da janela é obrigatório.",
       "invalid_custom_azimuth": "Introduza um azimute personalizado entre 0 e 359 graus, ou escolha uma direção da bússola.",
       "no_covers_selected": "Selecione pelo menos uma entidade de estore para esta janela.",
       "cover_already_assigned": "Pelo menos uma cobertura selecionada já está atribuída a outra janela do SmartShading. Uma cobertura só pode ser atribuída uma vez.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "O nome da janela é obrigatório.",
       "invalid_custom_azimuth": "Introduza um azimute personalizado entre 0 e 359 graus, ou escolha uma direção da bússola.",
       "no_covers_selected": "Selecione pelo menos uma entidade de estore para esta janela.",
       "empty_zone_name": "O nome da zona é obrigatório.",

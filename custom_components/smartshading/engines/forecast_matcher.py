@@ -105,6 +105,8 @@ state is read or written.  No Tier 1–5 logic is affected.
 """
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
+from datetime import timedelta
 
 from ..models.forecast_learning import ForecastRecord, ForecastVariable
 from ..models.forecast_snapshots import (
@@ -296,9 +298,21 @@ def match_all(
     """
     results: list[ForecastRecord] = []
 
+    # Only the readings around the target time are compared: after a start, thousands
+    # of forecasts can meet thousands of readings, and this runs in the event loop.
+    # The sort is stable, so equal times keep the order of *realities*.
+    timed = sorted(
+        ((reality.observed_at_utc, index) for index, reality in enumerate(realities)))
+    times = [observed for observed, _ in timed]
+    tolerance = timedelta(minutes=tolerance_minutes)
+
     for forecast in forecasts:
+        target = forecast.forecast_target_utc
+        nearby = timed[bisect_left(times, target - tolerance):bisect_right(times, target + tolerance)]
         best_reality = find_best_match(
-            forecast, realities, tolerance_minutes=tolerance_minutes
+            forecast,
+            [realities[index] for index in sorted(index for _, index in nearby)],
+            tolerance_minutes=tolerance_minutes,
         )
         if best_reality is None:
             continue

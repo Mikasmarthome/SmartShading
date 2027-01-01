@@ -15,7 +15,7 @@ Config Flow steps (per zone setup):
   6. async_step_window            window name, floor level, azimuth
   7. async_step_cover_group       assign covers to a new CoverGroup for the window
   8. async_step_add_another_window loop or finish
-     Shade-position defaults (40/25/10 %) are applied automatically on finish.
+     Shade-position defaults (50/30/10 %) are applied automatically on finish.
   Entry title = zone name.  No single-instance guard.
 
 Options Flow (post-setup editing via a section menu):
@@ -483,6 +483,27 @@ def _resolve_azimuth(user_input: dict[str, Any]) -> float | None:
     if not (0.0 <= float(custom_azimuth) <= 359.0):
         return None
     return float(custom_azimuth)
+
+
+def _window_page_error(user_input: dict[str, Any]) -> str | None:
+    """Error key for the name and direction entered on a window page, or None."""
+    if not (user_input.get(CONF_WINDOW_NAME) or "").strip():
+        return "empty_window_name"
+    if _resolve_azimuth(user_input) is None:
+        return "invalid_custom_azimuth"
+    return None
+
+
+def _keep_entered(schema: vol.Schema, user_input: dict[str, Any] | None) -> vol.Schema:
+    """*schema* showing what was entered, also an emptied field, when a page is refused."""
+    if user_input is None:
+        return schema
+    fields: dict[Any, Any] = {}
+    for key, selector in schema.schema.items():
+        key = copy.copy(key)
+        key.description = {"suggested_value": user_input.get(key.schema)}
+        fields[key] = selector
+    return vol.Schema(fields)
 
 
 def _compass_from_azimuth(azimuth: float) -> tuple[str, float | None]:
@@ -1176,16 +1197,15 @@ class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            azimuth = _resolve_azimuth(user_input)
-            if azimuth is None:
-                errors["base"] = "invalid_custom_azimuth"
+            if error := _window_page_error(user_input):
+                errors["base"] = error
             else:
                 raw_abs = user_input.get(CONF_ABSENCE_POSITION)
                 self._current_window = {
                     "id": f"window_{uuid.uuid4().hex}",
-                    "name": user_input[CONF_WINDOW_NAME],
+                    "name": user_input[CONF_WINDOW_NAME].strip(),
                     "floor_level": int(user_input[CONF_FLOOR_LEVEL]),
-                    "azimuth": azimuth,
+                    "azimuth": _resolve_azimuth(user_input),
                     "absence_position": int(raw_abs) if raw_abs is not None else None,
                     "behavior_mode": user_input.get(CONF_WINDOW_BEHAVIOR_MODE, WindowBehaviorMode.FULLY_AUTOMATIC.value),
                 }
@@ -1219,7 +1239,8 @@ class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=
                 ),
             }
         )
-        return self.async_show_form(step_id="window", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="window", data_schema=_keep_entered(schema, user_input), errors=errors)
 
     # -- Step 7: assign covers via a new CoverGroup (Window -> CoverGroup) --
 
@@ -1291,7 +1312,7 @@ class SmartShadingConfigFlow(_ScheduleWizard, config_entries.ConfigFlow, domain=
         )
         return self.async_show_form(
             step_id="cover_group",
-            data_schema=schema,
+            data_schema=_keep_entered(schema, user_input),
             errors=errors,
             description_placeholders={"window_name": self._current_window["name"]},
         )
@@ -1723,7 +1744,7 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
         schema[
             vol.Optional(
                 CONF_ACTIVE_MONTHS,
-                default=[str(m) for m in (stored_lc.get("active_months") or [])],
+                default=[str(m) for m in (_current(CONF_ACTIVE_MONTHS, "active_months") or [])],
             )
         ] = SelectSelector(
             SelectSelectorConfig(
@@ -2182,16 +2203,15 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
     ) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            azimuth = _resolve_azimuth(user_input)
-            if azimuth is None:
-                errors["base"] = "invalid_custom_azimuth"
+            if error := _window_page_error(user_input):
+                errors["base"] = error
             else:
                 raw_abs = user_input.get(CONF_ABSENCE_POSITION)
                 self._add_window_pending = {
                     "id": f"window_{uuid.uuid4().hex}",
-                    "name": user_input[CONF_WINDOW_NAME],
+                    "name": user_input[CONF_WINDOW_NAME].strip(),
                     "floor_level": int(user_input[CONF_FLOOR_LEVEL]),
-                    "azimuth": azimuth,
+                    "azimuth": _resolve_azimuth(user_input),
                     "absence_position": int(raw_abs) if raw_abs is not None else None,
                     "behavior_mode": user_input.get(CONF_WINDOW_BEHAVIOR_MODE, WindowBehaviorMode.FULLY_AUTOMATIC.value),
                 }
@@ -2225,7 +2245,8 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 ),
             }
         )
-        return self.async_show_form(step_id="add_window", data_schema=schema, errors=errors)
+        return self.async_show_form(
+            step_id="add_window", data_schema=_keep_entered(schema, user_input), errors=errors)
 
     async def async_step_add_window_cover_group(
         self, user_input: dict[str, Any] | None = None
@@ -2294,7 +2315,7 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
         )
         return self.async_show_form(
             step_id="add_window_cover_group",
-            data_schema=schema,
+            data_schema=_keep_entered(schema, user_input),
             errors=errors,
             description_placeholders={"window_name": self._add_window_pending["name"]},
         )
@@ -2412,7 +2433,6 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             new_cover_ids = user_input.get(CONF_COVER_ENTITIES, [])
-            new_azimuth = _resolve_azimuth(user_input)
             if not new_cover_ids:
                 errors["base"] = "no_covers_selected"
             elif _covers_already_assigned(
@@ -2425,15 +2445,15 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 stored=(self._edit_window_cover_group() or {}).get("cover_ids", ()),
             ):
                 errors["base"] = "cover_no_position_command"
-            elif new_azimuth is None:
-                errors["base"] = "invalid_custom_azimuth"
+            elif error := _window_page_error(user_input):
+                errors["base"] = error
             else:
                 hw_type = cover_hardware_type_from_str(user_input.get(CONF_COVER_HARDWARE_TYPE))
                 return self._merge_save_window(
                     {
-                        "name": user_input[CONF_WINDOW_NAME],
+                        "name": user_input[CONF_WINDOW_NAME].strip(),
                         "floor_level": int(user_input.get(CONF_FLOOR_LEVEL, 0)),
-                        "azimuth": new_azimuth,
+                        "azimuth": _resolve_azimuth(user_input),
                     },
                     {"cover_ids": new_cover_ids, "hardware_type": hw_type.value},
                 )
@@ -2461,7 +2481,7 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
             ),
         })
         return self.async_show_form(
-            step_id="edit_window_basics", data_schema=schema, errors=errors,
+            step_id="edit_window_basics", data_schema=_keep_entered(schema, user_input), errors=errors,
             description_placeholders={"window_name": window["name"]},
         )
 
@@ -2658,7 +2678,7 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
             ),
         })
         return self.async_show_form(
-            step_id="edit_window_contact", data_schema=schema, errors=errors,
+            step_id="edit_window_contact", data_schema=_keep_entered(schema, user_input), errors=errors,
             description_placeholders={"window_name": window["name"]},
         )
 

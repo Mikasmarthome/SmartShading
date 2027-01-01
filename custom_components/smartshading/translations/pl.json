@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Najwcześniejszy wyzwalacz nocny nie może być późniejszy niż najpóźniejszy.",
       "morning_clamp_window_invalid": "Najwcześniejszy wyzwalacz poranny nie może być późniejszy niż najpóźniejszy.",
       "override_fixed_until_required": "Podaj godzinę, o której sterowanie ma wrócić.",
+      "empty_window_name": "Nazwa okna jest wymagana.",
       "invalid_custom_azimuth": "Wprowadź niestandardowy azymut od 0 do 359 stopni lub wybierz kierunek kompasu.",
       "no_covers_selected": "Wybierz co najmniej jedną encję osłony dla tego okna.",
       "cover_already_assigned": "Co najmniej jedna wybrana osłona jest już przypisana do innego okna SmartShading. Osłonę można przypisać tylko raz.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Nazwa okna jest wymagana.",
       "invalid_custom_azimuth": "Wprowadź niestandardowy azymut od 0 do 359 stopni lub wybierz kierunek kompasu.",
       "no_covers_selected": "Wybierz co najmniej jedną encję osłony dla tego okna.",
       "empty_zone_name": "Nazwa strefy jest wymagana.",

@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import voluptuous as vol
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from homeassistant.helpers.translation import async_get_translations
 from homeassistant.setup import async_setup_component
@@ -1111,3 +1112,197 @@ async def test_an_old_temperature_sensor_survives_saving_the_page(hass) -> None:
     entry = await _start_with_old_sensor(hass, None)
     await _finish(hass, await _send(hass, await _open(hass, "comfort"), _COMFORT))
     assert _used_sensors(entry) == ["sensor.old"]
+
+
+# --- a removed window leaves nothing behind -----------------------------------------------------
+
+def _two_windows(**extra: Any) -> MockConfigEntry:
+    data = copy.deepcopy(dict(_entry(2).data))
+    data["windows"].append({**data["windows"][0], "id": "window_b", "name": "B", "cover_group_id": "cg_b"})
+    data["cover_groups"].append({**data["cover_groups"][0], "id": "cg_b", "window_id": "window_b",
+                                 "cover_ids": ["cover.test_b"]})
+    return MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2, **extra)
+
+
+def _registered(hass) -> set[str]:
+    from homeassistant.helpers import entity_registry as er
+
+    return {row.unique_id for row in er.async_entries_for_config_entry(er.async_get(hass), "a")}
+
+
+def _learn_by_hand(coordinator, window_id: str) -> None:
+    from datetime import datetime, timezone
+
+    for _ in range(3):
+        coordinator._target_position_adapter.record_override_signal(
+            window_id=window_id, overridden_state_str="normal_shade", override_position_internal=80,
+            overridden_position_internal=50, duration_min=180, now=datetime.now(timezone.utc))
+
+
+def _evidence(window_id: str):
+    from datetime import datetime, timezone
+
+    from custom_components.smartshading.models.window_contribution import WindowContributionEvidence
+
+    return WindowContributionEvidence(
+        window_id=window_id, zone_id="zone_a", decision_id=None, observation_decision_ids=("d",),
+        timestamp=datetime.now(timezone.utc), attribution_quality="window_isolated", event_weight=1.0,
+        observation_reliability=0.9, observed_contribution_signal=0.5, effective_exposure=300.0,
+        blocked_or_no_exposure=False, context_key="summer|day", config_generation=1)
+
+
+async def _remove_window_b(hass) -> None:
+    result = await _open(hass, "windows", "remove_window")
+    result = await _send(hass, result, {"window_id": "window_b"})
+    await _finish(hass, await _send(hass, result, {"remove_confirmed": True}))
+
+
+async def test_a_removed_window_leaves_no_entities_and_no_learned_positions(hass, hass_storage) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    entry = await _setup(hass, _two_windows())
+    registry = er.async_get(hass)
+    before = _registered(hass)
+    removed = {u for u in before if u.startswith("a_window_b_")}
+    assert len(removed) == 6
+    gone = [registry.async_get_entity_id(domain, DOMAIN, u) for u in removed
+            for domain in ("sensor", "binary_sensor") if registry.async_get_entity_id(domain, DOMAIN, u)]
+    assert len(gone) == 6
+    # another integration's entity that looks alike is not ours to remove
+    other = registry.async_get_or_create("sensor", "other", "a_window_b_state", config_entry=entry)
+    coordinator = entry.runtime_data.coordinator
+    for window_id in ("window_a", "window_b"):
+        _learn_by_hand(coordinator, window_id)
+        coordinator._contribution_evidence[window_id] = [_evidence(window_id)]
+    coordinator._mark_learning_dirty()
+
+    await _remove_window_b(hass)
+    assert _registered(hass) - {"a_window_b_state"} == before - removed
+    assert registry.async_get(other.entity_id) is not None
+    assert [hass.states.get(e) for e in gone] == [None] * 6
+
+    await entry.runtime_data.coordinator.async_refresh()
+    coordinator = entry.runtime_data.coordinator
+    assert set(coordinator._target_position_adapter._windows) == {"window_a"}
+    assert set(coordinator._contribution_evidence) == {"window_a"}
+    assert await hass.config_entries.async_unload("a")
+    stored = hass_storage["smartshading_learning_a"]["data"]
+    assert set(stored["target_adaptations"]) == {"window_a"}
+
+
+async def test_entities_of_a_window_removed_earlier_are_cleaned_up_at_the_start(hass) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    entry = _entry(2)
+    entry.add_to_hass(hass)
+    for domain, key in (("sensor", "state"), ("sensor", "exposure"), ("sensor", "cover_position"),
+                        ("sensor", "recommendation"), ("binary_sensor", "window_in_solar_sector"),
+                        ("binary_sensor", "override_active")):
+        registry.async_get_or_create(domain, DOMAIN, f"a_window_old_{key}", config_entry=entry)
+    renamed = registry.async_get_or_create(
+        "sensor", DOMAIN, "a_window_a_state", config_entry=entry, suggested_object_id="my_name").entity_id
+    hass.states.async_set("cover.test_a", "closed", {"current_position": 0})
+    assert await async_setup_component(hass, DOMAIN, {})
+    await hass.async_block_till_done()
+    registered = _registered(hass)
+    assert not [u for u in registered if "window_old" in u]
+    assert len([u for u in registered if u.startswith("a_window_a_")]) == 6
+    assert len([u for u in registered if u.startswith("a_zone_a_")]) == 5     # the zone's own entities
+    assert registry.async_get_entity_id("sensor", DOMAIN, "a_window_a_state") == renamed
+
+
+# --- rejected window pages ----------------------------------------------------------------------
+
+def _shown(result, name: str):
+    key = _key(result, name)
+    if key.description and "suggested_value" in key.description:
+        return key.description["suggested_value"]
+    return None if isinstance(key.default, type(vol.UNDEFINED)) else key.default()
+
+
+_TYPED = {"window_name": "Kitchen", "floor_level": 3, "compass_direction": "custom",
+          "absence_position": 35, "window_behavior_mode": "absence_only"}
+
+
+async def _setup_window_page(hass) -> dict[str, Any]:
+    flow = hass.config_entries.flow
+    result = await flow.async_init(DOMAIN, context={"source": "user"})
+    result = await flow.async_configure(result["flow_id"], {"zone_name": "New"})
+    while result["step_id"] != "window":
+        result = await flow.async_configure(result["flow_id"], {})
+    return result
+
+
+async def _add_page(hass) -> dict[str, Any]:
+    return await _open(hass, "windows", "add_window")
+
+
+@pytest.mark.parametrize("page", [_setup_window_page, _add_page])
+async def test_a_rejected_window_page_keeps_what_was_typed(hass, page) -> None:
+    await _start_zone(hass, 2)
+    result = await page(hass)
+    manager = hass.config_entries.flow if page is _setup_window_page else hass.config_entries.options
+    result = await manager.async_configure(result["flow_id"], _TYPED)
+    assert result["errors"] == {"base": "invalid_custom_azimuth"}
+    assert {name: _shown(result, name) for name in _TYPED} == _TYPED
+
+    result = await manager.async_configure(result["flow_id"], {**_TYPED, "custom_azimuth": 200})
+    covers = {"cover_entities": ["cover.test_a"], "cover_hardware_type": "awning"}   # already in use
+    result = await manager.async_configure(result["flow_id"], covers)
+    assert result["errors"] == {"base": "cover_already_assigned"}
+    assert {name: _shown(result, name) for name in covers} == covers
+
+
+async def _basics_page(hass) -> dict[str, Any]:
+    result = await _open(hass, "windows", "edit_window")
+    result = await _send(hass, result, {"window_id": "window_a"})
+    return await _send(hass, result, {"next_step_id": "edit_window_basics"})
+
+
+async def test_a_rejected_edit_page_keeps_what_was_typed(hass) -> None:
+    await _start_zone(hass, 2)
+    typed = {"window_name": "Kitchen", "floor_level": 3, "compass_direction": "custom",
+             "cover_entities": ["cover.test_a"], "cover_hardware_type": "awning"}
+    result = await _send(hass, await _basics_page(hass), typed)
+    assert result["errors"] == {"base": "invalid_custom_azimuth"}
+    assert {name: _shown(result, name) for name in typed} == typed
+    assert _shown(result, "custom_azimuth") is None
+
+    result = await _open(hass, "windows", "edit_window")
+    result = await _send(hass, result, {"window_id": "window_a"})
+    result = await _send(hass, result, {"next_step_id": "edit_window_contact"})
+    typed = {"night_block_on_window_open": True, "night_lift_on_window_open": True,
+             "window_open_night_position": 45}
+    result = await _send(hass, result, typed)
+    assert result["errors"] == {"contact_sensor_entity_ids": "contact_sensor_required_for_lift"}
+    assert {name: _shown(result, name) for name in typed} == typed
+
+
+@pytest.mark.parametrize("name", ["", "   ", "\t"])
+@pytest.mark.parametrize("page", [_setup_window_page, _add_page, _basics_page])
+async def test_a_window_needs_a_name(hass, writes, page, name) -> None:
+    entry = await _start_zone(hass, 2)
+    writes.clear()
+    result = await page(hass)
+    manager = hass.config_entries.flow if page is _setup_window_page else hass.config_entries.options
+    values = {"window_name": name, "floor_level": 0, "compass_direction": "west"}
+    if page is _basics_page:
+        values.update(cover_entities=["cover.test_a"], cover_hardware_type="awning")
+    else:
+        values["window_behavior_mode"] = "fully_automatic"
+    step = result["step_id"]
+    result = await manager.async_configure(result["flow_id"], values)
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == step
+    assert result["errors"] == {"base": "empty_window_name"}
+    assert _shown(result, "compass_direction") == "west" and writes == []
+    if page is _basics_page:
+        await _finish(hass, await _send(hass, result, {**values, "window_name": "  West  "}))
+        assert entry.data["windows"][0]["name"] == "West"
+
+
+@pytest.mark.parametrize("language", _LANGUAGES)
+async def test_the_missing_name_is_explained_in_every_language(hass, language) -> None:
+    for category in ("config", "options"):
+        texts = await async_get_translations(hass, language, category, [DOMAIN])
+        assert texts[f"component.{DOMAIN}.{category}.error.empty_window_name"].strip()

@@ -2005,8 +2005,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         self._adaptation_traces: dict[str, AdaptationTrace] = {}
         # Startup Grace Period (9G5): suppress dispatch for the first
         # STARTUP_GRACE_CYCLES cycles after HA restart.  Prevents unexpected
-        # cover movement while entity states hydrate.  Safety exceptions will
-        # be handled in Step 9G5b/9G6 when actual dispatch is enabled.
+        # cover movement while entity states hydrate.  Safety is exempt.
         self._startup_cycles_remaining: int = STARTUP_GRACE_CYCLES
         # Cleared for good by the first solar sensor value or after
         # SOLAR_SENSOR_STARTUP_WAIT_S (see _update_solar_sensor_startup_wait).
@@ -5297,6 +5296,11 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     self._contribution_evidence = {
                         w: list(lst) for w, lst in _extras.window_contribution_evidence.items()
                     }
+                    # Nothing is kept for a window that was removed, also before this version.
+                    self._target_position_adapter.keep_only_windows(set(self.windows))
+                    for _per_window in (self._contribution_models, self._contribution_evidence):
+                        for _wid in set(_per_window) - set(self.windows):
+                            del _per_window[_wid]
                     # P6: restore shadow proposals (active by key vs terminal history).
                     _terminal = {"rejected", "expired", "invalidated"}
                     self._shadow_active = {}

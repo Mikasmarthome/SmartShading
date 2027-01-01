@@ -1,7 +1,7 @@
 """In-memory Learning Store (Phase 9B / 9F4a).
 
 Provides a bounded ring buffer and the central LearningStore that collects
-per-window observation records for the future Learning Engine.
+per-window observation records for the learning engines.
 
 Architecture invariants:
   - No Home Assistant imports. No persistence. No coordinator coupling.

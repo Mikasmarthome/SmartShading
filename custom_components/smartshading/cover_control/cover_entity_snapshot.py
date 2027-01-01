@@ -80,8 +80,7 @@ CoverEntitySnapshot provides exactly the fields CommandFilter.evaluate() needs:
   snapshot.current_position_internal → current_position_internal
   (assumed_position_internal for unreliable covers)
 
-No CommandFilter refactoring is required in 9G3a — the Coordinator extracts
-these fields when calling CommandFilter.evaluate().
+The Coordinator extracts these fields when calling CommandFilter.evaluate().
 """
 from __future__ import annotations
 

@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "夜间最早触发时间不能晚于最晚触发时间。",
       "morning_clamp_window_invalid": "早晨最早触发时间不能晚于最晚触发时间。",
       "override_fixed_until_required": "请输入应归还控制权的时间。",
+      "empty_window_name": "窗户名称为必填项。",
       "invalid_custom_azimuth": "输入 0 到 359 度之间的自定义方位角，或选择一个罗盘方向。",
       "no_covers_selected": "请为该窗户至少选择一个遮阳帘实体。",
       "cover_already_assigned": "至少有一个所选遮阳设备已分配给另一个 SmartShading 窗口。每个遮阳设备只能分配一次。",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "窗户名称为必填项。",
       "invalid_custom_azimuth": "输入 0 到 359 度之间的自定义方位角，或选择一个罗盘方向。",
       "no_covers_selected": "请为该窗户至少选择一个遮阳帘实体。",
       "empty_zone_name": "区域名称为必填项。",

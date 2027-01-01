@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with sixty-three fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with seventy fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -252,6 +252,26 @@ features, settings or entities, and safety thresholds are unchanged.
 - **A removed room temperature sensor stays removed.** In entries that still contain the
   former field for a single sensor, the comfort page showed the removed sensor again, and
   the next save restored it. If that has already happened, remove the sensor once more.
+- **Forecast Learning uses the newest forecast.** For every hour only the first forecast was
+  kept, which after the first day was always the one made 24 hours before. If the weather
+  service changed its forecast later, SmartShading still worked with the old value. It now
+  uses the newest one. How reliable forecasts are is learned separately for less than 2 hours,
+  2 to 6 hours and more than 6 hours ahead. As more forecasts are kept per hour, the stored
+  history covers about 17 days instead of about 50. The effect on the shading thresholds is
+  still limited to 30 W/m².
+- **Forecast Learning no longer delays the start.** Comparing stored forecasts with the
+  measured values could block Home Assistant for a few seconds on slow hardware when the
+  store was full. It now takes a few milliseconds.
+- **A removed window leaves nothing behind.** Its entities stayed as "unavailable" and its
+  learned positions stayed stored. Both are now removed, also for windows that were removed
+  earlier.
+- **The window pages and the advanced schedule keep what was entered.** After an error message
+  the window pages were empty again or showed the old values, and changed active months were
+  lost.
+- **A window needs a name.** A name made of spaces only was accepted.
+- **The observation of an applied learning adjustment counts every day.** A day that began with
+  an unusable result was not counted, and a worse result after a good one on the same day was
+  ignored. Confirming an adjustment or taking it back could therefore come too late.
 - **Remaining English texts are translated.** The titles of the window settings, the texts for
   window contacts and night ventilation and the state "Rain safe" were still in English in
   22 languages.
@@ -283,6 +303,8 @@ features, settings or entities, and safety thresholds are unchanged.
 - **Diagnostics: three more reasons for a missing command are explained.** A manual override,
   the hold time after a comfort movement and an opening that is not yet confirmed appeared as
   an unregistered reason code.
+- **Diagnostics: `experiment_delta_ha` shows the difference.** It contained the target
+  position instead of the difference from the previous one.
 - **Diagnostics: the download of a zone contains only that zone.** Every download
   carried the Support and Research data of all zones, so the downloads of an
   installation with several zones repeated the same data. A download now holds the

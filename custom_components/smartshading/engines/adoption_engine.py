@@ -198,23 +198,27 @@ def update_monitoring(
     from dataclasses import replace as _replace
 
     counts_negative = outcome_class == MON_DEGRADED
-    # distinct days only advance on a *valid* (non-unavailable/confounded) outcome.
+    # A day counts once, with its first *valid* (non-unavailable/confounded) outcome;
+    # a degraded day with its first degraded one.  Other outcomes do not use it up.
     valid = outcome_class in (MON_IMPROVED, MON_NO_DEGRADATION, MON_DEGRADED)
     started = state.monitoring_started_at or now
-    new_distinct = state.distinct_days + (0 if not valid else (
-        0 if (state.last_outcome_at is not None and state.last_outcome_at.date() == day) else 1))
+    new_valid_day = valid and (
+        state.last_valid_at is None or state.last_valid_at.date() != day)
+    new_degraded_day = counts_negative and (
+        state.last_degraded_at is None or state.last_degraded_at.date() != day)
     return _replace(
         state,
         outcome_count=state.outcome_count + (1 if valid else 0),
-        distinct_days=new_distinct,
+        distinct_days=state.distinct_days + (1 if new_valid_day else 0),
         improved_count=state.improved_count + (1 if outcome_class == MON_IMPROVED else 0),
         no_degradation_count=state.no_degradation_count + (1 if outcome_class == MON_NO_DEGRADATION else 0),
         inconclusive_count=state.inconclusive_count + (1 if outcome_class in (MON_INCONCLUSIVE, MON_UNAVAILABLE) else 0),
         degraded_count=state.degraded_count + (1 if counts_negative else 0),
-        degraded_distinct_days=state.degraded_distinct_days + (
-            1 if counts_negative and (state.last_outcome_at is None or state.last_outcome_at.date() != day) else 0),
+        degraded_distinct_days=state.degraded_distinct_days + (1 if new_degraded_day else 0),
         preference_rejection_count=state.preference_rejection_count + (1 if open_more_rejection else 0),
         last_outcome_at=now, monitoring_started_at=started,
+        last_valid_at=now if valid else state.last_valid_at,
+        last_degraded_at=now if counts_negative else state.last_degraded_at,
     )
 
 

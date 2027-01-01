@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Der früheste nächtliche Auslöser darf nicht später sein als der späteste.",
       "morning_clamp_window_invalid": "Der früheste morgendliche Auslöser darf nicht später sein als der späteste.",
       "override_fixed_until_required": "Gib die Uhrzeit ein, zu der die Steuerung zurückgegeben werden soll.",
+      "empty_window_name": "Fenstername ist erforderlich.",
       "invalid_custom_azimuth": "Gib einen benutzerdefinierten Azimut zwischen 0 und 359 Grad ein oder wähle eine Himmelsrichtung.",
       "no_covers_selected": "Wähle mindestens eine Cover-Entität für dieses Fenster aus.",
       "cover_already_assigned": "Mindestens ein ausgewähltes Cover ist bereits einem anderen SmartShading-Fenster zugeordnet. Ein Cover kann nur einmal zugeordnet werden.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Fenstername ist erforderlich.",
       "invalid_custom_azimuth": "Gib einen benutzerdefinierten Azimut zwischen 0 und 359 Grad ein oder wähle eine Himmelsrichtung.",
       "no_covers_selected": "Wähle mindestens eine Cover-Entität für dieses Fenster aus.",
       "empty_zone_name": "Zonenname ist erforderlich.",

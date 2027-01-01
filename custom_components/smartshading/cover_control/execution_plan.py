@@ -17,7 +17,7 @@ LAYER OVERVIEW
   ↓
   DispatchPlanExecutor      HOW to execute: order, pacing, completion wait   (dispatch_plan_executor.py)
   ↓
-  HAServiceAdapter          hass.services.async_call                          (Step 9G3)
+  HAServiceAdapter          hass.services.async_call                          (ha_service_adapter.py)
 
 NAMING RATIONALE
 ----------------
@@ -47,12 +47,12 @@ COVER COMMAND TYPES
   MOVE_TO_POSITION      Drive the cover to target_position_ha.  Only set
                         when allowed=True and target_position_ha is not None.
 
-  MOVE_TO_TILT          Tilt only — Phase 2, never set in this version.
+  MOVE_TO_TILT          Tilt only: there is a tilt target but no position target.
 
-  MOVE_TO_POSITION_AND_TILT  Both — Phase 2, never set in this version.
+  MOVE_TO_POSITION_AND_TILT  Both: position first, then tilt.
 
-  STOP                  Stop the cover mid-travel — future use (not yet wired
-                        from any evaluator path).
+  STOP                  Stop the cover mid-travel.  Currently not used by any
+                        decision path.
 
   BLOCKED               A meaningful action was calculated, but execution was
                         prevented (recommendation_only, guard_action_interval,
@@ -81,8 +81,10 @@ class CoverCommandType(Enum):
     """Semantic command type at the decision layer.
 
     Values map one-to-one to what the dispatch layer executes:
-        MOVE_TO_POSITION  → SET_POSITION service call (or OPEN/CLOSE for Somfy)
-        STOP              → STOP service call
+        MOVE_TO_POSITION  → SET_POSITION service call
+        MOVE_TO_TILT      → SET_TILT_POSITION service call
+        MOVE_TO_POSITION_AND_TILT → both calls, position first
+        STOP              → currently not used
         NO_OP / BLOCKED   → nothing sent to HA
     """
 
@@ -93,13 +95,13 @@ class CoverCommandType(Enum):
     """Drive the cover to target_position_ha (execution allowed)."""
 
     MOVE_TO_TILT = "move_to_tilt"
-    """Adjust tilt only — Phase 2; never set in this version."""
+    """Adjust tilt only (execution allowed, no position target)."""
 
     MOVE_TO_POSITION_AND_TILT = "move_to_position_and_tilt"
-    """Drive both position and tilt — Phase 2; never set in this version."""
+    """Drive both position and tilt (execution allowed)."""
 
     STOP = "stop"
-    """Stop mid-travel — future use."""
+    """Stop mid-travel.  Currently not used."""
 
     BLOCKED = "blocked"
     """Command was computed but execution was prevented by CommandFilter."""
@@ -179,7 +181,8 @@ class CoverIntent:
     Already converted via to_ha_position() — do not convert again."""
 
     target_tilt: int | None
-    """Target tilt position — Phase 2 only.  Always None in this version."""
+    """Target tilt position in HA tilt convention [0, 100].
+    None when there is no tilt target."""
 
     is_safety: bool
     """True when triggered by STORM_SAFE, WIND_SAFE or RAIN_SAFE (Tier 1 Safety).
@@ -218,8 +221,8 @@ class ExecutionPlan:
     When a window has multiple covers (synchronized group), each cover gets
     the same intent; the dispatch layer may differentiate by capability.
 
-    ExecutionPlan is the unit passed from the Coordinator to the future
-    HAServiceAdapter (Step 9G3).
+    ExecutionPlan is the unit passed from the Coordinator to the
+    dispatch layer.
     """
 
     window_id: str
@@ -231,7 +234,7 @@ class ExecutionPlan:
 
     contains_safety_intent: bool
     """True when at least one intent has is_safety=True.
-    Safety intents are flagged for priority dispatch in later steps."""
+    Informational; the Coordinator dispatches safety plans in its own first pass."""
 
     any_allowed: bool
     """True when at least one intent has allowed=True.

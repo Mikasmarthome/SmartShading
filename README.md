@@ -312,8 +312,10 @@ a guaranteed comfort outcome.
 ## Forecast learning
 
 In addition to per-window learning, SmartShading maintains a local notion of how much to trust forecast
-inputs, derived from observed outcomes. Forecast trust informs diagnostics and the exports; it is bounded
-and stored locally like the rest of the learning data.
+inputs, derived from observed outcomes. It is learned separately for forecasts made less than 2 hours, 2 to 6
+hours and more than 6 hours ahead, and only once there are measured values to compare with. A trusted forecast
+can move the shading thresholds by at most 30 W/mÂ²; the newest forecast is used. Forecast trust also appears in
+the diagnostics and the exports. The data is bounded and stored locally like the rest of the learning data.
 
 ## Entities
 
@@ -480,7 +482,7 @@ adjust most runtime settings through the integration's options (three-dot menu â
 
 Windows and their assigned cover entities can be added, edited, or removed through the options flow of the
 relevant zone. Some structural changes are made by adding another SmartShading entry, and a few may require
-removing and re-adding the zone's entry.
+removing and re-adding the zone's entry. Removing a window also removes its entities and learned positions.
 
 Editing a window is organized into four focused pages, reached from a menu after you pick the window:
 

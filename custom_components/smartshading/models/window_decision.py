@@ -20,7 +20,8 @@ class WindowDecision:
     100 = fully shaded / closed.  to_ha_position() converts to the
     HA cover convention when commanding a physical device.
 
-    target_tilt is Phase 2 only and is always None in this version.
+    target_tilt is not set by any evaluator; the Coordinator calculates the tilt
+    target when it builds the command.
 
     decided_by names the evaluator class or tier that produced this decision,
     primarily for logging and diagnostics (surfaces as a sensor attribute).
@@ -49,5 +50,5 @@ class WindowDecision:
     target_position: int | None    # 0=open, 100=shaded; None = no explicit position command
     decided_by: str
     category: DecisionCategory
-    target_tilt: int | None = None  # Phase 2 only; always None in this version
+    target_tilt: int | None = None  # not set by any evaluator
     release_override: bool = False

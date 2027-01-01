@@ -10,9 +10,8 @@ this", and the dispatch layer sends it to Home Assistant,
 ExecutionResult records what actually happened.  It is the primary source
 for diagnostics, logging, and RuntimeData.
 
-In 9G3b this module is result *structure only* — no real HA service calls
-are made yet.  The HAServiceAdapter (Step 9G4) will produce ExecutionResult
-instances after dispatching commands.
+This module is result *structure only*.  The HAServiceAdapter makes the service
+calls and produces the ExecutionResult instances.
 
 LIFECYCLE
 ---------
@@ -21,14 +20,14 @@ produced per coordinator cycle:
 
     CoverIntent (allowed=False) → build_blocked_result()     → BLOCKED
     CoverIntent (allowed=True)  → HAServiceAdapter dispatches
-                                 → service call succeeds     → SENT / SUCCEEDED
+                                 → service call succeeds     → SENT
                                  → service call throws       → FAILED
     No intent (empty plan)      → build_not_attempted_result() → NOT_ATTEMPTED
 
 EXECUTION STATUS SEMANTICS
 --------------------------
     NOT_ATTEMPTED   No dispatch was attempted.  Reasons: the execution pipeline
-                    was not reached (dry-run, coordinator early exit), or the
+                    was not reached (coordinator early exit), or the
                     CoverGroup had no cover entities.
 
     BLOCKED         CommandFilter (or another pre-execution gate) prevented the
@@ -37,15 +36,15 @@ EXECUTION STATUS SEMANTICS
 
     SKIPPED         The intent was allowed, but execution was deliberately
                     deferred this cycle (e.g. the cover is still moving from a
-                    previous command).  Reserved for
-                    Step 9G4 — no factory provided in 9G3b.
+                    previous command).  Currently not
+                    produced; there is no factory for it.
 
     SENT            The HA service call was dispatched (fire-and-forget mode).
                     No confirmation of physical movement.  Default for this version.
 
     SUCCEEDED       The service call completed and confirmation was received
                     (e.g. the entity's position attribute updated as expected).
-                    Reserved for future confirmation logic — no factory in 9G3b.
+                    Currently not produced; there is no factory for it.
 
     FAILED          The service call raised an exception or HA returned an
                     error.  error field contains the exception text.
@@ -87,8 +86,7 @@ class ExecutionStatus(Enum):
     Values are ordered from "nothing happened" to "something failed":
         NOT_ATTEMPTED → BLOCKED → SKIPPED → SENT → SUCCEEDED → FAILED
 
-    Only BLOCKED, SENT, and FAILED have factory functions in 9G3b.
-    SKIPPED and SUCCEEDED are reserved for Step 9G4 and beyond.
+    SKIPPED and SUCCEEDED are currently not produced and have no factory function.
     """
 
     NOT_ATTEMPTED = "not_attempted"
@@ -100,13 +98,13 @@ class ExecutionStatus(Enum):
 
     SKIPPED = "skipped"
     """Allowed but deferred this cycle (cover still moving, etc.).
-    Reserved — no factory in 9G3b."""
+    Currently not produced."""
 
     SENT = "sent"
     """HA service call dispatched (fire-and-forget).  Default status for this version."""
 
     SUCCEEDED = "succeeded"
-    """Service call completed with confirmation.  Reserved for future use."""
+    """Service call completed with confirmation.  Currently not produced."""
 
     FAILED = "failed"
     """Service call raised an exception or HA returned an error."""
@@ -122,7 +120,7 @@ class ExecutionResult:
 
     One ExecutionResult is produced per CoverIntent per coordinator cycle.
     All fields are either derived from the originating CoverIntent or set by
-    the execution layer (HAServiceAdapter, Step 9G4).
+    the execution layer (HAServiceAdapter).
 
     FIELD NOTES
     -----------
@@ -169,7 +167,8 @@ class ExecutionResult:
     Preserved from CoverIntent even when blocked — for diagnostics."""
 
     target_tilt: int | None
-    """Target tilt position — Phase 2 only.  Always None in this version."""
+    """Target tilt position in HA tilt convention [0, 100].
+    None when the command has no tilt target."""
 
     is_safety: bool
     """True when triggered by STORM_SAFE, WIND_SAFE or RAIN_SAFE (Tier 1 Safety).
@@ -346,7 +345,7 @@ class ExecutionPlanResult:
 
     any_failed: bool
     """True when at least one result has status FAILED.
-    Used to trigger retries or alert logging in later steps."""
+    The Coordinator then does not count the action as completed."""
 
     all_blocked: bool
     """True when results is non-empty and every result has status BLOCKED.

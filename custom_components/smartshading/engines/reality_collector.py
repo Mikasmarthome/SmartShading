@@ -5,7 +5,7 @@ creates a RealitySnapshot from current sensor readings.
 
 This module is the pure-Python foundation of the Reality Collector.
 The HA-layer (reading hass.states, scheduling the 30-minute interval)
-is out of scope for this step and will be added later.
+is part of the Coordinator.
 
 build_reality_snapshot()
 ------------------------

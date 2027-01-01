@@ -444,6 +444,7 @@
       "night_clamp_window_invalid": "Tidligste nattutløser kan ikke være senere enn seneste.",
       "morning_clamp_window_invalid": "Tidligste morgenutløser kan ikke være senere enn seneste.",
       "override_fixed_until_required": "Angi klokkeslettet da styringen skal gis tilbake.",
+      "empty_window_name": "Vindusnavn er påkrevd.",
       "invalid_custom_azimuth": "Angi en tilpasset asimut mellom 0 og 359 grader, eller velg en kompassretning.",
       "no_covers_selected": "Velg minst én solskjermingsentitet for dette vinduet.",
       "cover_already_assigned": "Minst ett valgt dekke er allerede tilordnet et annet SmartShading-vindu. Et dekke kan bare tilordnes én gang.",
@@ -634,6 +635,7 @@
       }
     },
     "error": {
+      "empty_window_name": "Vindusnavn er påkrevd.",
       "invalid_custom_azimuth": "Angi en tilpasset asimut mellom 0 og 359 grader, eller velg en kompassretning.",
       "no_covers_selected": "Velg minst én solskjermingsentitet for dette vinduet.",
       "empty_zone_name": "Sonenavn er påkrevd.",

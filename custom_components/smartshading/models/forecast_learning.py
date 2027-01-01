@@ -5,7 +5,7 @@ No computation logic, no persistence, no HA dependencies.
 
 Data flow:
   ForecastSnapshot + RealitySnapshot
-        ↓  (matcher — later step)
+        ↓  (engines/forecast_matcher.py)
   ForecastRecord
         ↓  (ForecastTrustInput)
   ForecastTrustBucketResult   (per variable × HorizonBucket)
@@ -171,14 +171,14 @@ class ForecastTrustBucketResult:
     ---------------
     sample_count      raw count of ForecastRecords in this bucket (before weighting)
     n_effective       sum of record weights after outlier downweighting;
-                        non-outlier records contribute 1.0, outliers 0.1
+                        non-outlier records contribute 1.0, outliers 0.25
     distinct_days     number of distinct UTC calendar days represented
     trust_ready       True when n_effective ≥ MIN_SAMPLE and distinct_days ≥ MIN_DAYS
     mae               weighted mean absolute error (in variable's natural unit)
     mbe               unweighted mean bias error; sign = over/under-prediction
     trust_score       max(0.0, 1.0 − mae / reference_scale) → [0.0, 1.0]
     bias_direction    derived from mbe relative to a per-variable threshold
-    outlier_count     records downweighted to weight 0.1 (IQR-based)
+    outlier_count     records downweighted to weight 0.25 (IQR-based)
     data_error_count  records excluded entirely (weight 0.0; impossible values)
     """
 

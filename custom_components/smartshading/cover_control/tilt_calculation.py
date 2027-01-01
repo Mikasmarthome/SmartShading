@@ -6,12 +6,11 @@ DESIGN INTENT
 -------------
 This module implements a straightforward v1.0 tilt strategy for VENETIAN_BLIND
 covers based on sun elevation only.  Complex lamellar geometry, Raffstore
-physics, and learning-based optimisation are explicitly out of scope for this
-step and will be added in later steps.
+physics, and learning-based optimisation are not part of it.
 
 The result feeds directly into the existing tilt-execution infrastructure
 (Step 9G10f-d) via coordinator.py.  The calculated `target_tilt_ha` value is
-recorded in WindowExecutionDiagnostics for future learning signal evaluation.
+recorded in WindowExecutionDiagnostics.
 
 TILT CONVENTION
 ---------------

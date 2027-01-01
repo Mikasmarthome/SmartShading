@@ -48,6 +48,12 @@ def accepts_tilt_command(state) -> bool:
     return features is not None and bool(features & FEATURE_SET_TILT_POSITION)
 
 
+def lacks_tilt_command(state) -> bool:
+    """True when the cover is known to take no tilt command; False when it cannot be told."""
+    features = _reported_features(state)
+    return features is not None and not features & FEATURE_SET_TILT_POSITION
+
+
 class CoverProfile(Enum):
     """Cover Compatibility Layer (2026-06-16, Capability Detector round) -
     internal identifier for a cover's capability "shape". Only the three

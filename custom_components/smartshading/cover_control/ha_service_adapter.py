@@ -64,6 +64,7 @@ Each gate is evaluated in order; the first matching gate produces the result.
 2. intent.allowed = False               → BLOCKED
 3. execution_mode = recommendation_only → BLOCKED (defensive)
    cover without a position command     → NOT_ATTEMPTED, or its tilt target only
+   cover without a tilt command         → its position target only
 4. command_type = NO_OP / BLOCKED / STOP → NOT_ATTEMPTED
 5. command_type = MOVE_TO_POSITION      → send position → SENT or FAILED
 6. command_type = MOVE_TO_TILT         → send tilt → SENT(tilt_sent=True) or FAILED
@@ -72,15 +73,15 @@ Each gate is evaluated in order; the first matching gate produces the result.
        → if position fails → FAILED (no tilt attempt)
        → send tilt
        → if tilt succeeds → SENT (tilt_sent=True)
-       → if tilt fails → FAILED (tilt_sent=False, tilt_error set, sent_at_utc from position)
+       → if tilt fails → SENT (tilt_sent=False, tilt_error set): the cover drives
 
 SENT_AT_UTC ON EXCEPTION
 -------------------------
 When async_call() raises, sent_at_utc is set to now_utc — the call was started,
 which begins the global 1.0 s dispatch interval regardless of outcome.
 For MOVE_TO_POSITION_AND_TILT where position succeeded but tilt raised:
-sent_at_utc reflects the position dispatch time, status=FAILED signals the
-partial failure.  Only NOT_ATTEMPTED and BLOCKED leave sent_at_utc as None
+status=SENT, sent_at_utc reflects the position dispatch time and tilt_error
+names the failed tilt.  Only NOT_ATTEMPTED and BLOCKED leave sent_at_utc as None
 because no async_call was ever invoked.
 
 HOMEASSISTANT IMPORT
@@ -103,7 +104,11 @@ from .command_filter import (
     BLOCKED_RECOMMENDATION_ONLY,
     ExecutionMode,
 )
-from .cover_capabilities import accepts_tilt_command, lacks_position_command
+from .cover_capabilities import (
+    accepts_tilt_command,
+    lacks_position_command,
+    lacks_tilt_command,
+)
 from .execution_plan import CoverCommandType, CoverIntent
 from .execution_result import (
     ExecutionResult,
@@ -288,7 +293,7 @@ async def dispatch_cover_intent(
 
     Returns one of: BLOCKED, NOT_ATTEMPTED, SENT, or FAILED.
     For MOVE_TO_POSITION_AND_TILT partial failure (position ok, tilt fails):
-      status=FAILED, tilt_error set, sent_at_utc reflects position dispatch time.
+      status=SENT, tilt_error set, sent_at_utc reflects position dispatch time.
     """
     _require_utc(now_utc)
 
@@ -318,6 +323,10 @@ async def dispatch_cover_intent(
             intent = replace(
                 intent, command_type=CoverCommandType.MOVE_TO_TILT,
                 target_position_ha=None, target_position_internal=None)
+        elif intent.target_tilt is not None and lacks_tilt_command(state):
+            # The tilt target is the window's; this cover of it cannot be tilted.
+            intent = replace(
+                intent, command_type=CoverCommandType.MOVE_TO_POSITION, target_tilt=None)
 
     # Gate 3: Dispatch by command type.
     if intent.command_type is CoverCommandType.MOVE_TO_POSITION:
@@ -351,9 +360,12 @@ async def dispatch_cover_intent(
             )
         tilt_ok, tilt_err, _t0, _t1, _et = await _dispatch_tilt(hass, intent, on_late_failure)
         if not tilt_ok:
-            return _service_trace(build_failed_result(
-                intent, error=tilt_err or "unknown", sent_at_utc=now_utc,
-                reason=f"{tilt_err} for {intent.cover_entity_id!r}",
+            return _service_trace(replace(
+                build_failed_result(
+                    intent, error=tilt_err or "unknown", sent_at_utc=now_utc,
+                    reason=f"{tilt_err} for {intent.cover_entity_id!r}",
+                ),
+                tilt_error=tilt_err,
             ), started=_t0, completed=_t1, exc_type=_et)
         return _service_trace(replace(
             build_sent_result(
@@ -393,12 +405,11 @@ async def dispatch_cover_intent(
             ), started=_pt0, completed=_pt1, exc_type=None)
         tilt_ok, tilt_err, _tt0, _tt1, _tet = await _dispatch_tilt(hass, intent, on_late_failure)
         if not tilt_ok:
-            # Position succeeded, tilt failed: partial failure.
-            # sent_at_utc reflects when position was dispatched.
+            # Position succeeded, tilt failed: the cover drives, so the command counts
+            # as sent.  sent_at_utc reflects when position was dispatched.
             return _service_trace(replace(
-                build_failed_result(
+                build_sent_result(
                     intent,
-                    error=f"tilt dispatch failed: {tilt_err}",
                     sent_at_utc=pos_sent_at,
                     reason=(
                         f"position sent but tilt dispatch failed "

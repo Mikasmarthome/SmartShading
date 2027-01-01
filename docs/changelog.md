@@ -2,7 +2,7 @@
 
 ## v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with fifty-one fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with fifty-two fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ### Fixed
@@ -143,7 +143,13 @@ features, settings or entities, and safety thresholds are unchanged.
   still wants it. This also covers errors that come seconds later, such as a gateway that
   does not answer. If the cover drives all the same, that does not count as moved by hand.
   SmartShading does not wait for the result, and a call that never returns still counts as
-  sent.
+  sent. A failed command starts no hold time either: after an error that came seconds later,
+  a new target could wait for up to an hour.
+- **Position and tilt of a venetian blind are judged separately.** If only the tilt fails, the
+  position still counts as sent; the diagnostics and a warning in the log name the failed
+  tilt. In a window with several covers, each one that can be tilted now gets the tilt
+  target. Before, the first cover decided for all of them. **A further blind of a window can
+  therefore start to tilt** if the first one cannot.
 - **Coming home shortly after the absence move is acted on at once.** Between two commands
   to a window SmartShading waits at least 3 minutes. If somebody came home less than
   3 minutes after the covers had moved to the absence position, the opening or shading was
@@ -228,7 +234,8 @@ features, settings or entities, and safety thresholds are unchanged.
   windows each one showed the rain state and remaining dry time of the last window.
 - **Diagnostics: the reason for a missing command is named.** Holds by the behavior mode or by
   an unknown presence, the minimum interval and the pause after a start appeared as a general
-  block or, in some cases, as a failed command.
+  block or, in some cases, as a failed command. `dispatch_suppressed_reason` now also names
+  what held back an allowed command right before it was sent, for example the hold time.
 - **Diagnostics: references to shortened decisions are marked.** `current_window_decisions`
   could refer to a decision that the download no longer contains.
 - **Diagnostics: the download of a zone contains only that zone.** Every download

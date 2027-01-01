@@ -236,7 +236,7 @@ class Sim:
     (a *silent* cover accepts commands but never reports anything new)."""
 
     def __init__(self, hass, clock, covers, initial=None, silent=(), behaviours=None,
-                 travel=None, delay=None) -> None:
+                 travel=None, delay=None, features=None) -> None:
         self.hass, self.clock = hass, clock
         self.covers = list(covers)
         self.pos = {c: (initial or {}).get(c, 100) for c in self.covers}
@@ -249,13 +249,15 @@ class Sim:
         self.behaviours = dict(behaviours or {})
         self.travel_s = dict(travel or {})        # per cover real travel time (default TRAVEL_S)
         self.delay_s = dict(delay or {})          # per cover: seconds before the motor reports anything
+        self.features = dict(features or {})      # per cover supported_features (default 15: no tilt)
 
     def publish(self, cover: str) -> None:
         if cover in self.silent and cover in self.motion:
             return
         behaviour = self.behaviours.get(cover, "real")
+        features = self.features.get(cover, 15)
         if behaviour == "assumed":
-            self.hass.states.async_set(cover, "open", {"supported_features": 15, "assumed_state": True})
+            self.hass.states.async_set(cover, "open", {"supported_features": features, "assumed_state": True})
             return
         pos, state = self.pos[cover], "open" if self.pos[cover] else "closed"
         motion = self.motion.get(cover)
@@ -276,7 +278,7 @@ class Sim:
                 else:
                     self.pos[cover] = target
                     state = "open" if target else "closed"
-        self.hass.states.async_set(cover, state, {"supported_features": 15, "current_position": pos})
+        self.hass.states.async_set(cover, state, {"supported_features": features, "current_position": pos})
 
     def tick(self) -> None:
         for cover in self.covers:
@@ -349,7 +351,7 @@ class ZoneHarness:
 
     # -- setup -----------------------------------------------------------------
     async def boot(self, specs, *, initial=None, silent=(), learning=(), behaviours=None,
-                   travel=None, delay=None, poll_interval_s=1.0):
+                   travel=None, delay=None, features=None, poll_interval_s=1.0):
         """``specs``: list of ``(entry_id, windows, shade, rain_entity_or_None)``;
         ``learning``: entry ids whose zone has Learning Mode on.  ``poll_interval_s``: the cover
         polling step of the completion wait; the suite runs at 1.0 s (a finer production step only
@@ -363,7 +365,7 @@ class ZoneHarness:
             hass.states.async_set(rain, "off")
         covers = [c for _, w, _, _ in specs for cs in w.values() for c in cs]
         self.sim = Sim(hass, clock, covers, initial=initial, silent=silent, behaviours=behaviours,
-                       travel=travel, delay=delay)
+                       travel=travel, delay=delay, features=features)
         self.sim.install()
         self.sim.tick()
         self.monkeypatch.setattr(cm, "asyncio", _AsyncioProxy(clock))

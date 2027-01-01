@@ -762,6 +762,14 @@ _OWN_MOTION_MARGIN_S = 60.0
 _OWN_MOTION_JUDGE_GRACE_S = 2 * DEFAULT_UPDATE_INTERVAL.total_seconds()
 
 
+@dataclass(frozen=True)
+class _HoldsBefore:
+    """The hold times as they were before a command was recorded (copies)."""
+    recorded_at: datetime
+    window: _ComfortMovementHold | None     # None: the window's own was not touched
+    cover: _ComfortMovementHold | None      # None: the cover had none of its own
+
+
 @dataclass(eq=False)
 class _SentCommand:
     """The last command sent to a cover, for the case that its call fails later."""
@@ -770,8 +778,15 @@ class _SentCommand:
     decided_by: str | None
     start_internal: int | None
     target_internal: int | None
+    target_ha: int | None = None
+    #: A cover without a position command: its tilt is the whole command.
+    tilt_only: bool = False
+    #: Why the command as a whole failed.  A tilt that fails after the position was
+    #: accepted is kept apart: the cover drives.
     error: str | None = None
+    tilt_error: str | None = None
     position_failed: bool = False
+    holds_before: _HoldsBefore | None = None
     #: True once the evaluation that sent it has recorded it (see _settle_sent_commands).
     recorded: bool = False
 
@@ -1453,6 +1468,19 @@ def _no_dispatch_reason(s, dispatch_prov, exec_result=None) -> str:
             return "safety_preempted"
         return "dispatch_not_required"
     return filter_reason or "not_recorded"
+
+
+def _held_back_reason(plan_result) -> str | None:
+    """Why nothing was sent although the command filter allowed it: the reason of the
+    last checks right before the send.  None when something was sent or failed, or when
+    the covers needed no command.  Diagnostics only."""
+    if plan_result is None or plan_result.any_sent or plan_result.any_failed:
+        return None
+    return next(
+        (r.reason for r in plan_result.results
+         if r.status is ExecutionStatus.NOT_ATTEMPTED and r.reason
+         and r.reason != "already_at_target" and not r.reason.startswith("no_movement")),
+        None)
 
 
 def _harmonized_filter_for_dispatch(exec_filter_result, harm, exec_cap):
@@ -3062,7 +3090,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                 start = snapshot.assumed_position_internal
         command = _SentCommand(
             window_id, intent.cover_entity_id, intent.decided_by, start,
-            intent.target_position_internal)
+            intent.target_position_internal, intent.target_position_ha)
         result = await dispatch_cover_intent(
             self.hass, intent, now_utc=now,
             on_late_failure=lambda service, error: self._command_failed_late(
@@ -3071,11 +3099,20 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             key = _normalize_cover_id(intent.cover_entity_id)
             self._sent_commands[key] = command
             self._failed_commands.pop(key, None)
+            command.tilt_only = result.target_position_ha is None
+            if result.tilt_error is not None:
+                _LOGGER.warning(
+                    "SmartShading: position sent, but the tilt failed: entity=%s error=%s",
+                    intent.cover_entity_id, result.tilt_error)
         return result
 
     def _command_failed_late(self, command: _SentCommand, service: str, error: str) -> None:
-        command.error = error
-        command.position_failed |= service == "set_cover_position"
+        if service == "set_cover_position":
+            command.error, command.position_failed = error, True
+        else:
+            command.tilt_error = error
+            if command.tilt_only:
+                command.error = error
         if command.recorded and not self._unloading and self.data is not None:
             self._take_back_failed_command(command, self.data.execution_diagnostics)
 
@@ -3085,7 +3122,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         for command in list(self._sent_commands.values()):
             if not command.recorded:
                 command.recorded = True
-                if command.error is not None:
+                if command.error is not None or command.tilt_error is not None:
                     self._take_back_failed_command(command, diagnostics)
 
     def _take_back_failed_command(
@@ -3094,11 +3131,21 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         """A sent command failed: show it, and let the next evaluation send it again.
 
         Only for the last command of the cover; a newer one stands.  The cover may drive
-        all the same (the integration only got no answer), see _failed_command_explains."""
+        all the same (the integration only got no answer), see _failed_command_explains.
+        If only the tilt failed, that is shown and the position stands."""
         key = _normalize_cover_id(command.entity_id)
         if self._sent_commands.get(key) is not command:
             return
         diag = diagnostics.get(command.window_id)
+        if (
+            diag is not None and command.tilt_error is not None
+            and diag.cover_entity_id == command.entity_id
+        ):
+            diag = diagnostics[command.window_id] = replace(
+                diag, tilt_command_sent=False, tilt_command_failed=True,
+                tilt_error=command.tilt_error)
+        if command.error is None:
+            return
         if diag is not None:
             others = any(
                 other.window_id == command.window_id and other.error is None
@@ -3112,6 +3159,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     else diag.last_command_status))
         if not command.position_failed or command.target_internal is None:
             return
+        self._restore_holds_before(command)
+        # Not sent to its protective position after all: the next try is a first one.
+        self._protection_sent.pop(command.entity_id, None)
         start, target = command.start_internal, command.target_internal
         self.assumed_state_manager.command_failed(command.entity_id, start)
         if start is not None:
@@ -3132,6 +3182,39 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # The same limited retry a morning command gets that fails at once.
             self._morning_reconciliation[command.window_id] = replace(
                 morning, status="pending", dispatch_attempted=False)
+
+    def _restore_holds_before(self, command: _SentCommand) -> None:
+        """Undo the hold time a failed command started, as if it had been refused at once:
+        an earlier hold goes on, and the other covers of the window keep theirs.  The
+        cooldown between two commands stays."""
+        before, command.holds_before = command.holds_before, None
+        if before is None:
+            return
+        window_hold = self._comfort_movement_holds.get(command.window_id)
+        if (
+            before.window is not None and window_hold is not None
+            and window_hold.last_dispatch_at == before.recorded_at
+        ):
+            for key, other in self._sent_commands.items():
+                if (
+                    other is not command and other.error is None
+                    and other.window_id == command.window_id
+                    and other.holds_before is not None
+                    and other.holds_before.recorded_at == before.recorded_at
+                ):
+                    self._cover_movement_holds[key] = replace(
+                        window_hold, last_target_ha=other.target_ha)
+            self._comfort_movement_holds[command.window_id] = replace(
+                window_hold,
+                last_decided_by=before.window.last_decided_by,
+                last_target_ha=before.window.last_target_ha,
+                last_dispatch_at=before.window.last_dispatch_at,
+                moved_by_hand=window_hold.moved_by_hand or before.window.moved_by_hand)
+        key = _normalize_cover_id(command.entity_id)
+        if before.cover is not None:
+            self._cover_movement_holds[key] = before.cover
+        else:
+            self._cover_movement_holds.pop(key, None)
 
     def _failed_command_explains(self, cover_id: str | None, observed_internal: int | None) -> bool:
         """True while the position of a cover whose last command failed after it was sent
@@ -8004,18 +8087,22 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
             # Tilt Execution (Step 9G10f-d/e): derive target_tilt_ha for this window.
             # Gate: only VENETIAN_BLIND with supports_tilt=True and
             # tilt_control_enabled=True in hardware settings qualifies.
+            # Each cover of the window is judged on its own when its command is sent
+            # (see ha_service_adapter.py); here one that can be tilted is enough.
             # Calculation: sun-elevation bands via calculate_simple_tilt_target()
             # (Step 9G10f-e) — returns None for all non-tilt covers and
             # non-shading states, ensuring position-only behavior is unchanged.
             _tilt_control_enabled: bool = _hw_settings.get("tilt_control_enabled", False)
             _tilt_supported: bool = (
                 _exec_cap is not None
-                and _exec_cap.supports_tilt
                 and _tilt_control_enabled
+                and any(
+                    self._get_or_detect_capability(cover).supports_tilt
+                    for cover in self._dispatchable_cover_ids(window, _is_safety))
             )
             _exec_target_tilt_ha: int | None = calculate_simple_tilt_target(
                 hardware_type=_hw_type,
-                supports_tilt=_exec_cap.supports_tilt if _exec_cap is not None else False,
+                supports_tilt=_tilt_supported,
                 tilt_control_enabled=_tilt_control_enabled,
                 in_solar_sector=_effective_in_solar_sector,
                 sun_elevation_deg=(
@@ -8868,6 +8955,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                         self._set_morning_occurrence(window_id, _mr_record_dispatch)
 
                 # Post-dispatch side effects — only on confirmed sends, never on failure.
+                _window_hold_before: _ComfortMovementHold | None = None
                 if _exec_plan_result.any_sent and not _exec_plan_result.any_failed:
                     # Record the action timestamp so StateGuard cooldown works correctly.
                     self.guard.record_action_sent(window_id, now)
@@ -8876,6 +8964,7 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     # event (safety/night/absence/etc.) correctly clears the
                     # hold for the next comfort decision. Uses the final
                     # (post-harmonization) dispatched target.
+                    _window_hold_before = replace(self._comfort_movement_holds[window_id])
                     self._comfort_movement_holds[window_id].record_dispatch(
                         decided_by=s.tier_decided_by or "unknown",
                         target_ha=(
@@ -8929,6 +9018,12 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                                     and _sent_key in self._absence_release_covers))
                             if not absence_active:
                                 self._absence_release_covers.discard(_sent_key)
+                            _sent_command = self._sent_commands.get(_sent_key)
+                            if _sent_command is not None:
+                                _cover_hold = self._cover_movement_holds.get(_sent_key)
+                                _sent_command.holds_before = _HoldsBefore(
+                                    now, _window_hold_before,
+                                    replace(_cover_hold) if _cover_hold is not None else None)
                             if _exec_plan_result.any_failed:
                                 self.guard.record_action_sent(_sent_key, now)
                                 self._cover_movement_holds.setdefault(
@@ -9043,7 +9138,8 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
                     _last_exec_result.error if _last_exec_result is not None else None
                 ),
                 safety_result_failed=_safety_result_failed,
-                dispatch_suppressed_reason=_dispatch_suppressed_reason,
+                dispatch_suppressed_reason=(
+                    _dispatch_suppressed_reason or _held_back_reason(_exec_plan_result)),
                 night_hard_hold_applied=s.night_hard_hold_applied,
                 startup_grace_remaining=self._startup_cycles_remaining,
                 dispatch_throttled=_dispatch_throttled,

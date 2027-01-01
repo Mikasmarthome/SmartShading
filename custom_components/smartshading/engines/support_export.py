@@ -928,6 +928,7 @@ def build_support_export_v3(coordinator, *, now=None, integration_version="unkno
                 # Command / filter outcome
                 "command_allowed": getattr(diag, "command_allowed", None),
                 "command_blocked_reason": getattr(diag, "command_blocked_reason", None),
+                "dispatch_suppressed_reason": getattr(diag, "dispatch_suppressed_reason", None),
                 "last_command_status": getattr(diag, "last_command_status", None),
                 # Dispatch / hold (F4 audit follow-up): recovery-open already
                 # existed only under inputs.recovery_open_active — surfaced here

@@ -1316,3 +1316,192 @@ async def test_a_late_failure_after_the_zone_was_unloaded_does_nothing(zones):
     del h.entries["ea"]
     await _late(h)
     assert not coordinator.data.execution_diagnostics["wa"].service_call_failed
+
+
+# --- a new target after a command that failed late ----------------------------------------
+
+def _shade_to(h, position, entry_id="ea"):
+    from custom_components.smartshading.models.config import ShadePositionDefaults
+
+    h.coord(entry_id).shade_position_defaults = ShadePositionDefaults(
+        light_shade_position=position, normal_shade_position=position, strong_shade_position=position)
+
+
+@pytest.mark.parametrize("behaviour", ["real", "assumed"])
+async def test_a_new_target_after_a_late_failure_does_not_wait_for_the_hold_time(zones, behaviour):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)], behaviours={"cover.a1": behaviour})
+    _service(h, _gives_up(h, after=5.0))
+    await _run(h)
+    await _late(h)
+    _shade_to(h, 20)
+    await _evaluate(h)
+    assert [c[2] for c in h.clock.calls()] == [50, 20]
+    assert _overrides(h) == []
+
+
+@pytest.mark.parametrize("failing", ["cover.a1", "cover.a2"])
+async def test_only_the_cover_that_failed_late_is_released_from_the_hold_time(zones, failing):
+    h = await zones.boot([("ea", {"wa": ["cover.a1", "cover.a2"]}, 0, None)])
+    _service(h, _gives_up(h, after=5.0, only=[failing]))
+    await _run(h)
+    await _late(h)
+    assert [c[1] for c in h.clock.calls()] == ["cover.a1", "cover.a2"]
+    _shade_to(h, 20)
+    before = len(h.clock.calls())
+    await _evaluate(h)
+    await _late(h)
+    assert [c[1:] for c in h.clock.calls()[before:]] == [(failing, 20)]
+    _service(h, _gives_up(h, only=[]))          # the gateway answers again
+    await _evaluate(h, minutes=60)              # the other one follows when its time is up
+    other = ({"cover.a1", "cover.a2"} - {failing}).pop()
+    assert (other, 20) in [c[1:] for c in h.clock.calls()[before:]]
+    assert _overrides(h) == []
+
+
+async def test_two_covers_that_both_fail_late_are_both_released(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1", "cover.a2"]}, 0, None)])
+    _service(h, _gives_up(h, after=5.0))
+    await _run(h)
+    await _late(h)
+    assert [c[1] for c in h.clock.calls()] == ["cover.a1", "cover.a2"]
+    before = len(h.clock.calls())
+    _service(h, _gives_up(h, after=5.0, only=[]))
+    _shade_to(h, 20)
+    await _evaluate(h)
+    assert [c[1:] for c in h.clock.calls()[before:]] == [("cover.a1", 20), ("cover.a2", 20)]
+
+
+async def test_a_late_failure_keeps_the_hold_of_the_command_before_it(zones):
+    """The hold time of the last command that was carried out goes on, as after a command
+    that is refused at once."""
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)])
+    await _run(h)
+    await _late(h)
+    hold = h.coord("ea")._comfort_movement_holds["wa"]
+    carried_out = (hold.last_decided_by, hold.last_target_ha, hold.last_dispatch_at)
+    assert hold.last_target_ha == 50
+    _service(h, _gives_up(h, after=5.0))
+    _shade_to(h, 20)
+    await _evaluate(h, minutes=61)
+    await _late(h)
+    assert [c[2] for c in h.clock.calls()] == [50, 20]
+    hold = h.coord("ea")._comfort_movement_holds["wa"]
+    assert (hold.last_decided_by, hold.last_target_ha, hold.last_dispatch_at) == carried_out
+
+
+async def test_diagnostics_name_what_held_back_an_allowed_command(zones):
+    h = await zones.boot([("ea", {"wa": ["cover.a1"]}, 50, None)], silent=["cover.a1"])
+    await _run(h)
+    await _late(h)
+    _shade_to(h, 20)
+    await _evaluate(h)
+    assert [c[2] for c in h.clock.calls()] == [50]
+    diag = _diag(h)
+    assert diag.command_allowed and diag.last_command_status == "not_attempted"
+    assert diag.dispatch_suppressed_reason == "comfort_position_hold"
+
+
+async def test_a_protection_that_failed_late_is_a_first_one_again(zones):
+    others = ["cover.b1", "cover.b2", "cover.b3"]
+    h = await zones.boot([
+        ("ea", {"wa": ["cover.a1"]}, 50, RAIN_A),
+        ("eb", {"wb": others}, 50, "binary_sensor.rain_b"),
+    ])
+    _service(h, _gives_up(h, after=5.0, only=["cover.a1"]))
+    h.rain(RAIN_A)
+    await _late(h)
+    assert [c[1] for c in h.clock.calls()] == ["cover.a1"]
+    assert h.coord("ea")._protection_sent == {}
+    done = len(h.clock.calls())
+    h.rain("binary_sensor.rain_b")
+    h.refresh("ea")
+    await h.drive(horizon=h.clock.t + 20)
+    order = [c[1] for c in h.clock.calls()[done:]]
+    assert sorted(order[:4]) == ["cover.a1", *others]
+    assert order.index("cover.a1") < order.index("cover.b3"), order
+    assert min(_gaps(h)[done:]) >= 2.0
+
+
+# --- a blind that takes the position but not the tilt --------------------------------------
+
+TILTS = 15 | 128
+
+
+async def _blinds(h, covers, *, shade=50, **boot):
+    """One window with venetian blinds that are open."""
+    from custom_components.smartshading.models.cover_group import CoverHardwareType
+
+    await h.boot([("ea", {"wa": covers}, shade, None)], **boot)
+    groups = h.coord("ea").cover_groups
+    groups["cg_wa"] = dataclasses.replace(
+        groups["cg_wa"], hardware_type=CoverHardwareType.VENETIAN_BLIND)
+    return h
+
+
+def _tilt_service(h, *, after=None, fails=True):
+    async def handler(call):
+        cover = call.data["entity_id"]
+        h.clock.event("TILT", cover)
+        if after is not None:
+            await h.clock.sleep(after)
+        if fails or not h.sim.features.get(cover, 15) & 128:
+            raise HomeAssistantError("no tilt")
+
+    h.hass.services.async_register("cover", "set_cover_tilt_position", handler)
+
+
+def _tilts(h):
+    return [what for _, kind, what in h.clock.log if kind == "TILT"]
+
+
+@pytest.mark.parametrize("shade", [0, 50])
+@pytest.mark.parametrize("after", [None, 5.0])          # refused at once / fails later
+async def test_a_failed_tilt_does_not_fail_the_position(zones, shade, after):
+    h = await _blinds(zones, ["cover.a1"], shade=shade, features={"cover.a1": TILTS})
+    _tilt_service(h, after=after)
+    await _run(h)
+    await _late(h)
+    assert _tilts(h) == ["cover.a1"] and len(h.clock.calls()) == 1
+    diag = _diag(h)
+    assert diag.service_call_sent and not diag.service_call_failed
+    assert diag.last_command_status == "sent" and diag.execution_error is None
+    assert diag.tilt_command_failed and not diag.tilt_command_sent and "no tilt" in diag.tilt_error
+    coordinator = h.coord("ea")
+    assert coordinator._comfort_movement_holds["wa"].last_target_ha == diag.target_position_ha
+    assert not coordinator.guard.can_send_action("wa", coordinator._current_states["wa"], NOW())
+    assert coordinator._failed_commands == {}
+
+
+@pytest.mark.parametrize("after", [None, 5.0])
+async def test_a_failed_tilt_does_not_repeat_the_position_without_feedback(zones, after):
+    h = await _blinds(zones, ["cover.a1"], features={"cover.a1": TILTS},
+                      behaviours={"cover.a1": "assumed"})
+    _tilt_service(h, after=after)
+    await _run(h)
+    for _ in range(8):
+        await _evaluate(h, minutes=0.5)
+    assert len(h.clock.calls()) <= 2
+
+
+@pytest.mark.parametrize("tilting", ["cover.a1", "cover.a2"])
+async def test_only_the_covers_that_can_be_tilted_are_tilted(zones, tilting):
+    covers = ["cover.a1", "cover.a2"]
+    h = await _blinds(zones, covers, features={tilting: TILTS})
+    _tilt_service(h, fails=False)
+    await _run(h)
+    assert [c[1] for c in h.clock.calls()] == covers
+    assert _tilts(h) == [tilting]
+    assert _diag(h).service_call_sent and not _diag(h).service_call_failed
+    assert not _diag(h).tilt_command_failed
+
+
+async def test_a_blind_that_can_only_be_tilted_still_fails_with_its_tilt(zones):
+    only_tilt = 128 | NO_POSITION
+    h = await _blinds(zones, ["cover.a1"], features={"cover.a1": only_tilt},
+                      behaviours={"cover.a1": "assumed"})
+    _tilt_service(h, after=5.0)
+    await _run(h)
+    await _late(h)
+    assert _tilts(h) == ["cover.a1"] and h.clock.calls() == []
+    assert _diag(h).service_call_failed and not _diag(h).service_call_sent
+    assert _diag(h).tilt_command_failed and not _diag(h).tilt_command_sent

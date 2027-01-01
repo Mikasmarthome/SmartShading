@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Az utolsó ablak nem távolítható el. Egy zónának legalább egy ablakkal kell rendelkeznie.",
+      "obstruction_azimuth_required": "Minden akadályzónához kezdő és záró azimut szükséges. Zóna eltávolításához kapcsolja ki, és törölje az összes mezőjét.",
       "obstruction_elevation_range_invalid": "A „Blokkolva ettől a magasságtól” nem lehet nagyobb, mint a „Blokkolva eddig a magasságig”.",
       "contact_sensor_required_for_block": "Az A lehetőséghez kontaktusérzékelő kiválasztása szükséges.",
       "contact_sensor_required_for_lift": "A B lehetőséghez kontaktusérzékelő kiválasztása szükséges.",

@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Viimeistä ikkunaa ei voi poistaa. Vyöhykkeellä on oltava vähintään yksi ikkuna.",
+      "obstruction_azimuth_required": "Jokainen estevyöhyke tarvitsee aloitusatsimuutin ja lopetusatsimuutin. Poista vyöhyke kytkemällä se pois käytöstä ja tyhjentämällä kaikki sen kentät.",
       "obstruction_elevation_range_invalid": "”Estetty korkeudesta” ei saa olla suurempi kuin ”Estetty korkeuteen asti”.",
       "contact_sensor_required_for_block": "Vaihtoehto A vaatii kosketusanturin valitsemisen.",
       "contact_sensor_required_for_lift": "Vaihtoehto B vaatii kosketusanturin valitsemisen.",

@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Son pencere kaldırılamaz. Bir bölgenin en az bir penceresi olmalıdır.",
+      "obstruction_azimuth_required": "Her engel bölgesi için bir başlangıç azimutu ve bir bitiş azimutu gereklidir. Bir bölgeyi kaldırmak için bölgeyi kapatın ve tüm alanlarını temizleyin.",
       "obstruction_elevation_range_invalid": "„Şu yükseklikten itibaren engellenir“, „Şu yüksekliğe kadar engellenir“ değerinden büyük olmamalıdır.",
       "contact_sensor_required_for_block": "Seçenek A için bir kontak sensörü seçilmesi gerekir.",
       "contact_sensor_required_for_lift": "Seçenek B için bir kontak sensörü seçilmesi gerekir.",

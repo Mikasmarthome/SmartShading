@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Kan ikke fjerne det siste vinduet. En sone må ha minst ett vindu.",
+      "obstruction_azimuth_required": "Hver hindringssone trenger et startasimut og et sluttasimut. For å fjerne en sone, slå den av og tøm alle feltene.",
       "obstruction_elevation_range_invalid": "\"Blokkert fra høyde\" må ikke være større enn \"Blokkert til høyde\".",
       "contact_sensor_required_for_block": "Alternativ A krever at en kontaktsensor er valgt.",
       "contact_sensor_required_for_lift": "Alternativ B krever at en kontaktsensor er valgt.",

@@ -1,6 +1,6 @@
 # SmartShading v1.2.1
 
-SmartShading 1.2.1 is a stable maintenance release with fifty-six fixes. It adds no
+SmartShading 1.2.1 is a stable maintenance release with sixty fixes. It adds no
 features, settings or entities, and safety thresholds are unchanged.
 
 ## Fixed
@@ -177,6 +177,11 @@ features, settings or entities, and safety thresholds are unchanged.
   known to be home. After a restart during such an outage they are not opened for the day
   either. If the person who cannot be read was last known to be home, the return of the
   others still ends the absence.
+- **"Everyone home": a new absence waits for its delay although a tracker is down.** If one
+  person came home while the tracker of another person, last known to be home, was
+  unknown or unavailable, the absence ended, but the next departure counted as its
+  continuation. The covers then moved after about a minute instead of after the
+  configured absence delay.
 - **The temperature of a weather entity in °F is converted.** Without an outdoor temperature
   sensor, 68 °F was read as 68 °C and started heat protection. Room temperature sensors in
   °F are now converted for Learning as well. Dedicated sensors were already converted for
@@ -235,6 +240,18 @@ features, settings or entities, and safety thresholds are unchanged.
   two more, all writing to the same stored data. They now end with the failed start.
 - **The attribute `next_action` shows the real target.** It named fixed positions, for
   example `MOVE_TO_50`, although the window has its own position. The commands were right.
+- **An obstruction zone needs both angles.** An angle left empty was stored as 0° without a
+  message: with a start of 100° only, everything from 100° over south and west to north
+  counted as obstructed, and nothing shaded against direct sun there. A zone that was switched
+  on without any values was dropped. The page now asks for both angles and keeps what was
+  entered. **Please check your zones:** a 0° stored by an earlier version cannot be told from
+  one that was entered and stays until you correct it.
+- **The schedule pages can be saved when stored times are empty or unreadable.** Saving ended
+  with an error in very old or manually edited entries. The pages now show the default
+  times, and saving stores the times shown.
+- **A removed room temperature sensor stays removed.** In entries that still contain the
+  former field for a single sensor, the comfort page showed the removed sensor again, and
+  the next save restored it. If that has already happened, remove the sensor once more.
 - **Remaining English texts are translated.** The titles of the window settings, the texts for
   window contacts and night ventilation and the state "Rain safe" were still in English in
   22 languages.

@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Kan het laatste venster niet verwijderen. Een zone moet minstens één venster hebben.",
+      "obstruction_azimuth_required": "Elke obstructiezone heeft een startazimut en een eindazimut nodig. Schakel een zone uit en maak al haar velden leeg om haar te verwijderen.",
       "obstruction_elevation_range_invalid": "\"Geblokkeerd vanaf hoogte\" mag niet groter zijn dan \"Geblokkeerd tot hoogte\".",
       "contact_sensor_required_for_block": "Optie A vereist dat er een contactsensor is geselecteerd.",
       "contact_sensor_required_for_lift": "Optie B vereist dat er een contactsensor is geselecteerd.",

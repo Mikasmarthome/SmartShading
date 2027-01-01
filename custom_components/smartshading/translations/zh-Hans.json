@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "无法移除最后一个窗户。一个区域必须至少有一个窗户。",
+      "obstruction_azimuth_required": "每个障碍区域都需要起始方位角和结束方位角。要移除某个区域，请将其关闭并清空其所有字段。",
       "obstruction_elevation_range_invalid": "“从该高度起被遮挡”不得大于“至该高度止被遮挡”。",
       "contact_sensor_required_for_block": "选项 A 需要选择一个接触传感器。",
       "contact_sensor_required_for_lift": "选项 B 需要选择一个接触传感器。",

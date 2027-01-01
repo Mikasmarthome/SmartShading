@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "No se puede eliminar la última ventana. Una zona debe tener al menos una ventana.",
+      "obstruction_azimuth_required": "Cada zona de obstrucción necesita un acimut de inicio y un acimut de fin. Para eliminar una zona, desactívela y vacíe todos sus campos.",
       "obstruction_elevation_range_invalid": "«Bloqueada desde la elevación» no puede ser mayor que «Bloqueada hasta la elevación».",
       "contact_sensor_required_for_block": "La opción A requiere seleccionar un sensor de contacto.",
       "contact_sensor_required_for_lift": "La opción B requiere seleccionar un sensor de contacto.",

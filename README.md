@@ -277,7 +277,8 @@ an absence starts only when everybody is known to be away, so a tracker that is 
 remove such a person from the zone's presence settings. An absence that is already confirmed continues while
 trackers are down. With "Everyone home" this also applies while somebody else is home: if the tracker of the
 person who is away drops out, the absence ends only when that person is known to be home, or when the person is
-removed from the presence settings.
+removed from the presence settings. If the person who cannot be read was last known to be home, the return of the
+others ends the absence; the next departure then waits for the full absence delay again.
 
 A presence state that cannot be determined (unknown or unavailable) does not hold back the scheduled morning
 opening on its own; confirmed absence still applies. Once an absence has been confirmed, though, the morning
@@ -483,7 +484,8 @@ Editing a window is organized into four focused pages, reached from a menu after
 - **Basics & cover** — name, floor level, orientation, and the assigned cover entities and hardware type.
 - **Shading behavior** — behavior mode, absence and night position, and the light/normal/strong shade
   positions.
-- **Solar sector & obstruction zones** — the optional manual sun sector and up to three obstruction zones.
+- **Solar sector & obstruction zones** — the optional manual sun sector and up to three obstruction zones. Each
+  zone needs a start and an end angle; to remove a zone, switch it off and clear all of its fields.
 - **Window contact & night ventilation** — contact sensors, night-open blocking, and ventilation behavior.
 
 Each page saves only its own settings and keeps the others untouched. A window can use **multiple contact

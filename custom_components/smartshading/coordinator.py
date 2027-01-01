@@ -5732,6 +5732,9 @@ class SmartShadingCoordinator(DataUpdateCoordinator[SmartShadingData]):
         )
         if absence_kept_without_reading:
             presence_present = False
+        elif not presence_uncertain:
+            # Somebody came home, so a later absence is a new one with its own delay.
+            self._absence_resume_pending = False
         absence_active = self._presence_debouncer.is_absence_active(
             presence_present, now, self._absence_delay_min
         )

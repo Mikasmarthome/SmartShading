@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Nie można usunąć ostatniego okna. Strefa musi mieć co najmniej jedno okno.",
+      "obstruction_azimuth_required": "Każda strefa przeszkody wymaga azymutu początkowego i końcowego. Aby usunąć strefę, wyłącz ją i wyczyść wszystkie jej pola.",
       "obstruction_elevation_range_invalid": "„Blokowana od wysokości” nie może być większa niż „Blokowana do wysokości”.",
       "contact_sensor_required_for_block": "Opcja A wymaga wybrania czujnika kontaktowego.",
       "contact_sensor_required_for_lift": "Opcja B wymaga wybrania czujnika kontaktowego.",

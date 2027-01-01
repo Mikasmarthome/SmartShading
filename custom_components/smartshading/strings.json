@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Cannot remove the last window. A zone must have at least one window.",
+      "obstruction_azimuth_required": "Every obstruction zone needs an azimuth start and an azimuth end. To remove a zone, switch it off and clear all of its fields.",
       "obstruction_elevation_range_invalid": "\"Blocked from elevation\" must not be greater than \"Blocked until elevation\".",
       "contact_sensor_required_for_block": "Option A requires a contact sensor to be selected.",
       "contact_sensor_required_for_lift": "Option B requires a contact sensor to be selected.",

@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Das letzte Fenster kann nicht entfernt werden. Eine Zone muss mindestens ein Fenster haben.",
+      "obstruction_azimuth_required": "Jede Schattenzone braucht einen Azimut-Start und ein Azimut-Ende. Um eine Zone zu entfernen, schalte sie aus und leere alle ihre Felder.",
       "obstruction_elevation_range_invalid": "\"Blockiert ab Sonnenhöhe\" darf nicht größer als \"Blockiert bis Sonnenhöhe\" sein.",
       "contact_sensor_required_for_block": "Für Option A muss ein Kontaktsensor ausgewählt sein.",
       "contact_sensor_required_for_lift": "Für Option B muss ein Kontaktsensor ausgewählt sein.",

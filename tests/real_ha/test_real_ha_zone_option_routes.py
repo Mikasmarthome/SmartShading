@@ -945,3 +945,169 @@ async def test_only_experiments_at_the_current_position_lead_to_an_adjustment(
         _learned_experiment("normal", 2)])
     coordinator._maybe_adopt(WINDOW, "normal", "z_a", cm.dt_util.utcnow())
     assert _adopted(coordinator) == adopted
+
+
+# --- obstruction zones: a zone needs both angles ------------------------------------------------
+
+def _zone_input(number: int = 1, enabled: bool = True, **values: int) -> dict[str, Any]:
+    return {**_solar_input(False, 120, 240), f"obstruction_{number}_enabled": enabled,
+            **{f"obstruction_{number}_{key}": value for key, value in values.items()}}
+
+
+@pytest.mark.parametrize("number", [1, 2, 3])
+@pytest.mark.parametrize(("enabled", "values"), [
+    (True, {"azimuth_start_deg": 100}),
+    (True, {"azimuth_end_deg": 140}),
+    (True, {"block_until_elevation_deg": 18}),
+    (True, {}),
+    (False, {"azimuth_start_deg": 100}),
+])
+async def test_an_incomplete_obstruction_zone_is_rejected(hass, writes, number, enabled, values) -> None:
+    await _start_zone(hass, 2)
+    writes.clear()
+    result = await _send(hass, await _solar_page(hass), _zone_input(number, enabled, **values))
+    assert result["type"] is FlowResultType.FORM and result["step_id"] == "edit_window_solar"
+    assert result["errors"] == {"base": "obstruction_azimuth_required"}
+    assert writes == []
+    # what was typed is still there
+    assert _default(result, f"obstruction_{number}_enabled") is enabled
+    for key in ("azimuth_start_deg", "azimuth_end_deg", "block_until_elevation_deg"):
+        assert _suggested(result, f"obstruction_{number}_{key}") == values.get(key)
+
+
+async def test_the_rejected_page_takes_the_completed_zone(hass) -> None:
+    entry = await _start_zone(hass, 2)
+    result = await _send(hass, await _solar_page(hass), {
+        **_zone_input(azimuth_start_deg=100), "manual_sun_sector_enabled": True,
+        "manual_sun_sector_start_deg": 130, "manual_sun_sector_end_deg": 220})
+    assert _default(result, "manual_sun_sector_enabled") is True
+    assert _default(result, "manual_sun_sector_start_deg") == 130
+    assert _default(result, "manual_sun_sector_end_deg") == 220
+    await _finish(hass, await _send(
+        hass, result, _zone_input(azimuth_start_deg=100, azimuth_end_deg=0)))
+    zone, = entry.runtime_data.coordinator.windows["window_a"].obstruction_zones
+    assert (zone.azimuth_start_deg, zone.azimuth_end_deg, zone.enabled) == (100.0, 0.0, True)
+
+
+async def test_a_zone_stored_with_a_missing_end_shows_0_and_can_be_corrected_or_removed(hass) -> None:
+    """Earlier versions stored 0 for an angle left empty, which cannot be told from an entered 0."""
+    data = copy.deepcopy(dict(_entry(2).data))
+    data["windows"][0]["obstruction_zones"] = [{
+        "azimuth_start_deg": 100.0, "azimuth_end_deg": 0.0, "block_from_elevation_deg": None,
+        "block_until_elevation_deg": None, "enabled": True}]
+    entry = await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+    result = await _solar_page(hass)
+    assert _suggested(result, "obstruction_1_azimuth_start_deg") == 100
+    assert _suggested(result, "obstruction_1_azimuth_end_deg") == 0
+    await _finish(hass, await _send(
+        hass, result, _zone_input(azimuth_start_deg=100, azimuth_end_deg=140)))
+    zone, = entry.runtime_data.coordinator.windows["window_a"].obstruction_zones
+    assert zone.azimuth_end_deg == 140.0
+    await _finish(hass, await _send(hass, await _solar_page(hass), _solar_input(False, 120, 240)))
+    assert entry.runtime_data.coordinator.windows["window_a"].obstruction_zones == []
+
+
+# --- schedule pages: stored times that are empty or unreadable ----------------------------------
+
+_TIME_KEYS = [f"{day}{phase}_fixed_time" for day in ("", "weekday_", "weekend_")
+              for phase in ("night", "morning")]
+
+
+async def _start_with_times(hass, value, **schedule) -> MockConfigEntry:
+    data = copy.deepcopy(dict(_entry(2).data))
+    data["lifecycle_config"].update({key: value for key in _TIME_KEYS}, **schedule)
+    return await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+
+
+async def _through_the_schedule(hass, trigger: str, mode: str) -> dict[str, str]:
+    """Save every schedule page as it is shown.  Returns the times the pages showed."""
+    result = await _send(hass, await _open(hass, "lifecycle"), {
+        "night_trigger": trigger, "morning_trigger": trigger, "schedule_mode": mode})
+    shown: dict[str, str] = {}
+    while result["type"] is FlowResultType.FORM:
+        page = {str(key): key.default() for key in result["data_schema"].schema}
+        shown.update({key: value for key, value in page.items() if key.endswith("_time")})
+        result = await _send(hass, result, page)
+    await _finish(hass, result)
+    return shown
+
+
+@pytest.mark.parametrize("trigger", ["both", "sun_elevation"])
+@pytest.mark.parametrize("mode", ["same_every_day", "weekday_weekend"])
+@pytest.mark.parametrize("value", [None, "", "25:99", 7])
+async def test_unusable_stored_times_are_replaced_by_the_defaults(hass, value, mode, trigger) -> None:
+    entry = await _start_with_times(hass, value)
+    shown = await _through_the_schedule(hass, trigger, mode)
+    expected = (
+        {"night_fixed_time": "22:00:00", "morning_fixed_time": "06:30:00"}
+        if mode == "same_every_day" else
+        {"weekday_night_fixed_time": "22:00:00", "weekday_morning_fixed_time": "06:30:00",
+         "weekend_night_fixed_time": "23:00:00", "weekend_morning_fixed_time": "08:30:00"})
+    stored = entry.data["lifecycle_config"]
+    assert {key: stored[key] for key in expected} == expected
+    assert sorted(shown.values()) == (sorted(expected.values()) if trigger == "both" else [])
+
+
+async def test_an_entry_without_times_can_save_the_schedule_after_adding_a_window(hass) -> None:
+    """The way such an entry gets empty times."""
+    data = copy.deepcopy(dict(_entry(2).data))
+    for key in _TIME_KEYS:
+        data["lifecycle_config"].pop(key, None)
+    entry = await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+    result = await _add_window(hass, await _open(hass, "windows", "add_window"), "B", ["cover.test_b"])
+    await _finish(hass, await _send(hass, result, {"add_another_window": False}))
+    assert entry.data["lifecycle_config"]["night_fixed_time"] is None
+    await _through_the_schedule(hass, "both", "same_every_day")
+    assert entry.data["lifecycle_config"]["night_fixed_time"] == "22:00:00"
+
+
+async def test_the_weekday_times_start_from_a_usable_shared_time(hass) -> None:
+    entry = await _start_with_times(hass, "25:99", night_fixed_time="21:15:00")
+    shown = await _through_the_schedule(hass, "both", "weekday_weekend")
+    assert "21:15:00" in shown.values()
+    assert entry.data["lifecycle_config"]["weekday_night_fixed_time"] == "21:15:00"
+
+
+# --- comfort page: the temperature sensor field of older entries --------------------------------
+
+_COMFORT = {"heat_protection_enabled": True, "glare_protection_enabled": True,
+            "solar_gain_enabled": True}
+
+
+async def _start_with_old_sensor(hass, ids: list[str] | None) -> MockConfigEntry:
+    data = copy.deepcopy(dict(_entry(2).data))
+    data["indoor_temperature_sensor_id"] = "sensor.old"
+    data.pop("indoor_temperature_sensor_ids", None)
+    if ids is not None:
+        data["indoor_temperature_sensor_ids"] = ids
+    return await _setup(hass, MockConfigEntry(domain=DOMAIN, data=data, entry_id="a", minor_version=2))
+
+
+def _used_sensors(entry) -> list[str]:
+    return entry.runtime_data.coordinator._indoor_temperature_sensor_ids
+
+
+@pytest.mark.parametrize("ids", [None, ["sensor.old"]], ids=["old_field_only", "both_fields"])
+async def test_a_removed_old_temperature_sensor_stays_removed(hass, ids) -> None:
+    entry = await _start_with_old_sensor(hass, ids)
+    result = await _open(hass, "comfort")
+    assert _default(result, "indoor_temperature_sensor_ids") == _used_sensors(entry) == ["sensor.old"]
+    await _finish(hass, await _send(hass, result, {**_COMFORT, "indoor_temperature_sensor_ids": []}))
+    assert _used_sensors(entry) == []
+
+    result = await _open(hass, "comfort")
+    assert _default(result, "indoor_temperature_sensor_ids") == []
+    await _finish(hass, await _send(hass, result, _COMFORT))               # saved as it is shown
+    assert _used_sensors(entry) == []
+
+
+async def test_a_sensor_removed_before_the_update_is_not_shown_again(hass) -> None:
+    entry = await _start_with_old_sensor(hass, [])
+    assert _used_sensors(entry) == []
+    assert _default(await _open(hass, "comfort"), "indoor_temperature_sensor_ids") == []
+
+
+async def test_an_old_temperature_sensor_survives_saving_the_page(hass) -> None:
+    entry = await _start_with_old_sensor(hass, None)
+    await _finish(hass, await _send(hass, await _open(hass, "comfort"), _COMFORT))
+    assert _used_sensors(entry) == ["sensor.old"]

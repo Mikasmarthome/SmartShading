@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Kan inte ta bort det sista fönstret. En zon måste ha minst ett fönster.",
+      "obstruction_azimuth_required": "Varje hinderzon behöver ett startazimut och ett slutazimut. Om du vill ta bort en zon stänger du av den och tömmer alla dess fält.",
       "obstruction_elevation_range_invalid": "\"Blockerad från höjd\" får inte vara större än \"Blockerad till höjd\".",
       "contact_sensor_required_for_block": "Alternativ A kräver att en kontaktsensor väljs.",
       "contact_sensor_required_for_lift": "Alternativ B kräver att en kontaktsensor väljs.",

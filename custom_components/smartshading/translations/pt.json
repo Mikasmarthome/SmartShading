@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Não é possível remover a última janela. Uma zona tem de ter pelo menos uma janela.",
+      "obstruction_azimuth_required": "Cada zona de obstrução precisa de um azimute inicial e de um azimute final. Para remover uma zona, desative-a e limpe todos os seus campos.",
       "obstruction_elevation_range_invalid": "«Bloqueada a partir da elevação» não pode ser maior do que «Bloqueada até à elevação».",
       "contact_sensor_required_for_block": "A opção A requer a seleção de um sensor de contacto.",
       "contact_sensor_required_for_lift": "A opção B requer a seleção de um sensor de contacto.",

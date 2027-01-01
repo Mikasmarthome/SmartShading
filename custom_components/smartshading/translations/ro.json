@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Nu se poate elimina ultima fereastră. O zonă trebuie să aibă cel puțin o fereastră.",
+      "obstruction_azimuth_required": "Fiecare zonă de obstrucție necesită un azimut de start și un azimut de final. Pentru a elimina o zonă, dezactivați-o și goliți toate câmpurile ei.",
       "obstruction_elevation_range_invalid": "„Blocată de la înălțimea” nu trebuie să fie mai mare decât „Blocată până la înălțimea”.",
       "contact_sensor_required_for_block": "Opțiunea A necesită selectarea unui senzor de contact.",
       "contact_sensor_required_for_lift": "Opțiunea B necesită selectarea unui senzor de contact.",

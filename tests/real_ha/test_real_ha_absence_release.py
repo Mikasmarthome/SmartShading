@@ -632,3 +632,50 @@ async def test_everyone_home_a_tracker_that_never_answered_does_not_hold_up_a_re
     await _set_persons(h, "home", "unavailable")
     await _half_an_hour(h)
     assert _sent(h)[1:] == [("cover.a1", 100)]
+
+
+DELAY_MIN = 30
+
+
+async def _everyone_home_with_a_delay(zones):
+    """One is away long enough, the tracker of the other one (last home) is down."""
+    h = await _everyone_home(zones)
+    h.coord("ea")._absence_delay_min = DELAY_MIN
+    await _set_persons(h, "not_home", "home")
+    await _half_an_hour(h)
+    await _half_an_hour(h)
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]
+    await _set_persons(h, "not_home", "unavailable")
+    return h
+
+
+async def test_everyone_home_a_new_absence_waits_although_a_tracker_is_down(zones):
+    """The return ended the absence: leaving again is a new one, with its full delay."""
+    h = await _everyone_home_with_a_delay(zones)
+    await _set_persons(h, "home", "unavailable")
+    await h.pass_time(300)
+    await h.drive(h.refresh())
+    assert _sent(h)[1:] == [("cover.a1", 100)]
+    h.clock.t += 60                                 # the cover arrives
+    h.sim.tick()
+    await _half_an_hour(h)
+
+    done = len(h.clock.calls())
+    await _set_persons(h, "not_home", "unavailable")
+    await h.pass_time(300)
+    await h.drive(h.refresh())
+    assert _sent(h, done) == [] and h.coord("ea")._cycle_absence_active is False
+    await _half_an_hour(h)
+    assert _sent(h, done) == [("cover.a1", ABSENCE_HA)]
+
+
+async def test_everyone_home_an_absence_that_did_not_end_continues_without_a_delay(zones):
+    """Nobody was seen at home in between: still the same absence."""
+    h = await _everyone_home_with_a_delay(zones)
+    await _set_persons(h, "unavailable", "unavailable")
+    await _half_an_hour(h)
+    assert h.coord("ea")._cycle_absence_active is True
+    assert h.coord("ea")._absence_resume_pending is True
+    await _set_persons(h, "not_home", "unavailable")
+    assert h.coord("ea")._cycle_absence_active is True
+    assert _sent(h) == [("cover.a1", ABSENCE_HA)]

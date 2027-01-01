@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Posledné okno nie je možné odobrať. Zóna musí mať aspoň jedno okno.",
+      "obstruction_azimuth_required": "Každá zóna prekážky potrebuje počiatočný a koncový azimut. Ak chcete zónu odstrániť, vypnite ju a vymažte všetky jej polia.",
       "obstruction_elevation_range_invalid": "„Blokovaná od výšky“ nesmie byť väčšia ako „Blokovaná do výšky“.",
       "contact_sensor_required_for_block": "Možnosť A vyžaduje výber kontaktného senzora.",
       "contact_sensor_required_for_lift": "Možnosť B vyžaduje výber kontaktného senzora.",

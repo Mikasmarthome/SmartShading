@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Impossible de supprimer la dernière fenêtre. Une zone doit comporter au moins une fenêtre.",
+      "obstruction_azimuth_required": "Chaque zone d'obstruction nécessite un azimut de début et un azimut de fin. Pour supprimer une zone, désactivez-la et videz tous ses champs.",
       "obstruction_elevation_range_invalid": "« Bloquée à partir de l'élévation » ne doit pas être supérieure à « Bloquée jusqu'à l'élévation ».",
       "contact_sensor_required_for_block": "L'option A nécessite la sélection d'un capteur de contact.",
       "contact_sensor_required_for_lift": "L'option B nécessite la sélection d'un capteur de contact.",

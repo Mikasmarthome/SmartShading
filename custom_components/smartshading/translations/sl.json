@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Zadnjega okna ni mogoče odstraniti. Območje mora imeti vsaj eno okno.",
+      "obstruction_azimuth_required": "Vsako območje ovire potrebuje začetni in končni azimut. Če želite območje odstraniti, ga izklopite in počistite vsa njegova polja.",
       "obstruction_elevation_range_invalid": "»Blokirano od višine« ne sme biti večje od »Blokirano do višine«.",
       "contact_sensor_required_for_block": "Možnost A zahteva izbiro kontaktnega senzorja.",
       "contact_sensor_required_for_lift": "Možnost B zahteva izbiro kontaktnega senzorja.",

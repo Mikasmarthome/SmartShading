@@ -55,6 +55,7 @@ from homeassistant.helpers.selector import (
 from .config_entry_data import (
     SmartShadingConfigEntryData,
     _override_policy_from_storage,
+    _read_indoor_sensor_ids,
     _resolve_lifecycle_config_dict,
     from_storage_dict,
     to_storage_dict,
@@ -116,7 +117,6 @@ from .const import (
     CONF_FLOOR_LEVEL,
     CONF_GLARE_PROTECTION_ENABLED,
     CONF_HEAT_PROTECTION_ENABLED,
-    CONF_INDOOR_TEMPERATURE_SENSOR_ID,
     CONF_INDOOR_TEMPERATURE_SENSOR_IDS,
     CONF_LIGHT_SHADE_POSITION,
     CONF_MORNING_ELEVATION_PRESET,
@@ -431,6 +431,15 @@ def _parse_optional_time_input(value: Any) -> time | None:
         return None
 
 
+def _stored_time(stored: dict[str, Any], *keys: str, default: str) -> str:
+    """The first usable time stored under *keys*, else *default*: an older or
+    edited entry can hold None or an unreadable text there."""
+    for key in keys:
+        if _parse_optional_time_input(stored.get(key)) is not None:
+            return stored[key]
+    return default
+
+
 def _optional_time_to_storage(value: time | None) -> str | None:
     """Inverse of _parse_optional_time_input: None stays None (no clamp
     bound), a time serializes to its ISO string for JSON storage."""
@@ -657,10 +666,12 @@ def _assemble_lifecycle_config(
             weekend_key = f"weekend_{phase}_fixed_time"
             new_lc[weekday_key] = _time(
                 weekday_key,
-                stored_lc.get(weekday_key) or stored_lc.get(f"{phase}_fixed_time", fields["time_default"]["weekday"]),
+                _stored_time(
+                    stored_lc, weekday_key, f"{phase}_fixed_time", default=fields["time_default"]["weekday"]
+                ),
             )
             new_lc[weekend_key] = _time(
-                weekend_key, stored_lc.get(weekend_key, fields["time_default"]["weekend"])
+                weekend_key, _stored_time(stored_lc, weekend_key, default=fields["time_default"]["weekend"])
             )
             for day in ("weekday", "weekend"):
                 position_key = f"{day}_{phase}_position"
@@ -672,7 +683,9 @@ def _assemble_lifecycle_config(
             fields = _PHASE_FIELDS[phase]
             time_key = f"{phase}_fixed_time"
             position_key = f"{phase}_position"
-            new_lc[time_key] = _time(time_key, stored_lc.get(time_key, fields["time_default"]["all"]))
+            new_lc[time_key] = _time(
+                time_key, _stored_time(stored_lc, time_key, default=fields["time_default"]["all"])
+            )
             new_lc[position_key] = int(
                 pending.get(position_key, stored_lc.get(position_key, fields["position_default"]))
             )
@@ -1610,7 +1623,9 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
         if key in ("weekday_night_fixed_time", "weekday_morning_fixed_time"):
             # a first switch to weekday/weekend starts from the shared time
             shared_key = "night_fixed_time" if "night" in key else "morning_fixed_time"
-            return stored_lc.get(key) or stored_lc.get(shared_key, default)
+            return _stored_time(stored_lc, key, shared_key, default=default)
+        if key.endswith("_fixed_time"):
+            return _stored_time(stored_lc, key, default=default)
         return stored_lc.get(key, default)
 
     def _sched_put(self, key: str, value: Any) -> None:
@@ -1872,11 +1887,9 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 }
             )
 
-        # Backward compat: read stored IDs — new key preferred, legacy single-ID fallback.
-        _stored_ids: list[str] = (
-            current.get(CONF_INDOOR_TEMPERATURE_SENSOR_IDS)
-            or ([current[CONF_INDOOR_TEMPERATURE_SENSOR_ID]] if current.get(CONF_INDOOR_TEMPERATURE_SENSOR_ID) else [])
-        )
+        # Read like the running zone does: the old single field counts only while the
+        # list was never stored, so an emptied list stays empty.
+        _stored_ids = _read_indoor_sensor_ids(current)
         schema = vol.Schema(
             {
                 vol.Optional(
@@ -2517,14 +2530,15 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
             def _oz_dict(en, sk, ek, fk, uk) -> dict | None:
                 start = user_input.get(sk); end = user_input.get(ek)
                 blk_from = user_input.get(fk); blk_until = user_input.get(uk)
-                if start is None and end is None and blk_from is None and blk_until is None:
+                enabled = bool(user_input.get(en, False))
+                if not enabled and start is None and end is None and blk_from is None and blk_until is None:
                     return None
                 return {
-                    "azimuth_start_deg": float(start) if start is not None else 0.0,
-                    "azimuth_end_deg": float(end) if end is not None else 0.0,
+                    "azimuth_start_deg": float(start) if start is not None else None,
+                    "azimuth_end_deg": float(end) if end is not None else None,
                     "block_from_elevation_deg": float(blk_from) if blk_from is not None else None,
                     "block_until_elevation_deg": float(blk_until) if blk_until is not None else None,
-                    "enabled": bool(user_input.get(en, False)),
+                    "enabled": enabled,
                 }
             _new_oz = [d for d in [
                 _oz_dict(CONF_OBSTRUCTION_1_ENABLED, CONF_OBSTRUCTION_1_AZIMUTH_START, CONF_OBSTRUCTION_1_AZIMUTH_END, CONF_OBSTRUCTION_1_BLOCK_FROM_ELEVATION, CONF_OBSTRUCTION_1_BLOCK_UNTIL_ELEVATION),
@@ -2532,6 +2546,9 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
                 _oz_dict(CONF_OBSTRUCTION_3_ENABLED, CONF_OBSTRUCTION_3_AZIMUTH_START, CONF_OBSTRUCTION_3_AZIMUTH_END, CONF_OBSTRUCTION_3_BLOCK_FROM_ELEVATION, CONF_OBSTRUCTION_3_BLOCK_UNTIL_ELEVATION),
             ] if d is not None]
             for _d in _new_oz:
+                if _d["azimuth_start_deg"] is None or _d["azimuth_end_deg"] is None:
+                    errors["base"] = "obstruction_azimuth_required"
+                    break
                 _f, _u = _d.get("block_from_elevation_deg"), _d.get("block_until_elevation_deg")
                 if _f is not None and _u is not None and _f > _u:
                     errors["base"] = "obstruction_elevation_range_invalid"
@@ -2549,9 +2566,15 @@ class SmartShadingOptionsFlow(_ScheduleWizard, config_entries.OptionsFlow):
         _sector_on = _st_start is not None and _st_end is not None
         _sug_start = _st_start if _st_start is not None else (_display_azimuth - self._edit_window_effective_tol(window, "tolerance_start")) % 360.0
         _sug_end = _st_end if _st_end is not None else (_display_azimuth + self._edit_window_effective_tol(window, "tolerance_end")) % 360.0
+        if user_input is not None:                 # rejected: show what was entered
+            _sector_on = _sector_enabled
+            _sug_start = raw_start if raw_start is not None else _sug_start
+            _sug_end = raw_end if raw_end is not None else _sug_end
         _stored_oz = (window.get("obstruction_zones") or [])[:3]
 
         def _oz_stored(idx, key, default=None):
+            if user_input is not None:
+                return user_input.get(f"obstruction_{idx + 1}_{key}", default)
             if idx >= len(_stored_oz):
                 return default
             raw_oz = _stored_oz[idx]

@@ -437,6 +437,7 @@
     },
     "error": {
       "cannot_remove_last_window": "Kan ikke fjerne det sidste vindue. En zone skal have mindst ét vindue.",
+      "obstruction_azimuth_required": "Hver forhindringszone skal have et startazimut og et slutazimut. Hvis du vil fjerne en zone, skal du slå den fra og rydde alle dens felter.",
       "obstruction_elevation_range_invalid": "\"Blokeret fra højde\" må ikke være større end \"Blokeret indtil højde\".",
       "contact_sensor_required_for_block": "Mulighed A kræver, at der vælges en kontaktsensor.",
       "contact_sensor_required_for_lift": "Mulighed B kræver, at der vælges en kontaktsensor.",
